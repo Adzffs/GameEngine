@@ -242,6 +242,23 @@ int main()
         "quest.FANGS_AT_THE_GATE=UNAVAILABLE,0\n", "");
     historicalTwoQuest = Replace(historicalTwoQuest,
         "quest.HEART_OF_THE_ASH=UNAVAILABLE,0\n", "");
+    std::string versionFour = Replace(
+        historicalTwoQuest, "version=13", "version=4");
+    versionFour = Replace(versionFour, "recipe_mask=4722\n", "");
+    versionFour = Replace(versionFour, "tutorial_step=0\n", "");
+    versionFour = Replace(versionFour, "tutorial_skipped=0\n", "");
+    versionFour = Replace(versionFour, "combat_style=0\n", "");
+    versionFour = Replace(versionFour,
+        "recovery_active=0\nrecovery_x=0\nrecovery_y=0\nrecovery_ticks=0\nrecovery_count=0\n",
+        "");
+    versionFour = Replace(versionFour, "bank_count=0\n", "");
+    const auto migratedVersionFour = PlayerSaveTextCodec::Decode(versionFour);
+    test.Expect(migratedVersionFour.IsSuccess() &&
+            migratedVersionFour.GetSaveData()->tutorialStep ==
+                TutorialStep::COMPLETE &&
+            migratedVersionFour.GetSaveData()->tutorialSkipped &&
+            migratedVersionFour.GetSaveData()->bank.empty(),
+        "version 4 saves migrate with safe defaults for later systems");
     std::string versionFive = Replace(historicalTwoQuest, "version=13", "version=5");
     versionFive = Replace(versionFive, "recipe_mask=4722\n", "");
     versionFive = Replace(versionFive, "tutorial_step=0\n", "");
@@ -332,6 +349,62 @@ int main()
             migratedVersionTwelve.GetSaveData()->quests[5].state ==
                 QuestState::UNAVAILABLE,
         "version 12 saves gain the starter-region conclusion");
+
+    const auto expectHistoricalStatePreserved =
+        [&](const PlayerSaveTextDecodeResult &migration,
+            const std::string &versionName)
+        {
+            const PlayerSaveData *migrated = migration.GetSaveData()
+                ? &*migration.GetSaveData()
+                : nullptr;
+            test.Expect(migration.IsSuccess() && migrated != nullptr,
+                versionName + " migration succeeds");
+            if (migrated == nullptr) return;
+
+            test.Expect(migrated->version == CURRENT_PLAYER_SAVE_VERSION,
+                versionName + " promotes to the current schema");
+            test.Expect(migrated->positionX == 3 &&
+                    migrated->positionY == 2 &&
+                    migrated->currentHealth == 87,
+                versionName + " preserves position and health");
+            test.Expect(migrated->inventorySlots[0].itemType ==
+                        ItemType::BRONZE_AXE &&
+                    migrated->inventorySlots[0].quantity == 1 &&
+                    migrated->inventorySlots[1].itemType == ItemType::COINS &&
+                    migrated->inventorySlots[1].quantity == 150,
+                versionName + " preserves inventory");
+            test.Expect(migrated->skills.size() == 5 &&
+                    migrated->skills[2].xp == 1200 &&
+                    migrated->skills[3].xp == 500 &&
+                    migrated->skills[4].xp == 300,
+                versionName + " preserves skill experience");
+            test.Expect(migrated->equipment.size() == 5 &&
+                    migrated->equipment[3].itemType ==
+                        ItemType::BRONZE_SWORD &&
+                    migrated->equipment[4].itemType ==
+                        ItemType::WOODEN_SHIELD,
+                versionName + " preserves equipment");
+            test.Expect(migrated->quests.size() == 6 &&
+                    migrated->quests[0].id == QuestId::GATHERING_BASICS &&
+                    migrated->quests[0].state == QuestState::AVAILABLE &&
+                    migrated->quests[0].progress == 0 &&
+                    migrated->quests[1].id == QuestId::MINING_BASICS &&
+                    migrated->quests[1].state == QuestState::AVAILABLE &&
+                    migrated->quests[1].progress == 0,
+                versionName + " preserves historical quest state");
+            test.Expect(!Encode(*migrated).empty(),
+                versionName + " re-encodes as a canonical current save");
+        };
+
+    expectHistoricalStatePreserved(migratedVersionFour, "version 4");
+    expectHistoricalStatePreserved(migratedVersionFive, "version 5");
+    expectHistoricalStatePreserved(migratedVersionSix, "version 6");
+    expectHistoricalStatePreserved(migratedVersionSeven, "version 7");
+    expectHistoricalStatePreserved(migratedVersionEight, "version 8");
+    expectHistoricalStatePreserved(migratedVersionNine, "version 9");
+    expectHistoricalStatePreserved(migratedVersionTen, "version 10");
+    expectHistoricalStatePreserved(migratedVersionEleven, "version 11");
+    expectHistoricalStatePreserved(migratedVersionTwelve, "version 12");
     Rejects(test, Replace(canonical, "combat_style=0", "combat_style=99"),
         PlayerSaveTextIssueCode::SAVE_DATA_VALIDATION_FAILED,
         "unknown combat style rejects");
