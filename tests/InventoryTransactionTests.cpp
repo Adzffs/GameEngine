@@ -683,5 +683,40 @@ int main()
             "Over-withdrawal is rejected without changing bank state");
     }
 
+    {
+        Inventory inventory;
+        test.Expect(inventory.AddItem(ItemType::COINS, INT_MAX - 1),
+            "Stackable inventory accepts a quantity below the integer limit");
+        test.Expect(inventory.CanAddItem(ItemType::COINS, 1) &&
+                inventory.AddItem(ItemType::COINS, 1),
+            "Stackable inventory reaches the exact integer limit safely");
+        test.ExpectEqual(inventory.GetItemAmount(ItemType::COINS), INT_MAX,
+            "Exact-limit addition preserves the canonical quantity");
+        test.Expect(!inventory.CanAddItem(ItemType::COINS, 1) &&
+                !inventory.AddItem(ItemType::COINS, 1),
+            "Stackable inventory rejects an overflowing addition");
+        test.ExpectEqual(inventory.GetItemAmount(ItemType::COINS), INT_MAX,
+            "Rejected overflow leaves the existing stack unchanged");
+    }
+
+    {
+        Inventory inventory;
+        Bank bank;
+        test.Expect(inventory.AddItem(ItemType::COINS, INT_MAX),
+            "Overflow-safe bank fixture fills the inventory coin stack");
+        test.Expect(bank.TryRestore({{ItemType::COINS, 1}}),
+            "Overflow-safe bank fixture restores one stored coin");
+        const std::uint64_t revision = bank.GetRevision();
+
+        test.Expect(!bank.TryWithdraw(inventory, ItemType::COINS, 1),
+            "Bank withdrawal rejects an overflowing inventory stack");
+        test.ExpectEqual(inventory.GetItemAmount(ItemType::COINS), INT_MAX,
+            "Rejected withdrawal preserves the inventory quantity");
+        test.ExpectEqual(bank.GetItemAmount(ItemType::COINS), 1,
+            "Rejected withdrawal preserves the banked item");
+        test.Expect(bank.GetRevision() == revision,
+            "Rejected withdrawal does not advance the bank revision");
+    }
+
     return test.Finish();
 }
