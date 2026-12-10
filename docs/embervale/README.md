@@ -1,8 +1,10 @@
 # Embervale documentation
 
+[River Crossing playtest research, save failures and 600 first-fight trials](06-development/playtest-research-2026-12-10/README.md) · 10 December 2026
+
 [Character editor, shared actions, Windows playtest and save behaviour](06-development/CHARACTER_APPEARANCE_2026-12-10.md) · 10 December 2026
 
-**Documentation version:** 1.3 · **Updated:** 22 November 2026 (custom-character documentation; runtime review evidence remains dated)\
+**Documentation version:** 1.4 · **Updated:** 10 December 2026 (character branch research and playtest evidence)\
 **Original source-review baseline:** [e9d32932e8f9b27e96283313cca320058792a81f](https://github.com/Adzffs/GameEngine/commit/e9d32932e8f9b27e96283313cca320058792a81f)
 
 ## Start with the question you have
@@ -19,7 +21,7 @@
 | What needs improving in the first base? | [Measured pilot review and improvement register](06-development/CUSTOM_CHARACTER_REVIEW_2026-11-22.md) |
 | How do we make reusable character layers? | [PixelLab production workflow](05-game/CUSTOM_CHARACTER_WORKFLOW.md) |
 | Where is the first body/outfit source pack? | [Reference pilot](../../assets/embervale/custom-character-pilot/README.md) |
-| What should we do next? | [Master roadmap](02-roadmap/MASTER_ROADMAP.md) |
+| What should we do next? | [Next playtest checks](06-development/playtest-research-2026-12-10/validation.md) · [Master roadmap](02-roadmap/MASTER_ROADMAP.md) |
 | What task can I pick up? | [Backlog](02-roadmap/BACKLOG.md) |
 | How do I run the game? | [Getting started](06-development/GETTING_STARTED.md) |
 | Where can I see the first in-game art? | [Forest rendering and captures](06-development/FOREST_RENDERING_2026-11-19.md) |

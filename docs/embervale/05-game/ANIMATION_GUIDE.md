@@ -1,5 +1,7 @@
 # Animation guide
 
+**Compare live and preview motion.** Match facing, equipment, phase and transition substep before comparing two frames. An independent preview clock can make a valid pose look mistimed. Label sample equipment and keep preview playback separate from gameplay commands, rewards and sound triggers. See the [River Crossing preview checks](../06-development/playtest-research-2026-12-10/interface-and-world.md#u4-preview-the-same-movement-the-player-will-see).
+
 **Fitted action review, 10 December.** Inspect intermediate poses, including the quarter turn between anticipation and contact. A south-east motion crossed the face even though both endpoints looked clear. Check the unmasked centreline against the head before inspecting the final composite, then inspect near and far hands on the actual world sprite. [Motion controls, geometry and tests](../06-development/CHARACTER_APPEARANCE_2026-12-10.md).
 
 A diagonal tile and a cardinal tile take the same server time. For a walk defined as one stride per tile, track the larger horizontal or vertical map displacement. Check every pose on each tile and the settled facing on arrival. [Eight-way cadence and diagonal turn](../06-development/CHARACTER_EIGHT_WAY_WALK_2026-11-26.md).

@@ -2,6 +2,8 @@
 
 **Play the character update on Windows.** Run `Play-RiverCrossing.cmd --custom-character` in a configured checkout, or extract the Windows package and choose `Play Embervale.cmd`. Press **F4** to edit your appearance. The [character guide](docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md) covers saves, previews, equipment and verification.
 
+**Saved playtest advisory, 10 December.** Open only one saved session at a time. Close the game before copying the entire `saves` folder. Use `Try without saving.cmd` for experiments. The [River Crossing research](docs/embervale/06-development/playtest-research-2026-12-10/README.md) documents two ways to lose progress, tutorial and inventory issues, and 600 simulated first fights.
+
 A C++20 and SDL3 tile-based RPG project, with an existing playable development world and a planned content creation toolkit called **Embervale Studio**.
 
 ## Start here
@@ -67,9 +69,9 @@ With an SDL3 client build, launch it using `./build-client/GameEngine --world de
 
 ## Development direction
 
-The owner-selected custom-character work begins with ART-006: compare the improved base at world scale and prove one layered character in the existing renderer. Follow the [staged character plan](docs/embervale/05-game/CUSTOM_CHARACTERS.md) and preserve the separate walking/equipment candidate. Further actions, wardrobe coverage, persistence and player controls have explicit backlog entries. Existing starter acceptance remains open below.
+This branch includes a fitted character, shared actions and a working appearance editor. Keep the [staged character plan](docs/embervale/05-game/CUSTOM_CHARACTERS.md) and approved eight-way walk as references. New poses and hairstyles still need visual review.
 
-Use the verified combined Mining/melee/equipment version to observe the fresh-player journey and resolve blocking navigation/combat/recovery issues, then finish audible acceptance of the implemented sound pass. The [roadmap](docs/embervale/02-roadmap/MASTER_ROADMAP.md) and [backlog](docs/embervale/02-roadmap/BACKLOG.md) retain reliability, presentation and authoring work.
+First protect [save ownership and recovery](docs/embervale/06-development/playtest-research-2026-12-10/saves-and-launch.md). Then verify Mara’s guidance, missing tools and loot delivery on a fresh character. Use the [playtest checklist](docs/embervale/06-development/playtest-research-2026-12-10/validation.md) to assess navigation, combat, appearance and sound. The [roadmap](docs/embervale/02-roadmap/MASTER_ROADMAP.md) and [backlog](docs/embervale/02-roadmap/BACKLOG.md) retain the wider plan.
 
 Elevation, connected regions, companions, bosses and multiplayer remain separate milestones. No complete Studio release or online MMO infrastructure is claimed.
 

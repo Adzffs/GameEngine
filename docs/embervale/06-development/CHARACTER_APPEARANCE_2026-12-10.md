@@ -4,6 +4,8 @@
 
 ## Start playing
 
+**Save advisory from the [follow-up playtest](playtest-research-2026-12-10/README.md).** Keep only one saved session open. Close the game before backing up the whole `saves` folder. The [recovery tests](playtest-research-2026-12-10/saves-and-launch.md) found two remaining risks to player progress. [Interrupted editor changes](playtest-research-2026-12-10/interface-and-world.md#u3-keep-interrupted-edits) can also discard an unapplied draft.
+
 Extract the Windows package. Choose **Play Embervale.cmd** to create or resume a character. The editor opens when you start a new character. Press **F4** during play to return to it. Use **Try without saving.cmd** for a temporary equipment test with a wooden shield. These two modes keep their data separate.
 
 ![The appearance panel open in River Crossing, showing the copper hairstyle, blue tunic and knee-length trousers](character-fit/2026-12-10/editor.png)
