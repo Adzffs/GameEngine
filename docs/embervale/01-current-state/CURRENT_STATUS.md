@@ -1,5 +1,7 @@
 # Current project status
 
+**10 December 2026.** The [playable character update](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) adds an F4 appearance editor, profiles beside persistent player saves, separate temporary play and new action poses. Walking uses the approved source frames. The new hair, dyes and action poses still need player feedback. Earlier entries describe their dated builds.
+
 **26 November playtest.** The fitted character now keeps the same skin and clothes while carrying equipment, chopping, mining and attacking. The Windows playtest includes three tool materials and the wooden shield. [Playable equipment and authoring guide](../06-development/CHARACTER_HELD_ITEMS_2026-11-26.md).
 
 **26 November.** The custom character walks and stops in all eight directions in the River Crossing developer preview. The owner approved the eight-way walk with both trouser lengths at 60% scale. Each straight or diagonal tile takes one 600 ms stride. [Eight-way recording and all diagonal poses](../06-development/CHARACTER_EIGHT_WAY_WALK_2026-11-26.md) · [West reversal beside Mara](../06-development/CHARACTER_WEST_WALK_2026-11-26.md).
@@ -30,7 +32,7 @@ Embervale is a playable local C++20/SDL3 RPG prototype with a bounded world edit
 | World format | Schemas 1-4, bounded runtime validation, stable placements/allocation IDs, staged spawns and fixed version manifests | General region/definition authoring, content/save migrations and asset packages |
 | Studio | Shared edits/history, guarded drafts, private recovery, reopen, overlays, exact-byte validation, create-only version publishing and selected-version play/rollback | In-place replacement, richer diagnostics, brushes and broader accessibility/platform acceptance |
 | Published art | Nine batches, 3,063 frames/32 textures, eight-way walking/chopping/mining/melee and visible equipment, editable masters, guarded cache/fallback, bounded PNG streams and explicit resource budgets | Remaining cast/resource tiers, general importer, UI/accessibility and visible quality acceptance |
-| Custom characters | Playable eight-way walk, fitted clothing, right/left hand tracks, nine equipped item bindings and shared first-pass actions | Dedicated family poses, appearance saves and character creation |
+| Custom characters | [F4 editor, two hairstyles plus shaved, dyes, both trouser lengths, persistent profiles and shared equipment poses](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) | Visual review, more fit families and uncoached playthrough |
 | Audio | First sound pass: 15 original effects, committed-result routing, bounded playback, effects volume/mute and keyboard controls | Physical-device audible quality/balance and full starter acceptance |
 
 ## Integrated player actions
@@ -80,7 +82,7 @@ The unchanged preparation replay equips the shield at tick 245, equips the sword
 
 ## Current work order
 
-**Appearance work.** Review the overhead swing at game scale with an axe and a pickaxe before expanding either family. The [character plan](../05-game/CUSTOM_CHARACTERS.md) tracks clothing, controls and saves.
+**Appearance work.** Review the [current poses](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) with and without equipment at world scale. Check a new profile and a returning player before expanding the item catalogue.
 
 1. **Completed in this review:** ENG-003, ENG-004 and GAME-009 protect saves/items; QA-004 reconciles current automated evidence; GAME-010 and STUDIO-025 protect player progress/editor work; bounded STUDIO-026 publishes/selects fixed maps and STUDIO-063 now validates current art resources and memory budgets.
 2. **REL-004 complete:** use the published combined player-action build and matching source/export/capture evidence.

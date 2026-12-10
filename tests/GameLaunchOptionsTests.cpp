@@ -36,6 +36,13 @@ int main()
         character.newPlayerMode == PlayerInitializationMode::FRESH_START, "walk playtest is fresh and temporary");
     test.Expect(!normal.characterPlaytest && Parse({"--profile", "fresh", "--world", "map.json",
         "--no-save", "--character-playtest"}).characterPlaytest, "playtest is opt-in and accepts an imported world");
+    const auto custom = Parse({"--custom-character"});
+    test.Expect(custom.customCharacter && !custom.playerSavePath && !custom.characterPlaytest &&
+        custom.newPlayerMode == PlayerInitializationMode::FRESH_START, "Custom mode starts fresh without a development save");
+    test.Expect(Parse({"--custom-character", "--save", "keep.save"}).playerSavePath == "keep.save",
+        "Explicit custom save is honoured");
+    Reject(test, {"--custom-character", "--character-playtest"}, "No temporary bonus equipment in saved mode");
+    Reject(test, {"--custom-character", "--custom-character"}, "No duplicate custom flag");
     Reject(test, {"--character-playtest", "--save", "keep.save"}, "walk playtest cannot open a save");
     Reject(test, {"--profile", "development", "--character-playtest"}, "walk playtest needs a fresh loadout");
     Reject(test, {"--character-playtest", "--character-playtest"}, "duplicate walk playtest rejected");
@@ -84,6 +91,10 @@ int main()
         catch (const std::invalid_argument &) { rejected = true; }
         test.Expect(rejected, message);
     };
+    auto collision = Parse({"--custom-character", "--world", "test.save.look", "--save", "test.save"});
+    bool blocked = false;
+    try { ValidateGameLaunchPaths(collision); } catch (const std::invalid_argument &) { blocked = true; }
+    test.Expect(blocked, "Appearance file cannot overwrite the selected world");
     rejectPaths(world, world, "save cannot overwrite selected content");
     rejectPaths(world, directory / "nested/../world.json", "normalized alias is rejected");
     rejectPaths(directory / "player.save.tmp", directory / "player.save",

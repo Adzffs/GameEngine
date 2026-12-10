@@ -321,6 +321,7 @@ Graphics::Graphics()
 Graphics::~Graphics()
 {
 #ifdef EMBERVALE_CHARACTER_FIT
+    appearancePanel.reset();
     characterFit.reset();
 #endif
     forestSprites.Clear();
@@ -1759,7 +1760,14 @@ bool Graphics::ConfirmExitWithoutSaving()
 void Graphics::ProcessEvents(bool &running, const World *world)
 {
     SDL_Event event;
-
+#ifdef EMBERVALE_CHARACTER_FIT
+    const auto allowAppearance = [this] {
+        return appearancePanel && characterFit && !stationMenuOpen && !shopPresentationState.IsOpen() &&
+            !dialoguePresentationState.IsOpen() && !gameGuideVisible && !recovering &&
+            !craftingDragActive && worldArtEnabled;
+    };
+    if (!allowAppearance() && appearancePanel) appearancePanel->Cancel();
+#endif
     while (SDL_PollEvent(&event))
     {
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
@@ -1777,6 +1785,23 @@ void Graphics::ProcessEvents(bool &running, const World *world)
             mouseX = event.motion.x;
             mouseY = event.motion.y;
         }
+#ifdef EMBERVALE_CHARACTER_FIT
+        if (appearancePanel && appearancePanel->IsOpen())
+        {
+            if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_KEY_DOWN &&
+                event.key.scancode == SDL_SCANCODE_Q && (event.key.mod & SDL_KMOD_CTRL)))
+            {
+                appearancePanel->Cancel();
+                running = false;
+                break;
+            }
+            if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && renderer &&
+                !SDL_ConvertEventToRenderCoordinates(renderer, &event)) continue;
+            appearancePanel->Input(event,*characterFit);
+            if (!appearancePanel->IsOpen()) UpdateCharacterPlaytestTitle();
+            continue;
+        }
+#endif
         if (craftingDragActive && event.type == SDL_EVENT_MOUSE_MOTION &&
             stationMenuOpen && openStationType == StationType::CRAFTING_TABLE)
         {
@@ -1840,7 +1865,14 @@ void Graphics::ProcessEvents(bool &running, const World *world)
             !event.key.repeat)
         {
 #ifdef EMBERVALE_CHARACTER_FIT
-            if (event.key.scancode == SDL_SCANCODE_F7 && characterFit && characterFit->ToggleTrousers())
+            if (event.key.scancode == SDL_SCANCODE_F4 && allowAppearance())
+            {
+                worldContextMenu.open = false;
+                appearancePanel->Open(*characterFit);
+                continue;
+            }
+            if (event.key.scancode == SDL_SCANCODE_F7 && !customMode && allowAppearance() &&
+                characterFit->ToggleTrousers())
             {
                 UpdateCharacterPlaytestTitle();
                 continue;
@@ -3172,15 +3204,30 @@ int Graphics::MovementFacing(const SDL_FPoint &next, int targetX, int targetY) c
     return dy > 0.0f ? (dx < 0.0f ? 4 : 5) : (dx < 0.0f ? 6 : 7);
 }
 
-void Graphics::EnableCharacterPlaytest()
+void Graphics::EnableCharacterPlaytest(const std::optional<std::filesystem::path> &save, bool custom)
 {
 #ifdef EMBERVALE_CHARACTER_FIT
-    const char *base = SDL_GetBasePath();
-    if (!base) throw std::runtime_error(SDL_GetError());
-    const auto root = std::filesystem::path{reinterpret_cast<const char8_t *>(base)} /
-        "assets" / "embervale" / "custom-character-pilot";
-    characterFit.emplace(renderer, root, false, false, true);
-    UpdateCharacterPlaytestTitle();
+    try
+    {
+        const char *base = SDL_GetBasePath();
+        if (!base) throw std::runtime_error(SDL_GetError());
+        const auto root = std::filesystem::path{reinterpret_cast<const char8_t *>(base)} /
+            "assets" / "embervale" / "custom-character-pilot";
+        characterFit.emplace(renderer, root, false, false, true);
+        appearancePanel.emplace(save);
+        characterFit->Dress(appearancePanel->Profile().Current());
+        customMode = custom;
+        if (custom && (!save || !std::filesystem::exists(*save) || appearancePanel->Profile().ReadOnly()))
+            appearancePanel->Open(*characterFit);
+        UpdateCharacterPlaytestTitle();
+    }
+    catch (const std::exception &e)
+    {
+        appearancePanel.reset();
+        characterFit.reset();
+        Logger::Warn(std::string("Character art unavailable. Using standard player. ") + e.what());
+        SDL_SetWindowTitle(window,"Embervale - Character art unavailable | Standard player");
+    }
 #else
     throw std::runtime_error("The character playtest requires a client built with SDL 3.4 or newer");
 #endif
@@ -3189,9 +3236,10 @@ void Graphics::EnableCharacterPlaytest()
 #ifdef EMBERVALE_CHARACTER_FIT
 void Graphics::UpdateCharacterPlaytestTitle()
 {
-    SDL_SetWindowTitle(window, characterFit->WearsKneePants()
-        ? "Embervale - River Crossing | Knee-length trousers | F7 to change"
-        : "Embervale - River Crossing | Full-length trousers | F7 to change");
+    SDL_SetWindowTitle(window, customMode ? "Embervale - River Crossing | F4 Appearance" :
+        characterFit->WearsKneePants()
+        ? "Embervale - River Crossing | Knee-length trousers | F4 Appearance | F7 Length"
+        : "Embervale - River Crossing | Full-length trousers | F4 Appearance | F7 Length");
 }
 
 std::optional<CharacterPose> Graphics::FittedPlayerPose(int movementFacing) const
@@ -3204,6 +3252,23 @@ std::optional<CharacterPose> Graphics::FittedPlayerPose(int movementFacing) cons
         pose = {chop->facing, displayedWeapon, displayedShield, CharacterAction::Chop, woodcuttingPresentation.GetPose()};
     else if (const auto &mine = miningPresentation.GetAnimation())
         pose = {mine->facing, displayedWeapon, displayedShield, CharacterAction::Mine, miningPresentation.GetPose()};
+    if (pose.phase == 2)
+    {
+        // Four read-only steps in the final 100 ms of the wind-up. Never
+        // advance a contact, combat result or sound from this interpolation.
+        float remaining = 0;
+        if (pose.action == CharacterAction::Melee)
+            remaining = meleePresentation.GetAnimation()->secondsToContact * 1000;
+        else
+        {
+            const bool chop = pose.action == CharacterAction::Chop;
+            const auto &motion = chop ? *woodcuttingPresentation.GetAnimation() : *miningPresentation.GetAnimation();
+            const auto contact = [](const auto &ms) { return ms[0]+ms[1]+ms[2]; };
+            remaining = (chop ? contact(PlayerAnimationTiming::ChoppingMilliseconds)
+                              : contact(PlayerAnimationTiming::MiningMilliseconds)) - motion.elapsedSeconds*1000;
+        }
+        pose.transition = std::clamp(static_cast<int>((100-remaining)/25),0,3);
+    }
     if (!CharacterFitPreview::SupportsFacing(pose.facing)) return std::nullopt;
     return pose;
 }
@@ -6907,6 +6972,15 @@ void Graphics::Render(
             deathY);
     }
 
+#ifdef EMBERVALE_CHARACTER_FIT
+    recovering = deathRecoveryTicksRemaining >= 0;
+    if (appearancePanel && appearancePanel->IsOpen())
+    {
+        if (recovering || stationMenuOpen || shopPresentationState.IsOpen() ||
+            dialoguePresentationState.IsOpen() || gameGuideVisible) appearancePanel->Cancel();
+        else appearancePanel->Draw(renderer,presentationTick,mouseX,mouseY,displayedWeapon,displayedShield);
+    }
+#endif
     DrawPlayerSaveNotice(presentationTick);
 
     // Offscreen previews render into a target texture and read it before any

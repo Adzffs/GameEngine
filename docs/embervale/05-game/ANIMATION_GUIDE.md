@@ -1,5 +1,7 @@
 # Animation guide
 
+**Fitted action review, 10 December.** Inspect intermediate poses, including the quarter turn between anticipation and contact. A south-east motion crossed the face even though both endpoints looked clear. Check the unmasked centreline against the head before inspecting the final composite, then inspect near and far hands on the actual world sprite. [Motion controls, geometry and tests](../06-development/CHARACTER_APPEARANCE_2026-12-10.md).
+
 A diagonal tile and a cardinal tile take the same server time. For a walk defined as one stride per tile, track the larger horizontal or vertical map displacement. Check every pose on each tile and the settled facing on arrival. [Eight-way cadence and diagonal turn](../06-development/CHARACTER_EIGHT_WAY_WALK_2026-11-26.md).
 
 For a change of direction, compare the last pose before the turn with the first pose after it. Measure the top of the head and the lowest sole relative to the same ground pivot. Track the visible foot against the moving background as well. A camera following the next server tile can make a grounded character appear to step backward. [East-to-north capture and camera correction](../06-development/CHARACTER_NORTH_WALK_2026-11-26.md).

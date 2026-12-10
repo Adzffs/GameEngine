@@ -39,6 +39,7 @@ int main(int argc, char **argv)
         EngineConfiguration configuration;
         configuration.newPlayerMode = options.newPlayerMode;
         configuration.characterPlaytest = options.characterPlaytest;
+        configuration.customCharacter = options.customCharacter;
         if (options.worldVersionManifestPath)
         {
             auto loaded = WorldPublication::Load(*options.worldVersionManifestPath);
@@ -51,7 +52,9 @@ int main(int argc, char **argv)
             configuration.starterWorldSnapshot =
                 StarterWorldImport::LoadFile(*options.worldSnapshotPath);
         }
-        if (options.characterPlaytest)
+        if (options.customCharacter)
+            std::cout << "F4 opens appearance. " << (options.playerSavePath ? "Persistent character.\n" : "Temporary character.\n");
+        else if (options.characterPlaytest)
             std::cout << "Character playtest: temporary progress. F7 changes trouser length.\n";
         else if ((options.worldSnapshotPath || options.worldVersionManifestPath) && !options.playerSavePath)
             std::cout << "World playtest: player progress is temporary. Use --save <player.save> to keep it.\n";

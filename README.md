@@ -1,5 +1,7 @@
 # Embervale / GameEngine
 
+**Play the character update on Windows.** Run `Play-RiverCrossing.cmd --custom-character` in a configured checkout, or extract the Windows package and choose `Play Embervale.cmd`. Press **F4** to edit your appearance. The [character guide](docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md) covers saves, previews, equipment and verification.
+
 A C++20 and SDL3 tile-based RPG project, with an existing playable development world and a planned content creation toolkit called **Embervale Studio**.
 
 ## Start here
@@ -36,7 +38,7 @@ A C++20 and SDL3 tile-based RPG project, with an existing playable development w
 
 ## Project status
 
-**Custom characters, 22 November:** The [first PixelLab base/layer proof](assets/embervale/custom-character-pilot/README.md) is preserved with eight standing views, south idle/walk and separate tunic/trousers. The owner requests improvements. Its [plan](docs/embervale/05-game/CUSTOM_CHARACTERS.md) covers body quality/scale, compatible layers, equipment, renderer integration, safe appearance saves and creator controls. This is reference art outside the game catalogue; no finished creator or runtime replacement is claimed.
+The [original PixelLab sources](assets/embervale/custom-character-pilot/README.md) now support an opt-in character creator, saved looks and shared equipment motions. Original gameplay and temporary launch modes remain available. [Current controls and limits](docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md).
 
 The project has an authoritative local RPG simulation, movement/running, gathering/crafting, melee/AI/loot, quests/dialogue, shops/banking and versioned saves. River Crossing is an authored flat starter candidate. The bounded Python/Tk editor supports shared edits/history, guarded new drafts, reopen, isolated playtests and overlays. Nine art batches and eight-way walking/chopping/mining/melee with visible equipment use the shared cache.
 

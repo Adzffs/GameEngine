@@ -13,4 +13,5 @@ struct EngineConfiguration
     // Applies only to newly created characters; loaded saves restore their own state.
     PlayerInitializationMode newPlayerMode = PlayerInitializationMode::DEVELOPMENT_DEFAULTS;
     bool characterPlaytest = false;
+    bool customCharacter = false;
 };

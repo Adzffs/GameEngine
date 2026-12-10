@@ -1,5 +1,7 @@
 # Custom characters: design and implementation plan
 
+**10 December 2026.** The [playable editor and profile implementation](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) supersedes the planning assumptions below for the current human character. Press F4 in custom mode. Each appearance uses the same approved walk in all eight directions and the same gameplay equipment.
+
 **26 November.** The River Crossing character playtest keeps the fitted body and both trouser lengths when you equip gear, chop, mine or attack. Start with `Play-RiverCrossing.cmd --character-playtest`, equip the axe, pickaxe or wooden shield from Inventory, and press F7 to switch trousers. The nine current equipment entries share five shapes and the hand positions for the eight-way walk. [Held-item production guide and playtest](../06-development/CHARACTER_HELD_ITEMS_2026-11-26.md) · [Approved walk](../06-development/CHARACTER_EIGHT_WAY_WALK_2026-11-26.md).
 
 **Latest garment revision:** The owner points out an exposed ridge at the tops of the shoulders. [V6](../../../assets/embervale/custom-character-pilot/revisions/shoulder-crest-v6/README.md) corrects the shoulder/jaw boundary in eight south walk poses, reusing v5 pants and all other artwork. The [record](../06-development/SHOULDER_CREST_2026-11-23.md) explains the incorrect rectangular face exclusion and the focused change. ART-007, owner visual acceptance and runtime adoption remain open.
@@ -8,7 +10,7 @@
 
 **Updated:** 22 November 2026.  
 **Owner direction:** Use PixelLab for artwork and develop custom characters from a reusable base. The owner has identified that the first result needs improvement; no finished visual approval is recorded.  
-**Status.** The developer preview renders the layered outfit for all eight movement facings. Character creation, saved appearance and general gameplay rendering are planned.
+**Status.** The opt-in client now supports in-game creation and saved appearances. See the [bounded implementation](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) for current limitations and verification.
 **Parent work:** ART-006, ART-007, ENG-007, GAME-011, GAME-012 and QA-005 in the [canonical backlog](../02-roadmap/BACKLOG.md).
 
 Start with the [pilot review and improvement register](../06-development/CUSTOM_CHARACTER_REVIEW_2026-11-22.md), [asset entry point](../../../assets/embervale/custom-character-pilot/README.md) and [production workflow](CUSTOM_CHARACTER_WORKFLOW.md). [ADR-021](../07-decisions/ADR_021_MODULAR_CHARACTER_APPEARANCE.md) records the architectural direction.

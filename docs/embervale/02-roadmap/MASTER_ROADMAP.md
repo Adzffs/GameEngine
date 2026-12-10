@@ -1,5 +1,7 @@
 # Embervale master roadmap
 
+**10 December 2026.** [Character appearance and shared actions](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) are playable with an explicit saved-character launcher and a separate temporary equipment test. Review the live character during the River Crossing quest route before expanding the catalogue. The earlier plans and measurements below retain their original dates.
+
 **26 November checkpoint.** The approved walk is playable with both trouser lengths and nine equipment bindings. ART-006/007 now have shared hand positions and first-pass action presentation. Review the overhead motion once for axes and picks before expanding their catalogue. [Playable results and production guide](../06-development/CHARACTER_HELD_ITEMS_2026-11-26.md).
 
 **Version:** 1.2 · **Updated:** 22 November 2026 (custom-character planning; runtime evidence retains its recorded dates)\

@@ -1,6 +1,8 @@
 #include "TestSupport.h"
 #include "../src/Animation/PlayerAnimationTiming.h"
 #include "../src/Tools/CharacterFitPreview.h"
+#include "Tools/CharacterMotion.h"
+#include "Tools/CharacterPalette.h"
 #include <set>
 #include <vector>
 
@@ -58,6 +60,10 @@ int main(int argc, char **argv)
     std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)> renderer(
         surface ? SDL_CreateSoftwareRenderer(surface.get()) : nullptr, SDL_DestroyRenderer);
     if (!renderer) { test.Expect(false, SDL_GetError()); return test.Finish(); }
+    test.Expect(CharacterPalette::SkinColour(0xe3e5dc,4) == 0xe3e5dc &&
+        CharacterPalette::SkinColour(0x45484c,4) == 0x45484c &&
+        CharacterPalette::SkinColour(0xeaaa76,4) != 0xeaaa76,
+        "Body palette changes skin without tinting the eyes or neutral underlayer");
     CharacterFitPreview actor(renderer.get(), argv[1], false, true, true);
     using enum ItemType;
     for (int facing = 0; facing < 8; ++facing)
@@ -102,6 +108,62 @@ int main(int argc, char **argv)
             test.Expect(motion.size() >= 5, "Visible windup, contact and recovery in view " + view);
         }
         test.Expect(draw(DEVELOPER_GODSWORD,WOODEN_SHIELD) != bare, "Heavy carry in view " + view);
+        // Guard the underlying articulated poses, independently of the composite:
+        // clipping a hand under a sprite must not count as fixing the grip.
+        for (const auto item : {BRONZE_AXE, BRONZE_PICKAXE, BRONZE_SWORD, DEVELOPER_GODSWORD, NONE})
+        {
+            const auto action = item == BRONZE_AXE ? CharacterAction::Chop :
+                item == BRONZE_PICKAXE ? CharacterAction::Mine : CharacterAction::Melee;
+            const int phases = action == CharacterAction::Mine ? PlayerAnimationTiming::MiningPoses :
+                action == CharacterAction::Chop ? PlayerAnimationTiming::ChoppingPoses : PlayerAnimationTiming::MeleePoses;
+            for (int phase=0; phase<phases; ++phase)
+                for (int step=0; step<=(phase==2 ? 3 : 0); ++step)
+                {
+                    const auto pose = CharacterMotion::Resolve({facing,item,NONE,action,phase,step},0);
+                    if (pose.behind || item == NONE) continue;
+                    // Test the unmasked projected line, before fingers and body
+                    // overlap. A south-east intermediate used to cross the face.
+                    const float angle = pose.angle*.0174532925f;
+                    const float ux = std::sin(angle), uy = -std::cos(angle);
+                    const float x = 40+pose.lean-pose.main.x, y = 18+pose.dip-pose.main.y;
+                    const float reach = item == DEVELOPER_GODSWORD ? 35.0f : item == BRONZE_SWORD ? 24.0f : 22.0f;
+                    const float closest = std::clamp(x*ux+y*uy,0.0f,reach);
+                    test.Expect(std::hypot(x-closest*ux,y-closest*uy) >= 7.25f,
+                        "Front-layer centreline clears face, view " + view + " phase " + std::to_string(phase) +
+                        " item " + std::to_string(static_cast<int>(item)));
+                }
+            std::set<Pixels> approach;
+            for (int step = 0; step <= 3; ++step)
+            {
+                const CharacterPose pose{facing,item,NONE,action,2,step};
+                const auto frame = CharacterMotion::Resolve(pose,0);
+                approach.insert(Capture(renderer.get(),surface.get(),actor,pose));
+                test.Expect(frame.main.x > 3 && frame.main.x < 77 && frame.main.y > 3 && frame.main.y < 77,
+                    "Projected hand stays in the body cell");
+                if (item == DEVELOPER_GODSWORD)
+                {
+                    const float angle = frame.angle*.0174532925f;
+                    test.ExpectNear(frame.main.x-frame.off.x,std::sin(angle)*6,.001f,"Second grip x");
+                    test.ExpectNear(frame.off.y-frame.main.y,std::cos(angle)*6,.001f,"Second grip y");
+                }
+                CharacterCell body{};
+                std::fill(body.begin()+55*80,body.end(),0xff112233u);
+                const auto moving = CharacterMotion::Paint(frame,facing,body,{});
+                test.Expect(std::equal(moving.begin()+55*80,moving.end(),body.begin()+55*80),
+                    "Arm motion leaves feet exactly planted");
+            }
+            test.Expect(approach.size() == 4,"Motion travels towards contact in four distinct poses");
+        }
+        const CharacterAppearance variant{{4,2,3,1,4,1}};
+        actor.Dress(variant);
+        const auto clothed = draw(NONE,NONE);
+        test.Expect(clothed != bare,"Fitted choice affects every direction");
+        const auto armed = draw(STEEL_AXE,WOODEN_SHIELD,CharacterAction::Chop,2);
+        test.Expect(armed != clothed && draw(NONE,NONE) == clothed,"Action restores selected body");
+        actor.Dress({});
+        test.Expect(draw(NONE,NONE) == bare,"Restoring defaults restores original pixels");
+        test.Expect(draw(STEEL_AXE,WOODEN_SHIELD,CharacterAction::Chop,2) != armed,
+            "Repeated action invalidates cached appearance");
         // Select the same walk phase with and without equipment. No title, HUD or scenery
         // is present in this capture, so a difference must come from the character.
         for (int stride = 0; stride < 8; ++stride)

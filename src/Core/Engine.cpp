@@ -44,7 +44,7 @@ Engine::Engine()
 
 Engine::Engine(EngineConfiguration configuration)
     : world(configuration.starterWorldSnapshot), playerID(-1), newPlayerMode(configuration.newPlayerMode),
-      characterPlaytest(configuration.characterPlaytest)
+      characterPlaytest(configuration.characterPlaytest), customCharacter(configuration.customCharacter)
 {
     // The old area's fixed pixel labels do not describe an imported map.
     graphics.SetCompiledMapLabelsVisible(!configuration.starterWorldSnapshot.has_value());
@@ -134,9 +134,15 @@ void Engine::AddDevelopmentEquipment()
 bool Engine::Run()
 {
     if (!graphics.Initialize()) return false;
-    if (characterPlaytest) graphics.EnableCharacterPlaytest();
-    else graphics.ShowGameGuide();
     if (!InitializeWorldForRun()) return false;
+    if (characterPlaytest || customCharacter)
+    {
+        std::optional<std::filesystem::path> profile;
+        if (customCharacter && playerPersistenceLifecycle)
+            profile = playerPersistenceLifecycle->GetSavePath();
+        graphics.EnableCharacterPlaytest(profile, customCharacter);
+    }
+    else graphics.ShowGameGuide();
     audioFeedback.Reset(playerID);
     audio.Initialize(); // Optional presentation: device failure never blocks play.
     audio.ApplySettings(graphics.GetAudioSettings());

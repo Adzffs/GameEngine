@@ -31,6 +31,12 @@ GameLaunchOptions ParseGameLaunchOptions(std::span<const std::string_view> argum
                 throw std::invalid_argument("duplicate --character-playtest");
             options.characterPlaytest = true;
         }
+        else if (argument == "--custom-character")
+        {
+            if (options.customCharacter)
+                throw std::invalid_argument("duplicate --custom-character");
+            options.customCharacter = true;
+        }
         else if (argument == "--no-save")
         {
             if (noSave || options.playerSavePath)
@@ -75,6 +81,10 @@ GameLaunchOptions ParseGameLaunchOptions(std::span<const std::string_view> argum
         else
             throw std::invalid_argument("unknown argument: " + std::string(argument));
     }
+    if (options.customCharacter && options.characterPlaytest)
+        throw std::invalid_argument("select one character mode");
+    if (options.customCharacter && !profileSelected)
+        options.newPlayerMode = PlayerInitializationMode::FRESH_START;
     if (options.characterPlaytest)
     {
         if (options.playerSavePath || (profileSelected && options.newPlayerMode != PlayerInitializationMode::FRESH_START))
@@ -99,8 +109,9 @@ void ValidateGameLaunchPaths(const GameLaunchOptions &options)
     }
     if (inputs.empty()) return;
     std::error_code error;
-    for (const char *suffix : {"", ".tmp", ".bak"})
+    for (const char *suffix : {"", ".tmp", ".bak", ".look", ".look.pending"})
     {
+        if (!options.customCharacter && std::string_view(suffix).starts_with(".look")) continue;
         auto destination = *options.playerSavePath;
         destination += suffix;
         const auto resolved = std::filesystem::weakly_canonical(destination, error);
@@ -155,7 +166,7 @@ void ValidateGameLaunchPaths(const GameLaunchOptions &options)
 std::string_view GameLaunchUsage()
 {
     return "Usage: GameEngine [--world <snapshot.json> | --world-version <manifest.json> | --compiled-world] "
-        "[--save <player.save> | --no-save] [--profile fresh|development] [--character-playtest]\n"
+        "[--save <player.save> | --no-save] [--profile fresh|development] [--character-playtest | --custom-character]\n"
         "       GameEngine --help\n"
         "\n"
         "No arguments: use the compiled starter world and normal development save.\n"
@@ -169,6 +180,7 @@ std::string_view GameLaunchUsage()
         "--profile development: use the existing boosted development defaults (the default profile).\n"
         "Profiles apply only when creating a character; an existing selected save retains its progress.\n"
         "--character-playtest: try the fitted character with the starting axe, pickaxe and shield. F7 changes trousers.\n"
+        "--custom-character: F4 opens appearance. Fresh by default. Use --save for persistent progress and looks.\n"
         "--save: use the selected player save file.\n"
         "--no-save: do not read or write a player save.\n";
 }

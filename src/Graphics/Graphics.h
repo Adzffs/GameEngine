@@ -3,13 +3,14 @@
 #include <SDL3/SDL.h>
 #include "ForestSprites.h"
 #ifdef EMBERVALE_CHARACTER_FIT
-#include "../Tools/CharacterFitPreview.h"
+#include "../Tools/AppearancePanel.h"
 #endif
 #include "../Audio/AudioCue.h"
 #include "../Gathering/WoodcuttingPresentationState.h"
 #include "../Combat/MeleePresentationState.h"
 #include <array>
 #include <memory>
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <string>
@@ -76,7 +77,7 @@ public:
     void SetCompiledMapLabelsVisible(bool visible) { compiledMapLabelsVisible = visible; }
     // Authoring inspection only; normal play uses each building's stable profile.
     void SetBuildingConditionPreview(int condition) { forestSprites.SetBuildingConditionPreview(condition); }
-    void EnableCharacterPlaytest();
+    void EnableCharacterPlaytest(const std::optional<std::filesystem::path> &save = std::nullopt, bool custom = false);
 #ifdef EMBERVALE_CHARACTER_FIT_PREVIEW
     void EnableCharacterFitPreview(const std::filesystem::path &pilotRoot, bool kneePants, bool nativeSize)
     { characterFit.emplace(renderer, pilotRoot, kneePants, nativeSize); }
@@ -532,6 +533,9 @@ private:
     ForestSprites forestSprites;
 #ifdef EMBERVALE_CHARACTER_FIT
     std::optional<CharacterFitPreview> characterFit;
+    std::optional<AppearancePanel> appearancePanel;
+    bool customMode = false;
+    bool recovering = false;
 #endif
 #ifdef EMBERVALE_CHARACTER_FIT_PREVIEW
     std::optional<Uint64> captureTick;

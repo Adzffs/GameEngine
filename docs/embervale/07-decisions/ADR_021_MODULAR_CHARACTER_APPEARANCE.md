@@ -1,5 +1,7 @@
 # ADR-021: Modular character appearance from reusable PixelLab art
 
+**Adoption checkpoint, 10 December 2026.** The [first playable implementation](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) scopes the original proposal to one human rig. It stores the appearance descriptor beside the player save, preserving version 13 and all temporary launch rules. This decision keeps ordinary startup compatible.
+
 **Date:** 22 November 2026.  
 **Status:** Accepted product/production direction; proposed runtime design awaiting implementation evidence.  
 **Owner direction:** PixelLab artwork, a reusable base character and a comprehensive plan for custom characters.  

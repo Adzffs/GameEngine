@@ -1,5 +1,7 @@
 # Embervale documentation
 
+[Character editor, shared actions, Windows playtest and save behaviour](06-development/CHARACTER_APPEARANCE_2026-12-10.md) · 10 December 2026
+
 **Documentation version:** 1.3 · **Updated:** 22 November 2026 (custom-character documentation; runtime review evidence remains dated)\
 **Original source-review baseline:** [e9d32932e8f9b27e96283313cca320058792a81f](https://github.com/Adzffs/GameEngine/commit/e9d32932e8f9b27e96283313cca320058792a81f)
 

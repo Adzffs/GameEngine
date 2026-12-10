@@ -1,6 +1,6 @@
 # Implementation backlog
 
-**Version:** 1.3 · **Updated:** 22 November 2026 (custom-character scope; existing runtime evidence retains its original dates)
+**Version 1.4** · 10 December 2026. Earlier verification retains its original dates.
 **Purpose:** Maintained records synchronized with BACKLOG.json; planning IDs are not GitHub issue numbers.
 
 ## How to use this backlog
@@ -20,7 +20,7 @@ Completion refers to the stated bounded acceptance, with evidence and publicatio
 | Runtime content | Schema-1-4 input, geography/position checks and selected fixed publication manifests | General region/asset packages and content/save migrations |
 | Studio | Shared edits/history, guarded drafts, recovery, overlays, version publishing and selected-version play/rollback | In-place replacement, broader accessibility/platform acceptance and tools |
 | Art | Nine published batches, 3,063 frames/32 textures, walking/chopping/mining/melee and visible equipment, validated frames/PNG streams and resource budgets | Remaining cast/tiers/buildings, general importer, audible/device review and visible acceptance |
-| Custom characters | ART-006/007 in progress. The approved eight-way walk supports both trouser lengths and [fitted held items](../06-development/CHARACTER_HELD_ITEMS_2026-11-26.md) in the playable client. | Review overhead arm motion and two-hand support. Appearance controls and saves are pending. |
+| Custom characters | [Eight-way fitted player, F4 editor, saved looks and shared arm motion](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) | In-world review of the new looks and action arcs, user acceptance and longer play sessions |
 | Action audio and packaging | 15 original effects, synchronized action edges, controls and one copy owner; current Windows suites pass | Physical-device audible quality, balance and full starter acceptance |
 | Player autosave | GAME-010 complete: 60-second saves, 10-second retries, crafting/death and killed-process reload checks | Windows/human notice review and stronger durability remain separate |
 | Starter progression | Fresh tutorial plus combat, food, death, persisted recovery and six round trips pass; skipped checkpoints fixed | Uncoached navigation, combat/food/death/recovery and full quest-chain acceptance |
@@ -31,7 +31,7 @@ Completion refers to the stated bounded acceptance, with evidence and publicatio
 
 **Latest garment correction:** The [v6 shoulder fix](../06-development/SHOULDER_CREST_2026-11-23.md) covers the exposed ridge beside the jaw that the owner identified in v5. It uses actual jaw spans and a tightly bounded edit; v5 pants and other artwork remain unchanged. ART-007 remains in progress.
 
-**Owner-selected character work.** The owner was happy with the [south-facing preview](../06-development/CHARACTER_FIT_2026-11-25.md) for now. Continue at 60% with one side-facing walk and its clothing layers under ART-007/ENG-007. The [character plan](../05-game/CUSTOM_CHARACTERS.md) covers later persistence and creator controls.
+**Character work, 10 December.** [The current build](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) covers all eight walk facings, two trouser lengths, skin, hair, dyes, explicit Apply and Cancel, separate cosmetic persistence and the existing nine equipped items. Review across a fresh River Crossing journey. Expand the catalogue only after reviewing motions at game size.
 
 1. REL-004 is complete; use the verified combined build for the remaining starter and audio acceptance.
 2. GAME-005 / GAME-004: the automated full tutorial/recovery route passes; finish visible/uncoached observation and tuning.

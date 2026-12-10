@@ -66,6 +66,7 @@ set(GAMEENGINE_CORE_SOURCES
     src/Pathfinding/Pathfinder.cpp
     src/Player/Player.cpp
     src/Persistence/PlayerSaveValidation.cpp
+    src/Persistence/AppearanceProfile.cpp
     src/Persistence/PlayerSaveState.cpp
     src/Persistence/PersistenceTokenCodec.cpp
     src/Persistence/PlayerSaveTextCodec.cpp
@@ -396,6 +397,10 @@ endfunction()
 
 if(BUILD_TESTING)
     if(GAMEENGINE_BUILD_GRAPHICS_TESTS AND TARGET GameEngineCharacterLayers)
+        add_gameengine_graphics_test(AppearancePanelTests tests/AppearancePanelTests.cpp)
+        configure_character_fit(AppearancePanelTests)
+        add_dependencies(AppearancePanelTests GameEngineCharacterLayers)
+        set_tests_properties(AppearancePanelTests PROPERTIES LABELS "graphics;art")
         add_executable(CharacterHeldItemTests tests/CharacterHeldItemTests.cpp)
         target_link_libraries(CharacterHeldItemTests PRIVATE GameEngineCore SDL3::SDL3)
         configure_character_fit(CharacterHeldItemTests)
@@ -407,7 +412,9 @@ if(BUILD_TESTING)
         add_test(NAME CharacterFitPreviewTests COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/CharacterFitPreviewTests.py"
             "$<TARGET_FILE:EmbervaleRenderPreview>" "${CMAKE_CURRENT_SOURCE_DIR}")
-        set_tests_properties(CharacterFitPreviewTests PROPERTIES LABELS "graphics;art" TIMEOUT 90)
+        # Full SDL scene capture writes over 900 frames. Isolate it from
+        # competing builds and keep the per-process 30-second guard in Python.
+        set_tests_properties(CharacterFitPreviewTests PROPERTIES LABELS "graphics;art" RUN_SERIAL TRUE TIMEOUT 150)
     endif()
     if(GAMEENGINE_BUILD_CLIENT)
         add_test(
@@ -420,6 +427,7 @@ if(BUILD_TESTING)
         )
         set_tests_properties(GameEngineStartupCliTests PROPERTIES LABELS "client;content")
     endif()
+    add_gameengine_headless_test(AppearanceProfileTests tests/AppearanceProfileTests.cpp)
     add_gameengine_headless_test(GameLaunchOptionsTests tests/GameLaunchOptionsTests.cpp)
     add_gameengine_headless_test(StarterWorldRuntimeInputTests tests/StarterWorldRuntimeInputTests.cpp)
     add_gameengine_headless_test(StarterWorldEditTests tests/StarterWorldEditTests.cpp)
