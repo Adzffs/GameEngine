@@ -12,7 +12,7 @@ Observed behaviour and expected behaviour. Distinguish a reproduced bug from a s
 
 ## Environment
 
-Commit, platform/tool versions, build configuration, region/content version and fresh/development/restored player profile.
+Include commit, platform, build, content version and player profile. For a progress issue include the launcher, save mode and number of open sessions. Use disposable fixtures.
 
 ## Reproduction
 
@@ -26,5 +26,4 @@ Sanitised logs, smallest fixture, affected data and repeatability. Do not includ
 
 ## Related work
 
-Planning ID, relevant tests and linked documents. Full template: docs/embervale/08-templates/BUG_REPORT.md.
-
+Include the planning ID, relevant tests and linked guides. The full template is in `docs/embervale/08-templates/BUG_REPORT.md`.

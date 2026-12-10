@@ -1897,7 +1897,7 @@
       ]
     }
   ],
-  "latest_review_scope": "Character scale, ground contact and garment composition in the River Crossing developer preview. Existing player actions and whole-game verification retain their recorded scope.",
+  "latest_review_scope": "10 December documentation review. current_verified_master and verification_reconciliation describe the earlier integrated test build. The two reviewed heads identify the GitHub comparison, not new test runs. The character branch has separate Windows results and unresolved save and starter issues. See docs/embervale/01-current-state/CURRENT_STATUS.md.",
   "custom_character_planning": {
     "date": "2026-11-22",
     "runtime_source_inspected": "f2b5c6b210654040e449ffe8101f32052a93d980",
@@ -1909,5 +1909,7 @@
     "decision": "docs/embervale/07-decisions/ADR_021_MODULAR_CHARACTER_APPEARANCE.md",
     "runtime_integration": "Developer-only south idle and walk preview. Player-facing appearance selection is pending.",
     "world_fit_review": "docs/embervale/06-development/CHARACTER_FIT_2026-11-25.md"
-  }
+  },
+  "reviewed_master_head": "756d207d2715360289841c0b59c1b92e35f62670",
+  "reviewed_character_head": "8cae72d38ad367ea88ae27d985b9cc79bd4b8859"
 }

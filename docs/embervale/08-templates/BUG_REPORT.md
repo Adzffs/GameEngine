@@ -10,7 +10,8 @@ State the observable problem and who it affects. Include the planning/issue ID a
 - Operating system, compiler, CMake and SDL versions:
 - Content package/hash and schema version, if applicable:
 - Player profile type: fresh, development boosted or restored save:
-- Relevant seed/tick state and starting resources:
+- Launcher, temporary or saved mode and number of windows using the slot
+- Relevant seed, tick, starting resources and free inventory slots
 - Reproduction frequency and smallest known fixture:
 
 ## Reproduction

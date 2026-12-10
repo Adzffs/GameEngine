@@ -1,7 +1,8 @@
 # Release, packaging and rollback process
 
-**Status:** Proposed project release process. This documentation pack does not declare any engine, game or Studio release complete.  
-**Updated:** 18 November 2026
+**Proposed release procedure** · [Current test package](CHARACTER_APPEARANCE_2026-12-10.md#verification-and-scope) · [Build and package commands](CHARACTER_APPEARANCE_2026-12-10.md#reproduce)
+
+The Windows character archive is a playtest candidate. Use [the player guide](../05-game/CONTROLS_AND_RECOVERY.md) for the two packaged launchers. Review [open save risks](playtest-research-2026-12-10/saves-and-launch.md) before wider distribution. No public release is declared here.
 
 ## 1. What is being released
 
@@ -25,7 +26,7 @@ Every candidate should have one record containing:
 | Asset/dependency provenance | Establishes what is being redistributed |
 | Update and rollback instructions | Explains recovery without accidental state loss |
 
-A version string by itself does not establish compatibility. The current player data structure declares save version 13; authored region schema and content package versioning are planned separate domains. [Source: PlayerSaveData.h](https://github.com/Adzffs/GameEngine/blob/e9d32932e8f9b27e96283313cca320058792a81f/src/Persistence/PlayerSaveData.h).
+Record player format 13, optional appearance profile 1, world snapshot schema and publication manifest separately. The current importer supports world schemas 1–4. Fixed starter publication uses manifest version 1. Check both [player compatibility](../03-engine/SAVE_COMPATIBILITY.md) and [world publication](../04-studio/WORLD_PUBLICATION.md) before testing rollback. A previous world version cannot restore lost player progress.
 
 ## 3. Candidate preparation
 

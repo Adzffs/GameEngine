@@ -1,6 +1,10 @@
 # Development Player persistence
 
-**Current code:** [fa5e0e9](https://github.com/Adzffs/GameEngine/commit/fa5e0e93efa71ac60519287cfd9a35b328ec6270), 20 November 2026. See the [autosave policy and verification](embervale/06-development/PLAYER_AUTOSAVE_2026-11-20.md) and [save compatibility guide](embervale/03-engine/SAVE_COMPATIBILITY.md). Save format 13 is unchanged.
+**10 December 2026** · [Autosave implementation](https://github.com/Adzffs/GameEngine/commit/fa5e0e93efa71ac60519287cfd9a35b328ec6270) · [Autosave policy](embervale/06-development/PLAYER_AUTOSAVE_2026-11-20.md) · [Character saves](embervale/05-game/CONTROLS_AND_RECOVERY.md)
+
+**Known limits.** Keep one saved session per slot. With the client closed, back up the entire folder. A second process can overwrite newer progress, and startup with a missing primary and corrupt backup can remove a readable temporary file. [Reproductions and proposed safeguards](embervale/06-development/playtest-research-2026-12-10/saves-and-launch.md) distinguish these failures from the malformed-primary case fixed in November.
+
+The saved River Crossing launcher supplies `saves/river-crossing.save`. Its version 1 appearance profile appends `.look` and commits separately on Apply. Player data remains version 13. A temporary look never writes either file.
 
 The normal development application selects saves/development-player.save relative to its working directory. Imported-world and fresh-profile launches are temporary by default; --no-save stays temporary. An explicit --save path opts into the same lifecycle. Existing launch-path checks prevent a save or sidecar from replacing the selected world file. See [launch examples](embervale/06-development/GETTING_STARTED.md).
 

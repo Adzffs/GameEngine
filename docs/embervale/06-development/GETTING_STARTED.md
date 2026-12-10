@@ -1,15 +1,16 @@
 # Getting started with GameEngine and Embervale
 
-**Current verification:** See [current asset-validation results](ASSET_RESOURCE_VALIDATION_2026-11-20.md) and the historical [20 November review](PROJECT_REVIEW_2026-11-20.md). Select a working Python executable and pass `-DPython3_EXECUTABLE=C:/Path/To/Python/python.exe` if default discovery uses an inaccessible shortcut. Confirm the Studio bridge entry appears in `ctest -N`; run separate Python units as documented in [Testing](TESTING.md).
+**Windows character branch · 10 December 2026** · [Play and save safely](../05-game/CONTROLS_AND_RECOVERY.md) · [Verified configurations](../01-current-state/CURRENT_STATUS.md#executed-checks)
 
-**Status:** Current Linux headless and dummy-driver client/resource tests pass. Earlier platform results retain their own source pins; current Windows/native GPU and visible acceptance remain open. The [dated baseline](BASELINE_VERIFICATION_2026-11-18.md) remains historical.\
-**Baseline:** `e9d32932e8f9b27e96283313cca320058792a81f` (historical) · **Updated:** 20 November 2026
+The character features in this guide are on `feature/character-workshop`. A default clone of `master` at the time of review does not include them. For an extracted Windows package, skip compilation and choose `Play Embervale.cmd`. Keep a single saved session open. Use `Try without saving.cmd` for experiments.
 
 ## 1. Choose what you want to run
 
 | Goal | Configuration | SDL3 required? |
 |---|---|---|
 | Work on simulation and headless tests | Client OFF, graphics tests OFF | No |
+| Play the River Crossing character with saved progress and appearance | Windows checkout with UCRT64 dependencies, `Play-RiverCrossing.cmd --custom-character` | Yes |
+| Try the fitted character and sample gear temporarily | `Play-RiverCrossing.cmd --character-playtest` | Yes |
 | Play the development game and run all test groups | Client ON, graphics tests ON | Yes |
 | Validate a starter snapshot | `EmbervaleWorldValidate`, content tools ON | No in headless configuration |
 | Play a selected starter snapshot | Client ON; `GameEngine --world <file>` | Yes |
@@ -25,10 +26,10 @@ Begin in the repository root, the directory containing `CMakeLists.txt`. Keep bu
 
 ## 2. Obtain the source and record your revision
 
-For a new checkout, the repository is:
+For a new checkout of the character branch, run the following in Bash.
 
 ```bash
-git clone https://github.com/Adzffs/GameEngine.git
+git clone --branch feature/character-workshop https://github.com/Adzffs/GameEngine.git
 cd GameEngine
 git rev-parse HEAD
 git status --short
@@ -58,7 +59,7 @@ This configuration intentionally does not produce the SDL game window. To list d
 
 ## 4. Windows client with MSYS2 UCRT64
 
-Use the **UCRT64** MSYS2 environment and its matching compiler, CMake, Ninja and SDL3 packages. Keep this environment consistent rather than mixing tools from unrelated MSYS2 subsystems or an old absolute compiler path. Install the following packages in an MSYS2 UCRT64 shell:
+Use an MSYS2 **UCRT64** shell with matching packages. The fitted preview guide specifies SDL 3.4 or later. Use Python 3.10 or later for the character tools and an interpreter with Tk for Studio. If CMake misses Python, pass `-DPython3_EXECUTABLE=C:/Path/To/Python/python.exe` at configure time. Confirm the bridge test is listed in `ctest -N` as described in [Testing](TESTING.md).
 
 ```bash
 pacman -S --needed mingw-w64-ucrt-x86_64-gcc \
@@ -78,11 +79,11 @@ cmake -S . -B build-client -G Ninja \
   -DGAMEENGINE_BUILD_GRAPHICS_TESTS=ON
 cmake --build build-client --parallel
 ctest --test-dir build-client --output-on-failure -L headless
-SDL_VIDEODRIVER=dummy ctest --test-dir build-client --output-on-failure -L client
-SDL_VIDEODRIVER=dummy ctest --test-dir build-client --output-on-failure -L graphics
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ctest --test-dir build-client --output-on-failure -L client
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ctest --test-dir build-client --output-on-failure -L graphics
 ```
 
-These shell examples target MSYS2 Bash. The dummy video environment is for automated tests, not normal play. From the repository root, launch the built Windows game with:
+These examples use MSYS2 Bash. The dummy drivers are for tests only. If you want the compiled development world with a separate development save, launch the executable from the repository root.
 
 ```bash
 ./build-client/GameEngine.exe
@@ -92,20 +93,22 @@ If SDL3 cannot be found, verify the selected toolchain and the package installat
 
 ## 5. Understand saves and development boosts
 
-For River Crossing on Windows, use the repository-root **Play-RiverCrossing.cmd**
-launcher. It configures/builds a dedicated `build-river-crossing` directory with
-the UCRT64 compiler, supplies the runtime DLL path and opens a temporary fresh
-character. It works from another current directory and skips test targets.
-An older local checkout or executable will not understand the new `--world` and
-`--profile` options until its source is updated and rebuilt. The launcher does
-not pull Git changes or modify existing saves. See the [launch diagnosis and
-confirmed visible startup](LOCAL_RIVER_LAUNCH_2026-11-19.md).
+The [Windows launcher](../../../Play-RiverCrossing.cmd) uses the UCRT64 toolchain, supplies the DLL path and builds a dedicated `build-river-crossing` client without tests. It does not fetch source updates. The default tool directory is `C:\msys64\ucrt64\bin`. Set `GAMEENGINE_UCRT64_BIN` for a different installation.
+
+| Command from the repository root in PowerShell | Result |
+|---|---|
+| `.\Play-RiverCrossing.cmd --build-only` | Build the launcher’s client without starting play |
+| `.\Play-RiverCrossing.cmd` | Fresh temporary River Crossing session |
+| `.\Play-RiverCrossing.cmd --character-playtest` | Temporary fitted equipment test with shield and F7 |
+| `.\Play-RiverCrossing.cmd --custom-character` | F4 character editor with explicit `saves/river-crossing.save` and its `.look` companion |
+
+The raw engine flag `--custom-character` selects a fresh character by default and still requires `--save` to persist. The Windows launcher supplies that argument. See [engine options](../../../src/Core/GameLaunchOptions.cpp) and [package reproduction](CHARACTER_APPEARANCE_2026-12-10.md#reproduce). Before a save experiment, check the [two remaining failure cases](playtest-research-2026-12-10/saves-and-launch.md).
 
 No-argument startup uses the compiled world and `saves/development-player.save`, relative to the process working directory. `--world <snapshot.json>` explicitly validates and loads a supported starter snapshot and defaults to temporary progress with no player save. Add `--save saves/map-playtest.save` to select an isolated persistent playtest, or use `--no-save` for temporary compiled-world play. `--compiled-world` explicitly selects the original content; `--help` lists current options. See [runtime import and launch examples](../04-studio/STARTER_WORLD_IMPORT.md).
 
 Keep ordinary development saves separate from test fixtures. Before a save-related experiment, preserve a copy and record the launch directory. Do not delete your save as a routine troubleshooting step. Persistent sessions now checkpoint after completed ticks every 60 seconds and on controlled shutdown. Failed periodic saves show a nonmodal warning and retry after 10 seconds; due saves wait through death. Fresh/imported playtests stay unsaved unless explicitly opted in; --no-save always selects temporary play. A forced exit can lose progress after the last checkpoint; death or storage failure can extend that gap. See the [current policy and verification](PLAYER_AUTOSAVE_2026-11-20.md) and [persistence guide](../../DevelopmentPlayerPersistence.md).
 
-The current `ENABLE_TEST_PLAYER` setting is true. New development-default players receive boosted Woodcutting, Mining and Smithing XP. A newly created development save is consequently not a genuine unboosted starter account. Use `GameEngine --profile fresh` for level-1/zero-XP skills, bronze gathering tools and no developer godsword. Fresh launches have no implicit save, including compiled-world play. Studio defaults to **Fresh player**, with a temporary **Development** option. An explicitly selected existing save restores its saved progress rather than resetting it. The [fresh-player contract](../05-game/FRESH_PLAYER_PROFILE.md) specifies the full starting state; runtime and visible acceptance remain deferred at the owner's request. [Sources: DevelopmentConfig.h](https://github.com/Adzffs/GameEngine/blob/e9d32932e8f9b27e96283313cca320058792a81f/src/Core/DevelopmentConfig.h), [Player.cpp](https://github.com/Adzffs/GameEngine/blob/e9d32932e8f9b27e96283313cca320058792a81f/src/Player/Player.cpp).
+[DevelopmentConfig](../../../src/Core/DevelopmentConfig.h) enables boosted new development players with 2,000 Woodcutting XP, 5,000 Mining XP and 5,000 Smithing XP. Use `GameEngine --profile fresh` for a level-1 start without development gear. An existing selected save resumes its own progress. See [fresh profile rules](../05-game/FRESH_PLAYER_PROFILE.md) and [player initialisation](../../../src/Player/Player.cpp).
 
 ## 6. VS Code and other editors
 

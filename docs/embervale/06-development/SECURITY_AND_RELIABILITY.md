@@ -41,9 +41,9 @@ See [CLI contract](../04-studio/CLI_AND_AI_CONTRACT.md) for the complete propose
 
 ## 5. Preserve player data and recovery paths
 
-Player saves, editor drafts and published content have different ownership. A playtest uses an explicit test profile/save and cannot silently select a normal development save. Recovery drafts do not become active game content simply because they are newer.
+Player saves, editor drafts and published content have different owners. Studio isolates playtests with `--no-save`. A no-argument game launch uses the development save. The character launcher explicitly selects a persistent slot. Verify mode and working directory before testing. Never use a personal slot to test recovery.
 
-The current persistence guide describes controlled startup/shutdown behaviour and explicitly does not guarantee save survival after forced termination, OS failure or power loss. Retain that honest durability boundary until stronger behaviour is implemented and tested. [Source: DevelopmentPlayerPersistence.md](https://github.com/Adzffs/GameEngine/blob/e9d32932e8f9b27e96283313cca320058792a81f/docs/DevelopmentPlayerPersistence.md).
+The [persistence guide](../../DevelopmentPlayerPersistence.md) explains checkpoint and exit behaviour. The [two open save failures](playtest-research-2026-12-10/saves-and-launch.md) concern simultaneous writers and interrupted replacement. The Studio draft lock and cosmetic conflict check do not implement gameplay slot ownership. A completed autosave limits ordinary rollback. Power-loss durability remains unverified.
 
 Before a content migration, review every location-bearing state: player position, safe spawn, recovery pile, monster home/respawn and future region/surface references. Preserve items, XP, quest progress and ownership when relocating state. Unknown definitions need an explicit compatibility result, not silent deletion of the player's possessions.
 

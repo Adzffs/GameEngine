@@ -101,14 +101,9 @@ elapsed upgrade time. Before timing, record XP, items, coins, equipment, quest
 state, recipe knowledge and save origin. The trade replay seeds its coin budget
 explicitly and does not stand in for gathering those coins.
 
-The subsequent [starter journey](embervale/06-development/STARTER_UPGRADE_JOURNEY_2026-11-19.md)
-replays actual gathering, crafting, equipment, banking and quest-funded food from
-an unfunded fresh character. It reaches an equipped shield at tick 245, an
-equipped sword at 376, and the prepared return at 451. These are nominal
-simulation timings, not observed player timings. The route gathers ten Logs and
-five Copper for the quests, plus three Tin; crafting alone needs fewer inputs.
-It buys two meat for sixteen of the twenty reward coins and consumes no food.
-Human progression and combat food pressure remain unmeasured.
+The [19 November replay](embervale/06-development/STARTER_UPGRADE_JOURNEY_2026-11-19.md) reached preparation at tick 451. The [later route](embervale/06-development/STARTER_COMBAT_RECOVERY_2026-11-20.md) reaches it at **454**. The current unfunded route gathers ten normal logs, five copper and three tin, equips the shield at 245 and sword at 376, banks spare logs, then spends 16 of 20 quest coins on two food items. The preparation replay stops before eating. The extended route tests food, combat, banking, return to Mara at 741 and later recovery.
+
+[December controls](embervale/06-development/DOCUMENTATION_REVIEW_2026-12-10.md) reproduced the prepared timing and three timber cycles from 100 to 94, 88 and 82 coins. A [separate replay](embervale/06-development/playtest-research-2026-12-10/starter-journey.md) restores both sold tools using a one-time side quest. That route depends on the quest still being available. Human progression, repeat rewards and food pressure remain open.
 
 ## Anti-arbitrage rule and validation scope
 
@@ -140,7 +135,7 @@ The authoritative clock interval is 600 ms, equivalent to 100 ticks per minute. 
 
 ## Next implementation and validation work
 
-1. Execute the deferred economy regressions before balance signoff; retain the production before/after record.
+1. Keep the existing timber regression and production before/after record. Repeat it alongside any buyback or tool recovery proposal.
 2. Compare the recorded production starter route with uncoached player gathering-to-equipment timings.
 3. Verify the recipe UI exposes requirements, output, duration, capacity and access clearly.
 4. Compare crafting and buying the first sword/shield, including coin sources and travel.

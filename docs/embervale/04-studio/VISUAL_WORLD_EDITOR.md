@@ -1,8 +1,30 @@
 # Visual starter-world editor shell (STUDIO-030 first slice)
 
+**10 December 2026** · [Run the editor](#run) · [Play a draft](#play-this-draft) · [Undo](BOUNDED_UNDO_REDO.md) · [Recover a draft](EDITOR_RECOVERY.md) · [Publish](WORLD_PUBLICATION.md)
+
+The current map uses schema 4. Open the [checked-in world](../../../content/worlds/river-crossing.blockout.json) for the workshop. Studio preserves building shells during supported edits. The game and editor tools should come from the same checkout.
+
 **20 November current follow-up:** [Private editor recovery](EDITOR_RECOVERY.md) now records accepted edits and offers validated restore to a new draft. The [recovery verification](../06-development/EDITOR_RECOVERY_2026-11-20.md) passes 113/113 Linux SDL checks, 94/94 standalone headless and 53/53 Python units per interpreter, plus a native changed-original restore. The phase notes below retain their original dates; deferred automated-test statements describe those historical snapshots, not the current suite. Full accessibility/Windows acceptance remains open.
 
 **Current publication follow-up:** **Versions…** now validates the saved draft, publishes a fresh named version, verifies selected versions and starts the selected map in an isolated temporary game process. Choose an earlier version for the next rollback launch. See [world publication](WORLD_PUBLICATION.md) and [publication verification](../06-development/WORLD_PUBLICATION_2026-11-20.md). The preceding recovery counts belong to that historical source; current checks are 116/116 SDL, 96/96 headless and 64/64 Python units per interpreter.
+
+## Run
+
+For the current River Crossing world, open `content/worlds/river-crossing.blockout.json`
+instead of the baseline fixture below. The [world pack](../../../content/worlds/README.md)
+contains the launch command and actual-data map overview. Studio uses the same
+shared terrain/placement/history workflow, with **Fresh player** selected for play.
+
+Build the content tools, then from the repository root run:
+
+```sh
+python3 tools/embervale_world_editor.py tests/fixtures/content/development-starter.snapshot.json --tool build-headless/EmbervaleWorldMove
+```
+
+On Windows, use `python` and the path to the built `EmbervaleWorldMove.exe`.
+Python 3 and its standard-library Tk desktop module are required; no Python packages are installed by the tool. The snapshot must be a valid existing development starter-world JSON file.
+
+The viewport displays the complete terrain grid with scrollbars and placement markers. Use the **− / + / Fit** toolbar controls or **Ctrl+mouse wheel** to zoom (Ctrl+0 fits the map). The tile coordinate under the pointer is shown in the toolbar. Zoom preserves the authored tile under the mouse cursor, or the viewport centre for toolbar/keyboard zoom; scrollbars and tile selection continue to use world coordinates. Very small tiles display the player spawn as a white square rather than an unreadable @ glyph. Click a placement or select it from the sidebar to inspect its stable ID, definition and tile. Click an empty destination tile to propose a move. The shared C++ `MovePlacement`, runtime validator and `History` determine whether it succeeds; invalid destinations leave the source and current editor state unchanged. Use Ctrl+Z / Ctrl+Y or the buttons for undo / redo. **Save new draft** opens a filename chooser and publishes only a fresh sibling JSON file through the existing guarded C++ writer. Filenames containing spaces are supported by the terminal session. The original snapshot and player saves are never changed by the GUI.
 
 ## Move existing NPC and enemy homes
 
@@ -14,8 +36,7 @@ Character identity and quest/dialogue/shop bindings remain fixed. Monster behavi
 settings can be edited separately through **Spawn settings…**, as described below. Home movement alone does not change the world schema or allocate an
 object ID. Use the editor and C++ tool from the same branch.
 
-**Testing is deferred at the owner's request.** The C++ game and editing tool
-build successfully; no runtime test pass is claimed. See the [implementation record and follow-up checks](../06-development/STUDIO_SPAWN_MOVE_REVIEW_2026-11-19.md).
+See the [original home movement record](../06-development/STUDIO_SPAWN_MOVE_REVIEW_2026-11-19.md) for what was built then. [Current checks](../01-current-state/CURRENT_STATUS.md#executed-checks) include the editor bridge. A specific manual workflow still needs its own evidence.
 
 
 ## Configure existing monster spawns
@@ -33,15 +54,11 @@ target: raising it does not add extra enemies. The accepted settings appear in
 the inspector and share undo/redo, save/reopen and isolated draft launch with
 other edits. An invalid setting leaves the current draft and history intact.
 
-The first actual settings change upgrades a draft to schema 3. Versions 1 and 2
-keep their historical restrictions. Undo retains the new format and object ID
-reservations, and later object edits retain schema 3. Use matching game/editor
-binaries. The player-save version is unchanged.
+An actual spawn setting change raises older drafts to at least schema 3. A schema-4 map stays at 4 and keeps its building shells. Undo retains the newer format and reserved IDs. Use matching game and editor binaries. Player save version stays unchanged. See the [edit implementation](../../../src/Content/Edit/StarterWorldEdit.cpp).
 
 The terminal equivalent is `spawn <id> <radius> <wander-ticks> <cap> <0|1> <delay-ticks>`.
 For limits and timing semantics see [ADR-019](../07-decisions/ADR_019_BOUNDED_SPAWN_SETTINGS.md).
-Game/tool builds and Python syntax compilation passed; tests and visible
-acceptance remain deferred. [Implementation record](../06-development/STUDIO_SPAWN_SETTINGS_2026-11-19.md).
+See the [original spawn settings report](../06-development/STUDIO_SPAWN_SETTINGS_2026-11-19.md) and [later test results](../01-current-state/CURRENT_STATUS.md#executed-checks). Interactive editor acceptance remains separate.
 
 ## Create and remove resources/stations
 
@@ -58,7 +75,7 @@ reopening, collision/access overlays and **Play this draft** use the same C++
 candidate. The editor checks the complete canonical snapshot, including new
 definition bindings, before accepting a reply or saved draft.
 
-The first create/remove upgrades a version-1 draft to schema 2; a schema-3 draft retains schema 3. New IDs use a persisted
+Creating or removing a placement raises a version-1 draft to schema 2 and preserves any higher schema. New IDs use a persisted
 sequence that never rewinds on removal or undo. Undo can therefore restore the
 visible map while leaving unsaved format/ID reservations; save a new draft to
 preserve those reservations. Existing version-1 files retain their historical
@@ -120,9 +137,7 @@ remains available until the game exits, then is removed. A running playtest
 disables another launch and Studio asks you to close the game before exiting.
 Player progress is temporary; the source world and player saves are untouched.
 
-The new profile selector builds successfully and its Python syntax check
-passes. Runtime/visible acceptance for the profile change is deferred at the
-owner's request; the earlier button acceptance below predates profile selection.
+Use the [fresh profile](../05-game/FRESH_PLAYER_PROFILE.md) to assess progression. The earlier button test below predates the profile selector. Manual review of a newer workflow needs its own record.
 
 On 19 November 2026 the button was exercised visibly on Windows against the
 real SDL client: it launched the saved world, showed the moved tree, disabled
@@ -154,26 +169,8 @@ After another move, choosing Yes in the close warning opened the Save dialog;
 cancelling that dialog kept the editor open, dirty, with the moved tree intact.
 The 36 Python contract/viewport tests and six real bridge cases also passed.
 
-**Status:** Integrated editing foundation with the latest implementation and deferred acceptance recorded above.
+**Scope of evidence** · The earlier acceptance sessions apply to the versions they tested.
 **Scope:** Terrain, current resource/station placement, actor homes and bounded monster settings with history, guarded drafts and isolated launch. Broader STUDIO-030 acceptance remains open.
-
-## Run
-
-For the first River Crossing blockout, open `content/worlds/river-crossing.blockout.json`
-instead of the baseline fixture below. The [world pack](../../../content/worlds/README.md)
-contains the launch command and actual-data map overview. Studio uses the same
-shared terrain/placement/history workflow, with **Fresh player** selected for play.
-
-Build the content tools, then from the repository root run:
-
-```sh
-python3 tools/embervale_world_editor.py tests/fixtures/content/development-starter.snapshot.json --tool build-headless/EmbervaleWorldMove
-```
-
-On Windows, use `python` and the path to the built `EmbervaleWorldMove.exe`.
-Python 3 and its standard-library Tk desktop module are required; no Python packages are installed by the tool. The snapshot must be a valid existing development starter-world JSON file.
-
-The viewport displays the complete terrain grid with scrollbars and placement markers. Use the **− / + / Fit** toolbar controls or **Ctrl+mouse wheel** to zoom (Ctrl+0 fits the map). The tile coordinate under the pointer is shown in the toolbar. Zoom preserves the authored tile under the mouse cursor, or the viewport centre for toolbar/keyboard zoom; scrollbars and tile selection continue to use world coordinates. Very small tiles display the player spawn as a white square rather than an unreadable @ glyph. Click a placement or select it from the sidebar to inspect its stable ID, definition and tile. Click an empty destination tile to propose a move. The shared C++ `MovePlacement`, runtime validator and `History` determine whether it succeeds; invalid destinations leave the source and current editor state unchanged. Use Ctrl+Z / Ctrl+Y or the buttons for undo / redo. **Save new draft** opens a filename chooser and publishes only a fresh sibling JSON file through the existing guarded C++ writer. Filenames containing spaces are supported by the terminal session. The original snapshot and player saves are never changed by the GUI.
 
 ## Authority, revision and boundaries
 
@@ -181,13 +178,20 @@ This is a deliberately thin standard-library Python/Tk shell. It reads the sourc
 
 A new optional `--expected-hash <sha256>` flag on `EmbervaleWorldMove --session` compares the **exact source bytes** with the initial snapshot revision before *any* replayed command can execute. On a conflict the session returns exit code 4; the user must reopen the source rather than silently editing a different revision. The C++ draft writer independently rechecks the same exact source hash under its cooperative lock, and continues to reject existing files. This does not make the filesystem lock mandatory for outside writers or guarantee power-loss durability.
 
-The UI now has a click-to-paint Grass/Dirt/Stone/Water brush. Accepted brush actions use the C++ session's paint command and share history with placement moves; rejected brush actions never modify the displayed map. The UI supports existing actor homes/settings and isolated draft launch. It does not auto-save, preserve undo across process restarts or handle multiple regions. It uses a simple logical grid, not game sprites. This initial desktop client is intended to exercise STUDIO-030's selection/inspection/move path and reuse of shared command authority; the broader acceptance criteria remain open.
+The UI now has a click-to-paint Grass/Dirt/Stone/Water brush. Accepted brush actions use the C++ session's paint command and share history with placement moves; rejected brush actions never modify the displayed map. The UI supports existing actor homes/settings and isolated draft launch. The editor journals accepted edits for [recovery to a new draft](EDITOR_RECOVERY.md). It does not automatically replace the source or persist a general cross-session undo stack. Multiple regions remain outside this workflow. It uses a simple logical grid, not game sprites. This initial desktop client is intended to exercise STUDIO-030's selection/inspection/move path and reuse of shared command authority; the broader acceptance criteria remain open.
 
 ## Navigation and coordinate safety
 
 The map viewport uses the same pure pixel-to-tile, clamped-scroll and fitted-scale functions for mouse selection and zoom. Scale is bounded to 4–64 pixels per tile. Selecting a placement and moving it still use only stable IDs and the C++ move validator; zoom cannot alter the underlying content or command history. A 100×100 map can be fitted into a typical desktop viewport without changing its JSON dimensions. Zoom and navigation do not alter the brush or the validated terrain-editing operations.
 
 ## Verification and remaining gate
+
+The [latest regression results](../01-current-state/CURRENT_STATUS.md#executed-checks) include executable bridge, recovery and publication checks. For manual acceptance, move a tree, undo and redo, reject a blocked tile, save a new sibling draft with spaces in its name, reopen it and launch the exact content in a temporary session. Record results and any required assistance.
+
+<details>
+<summary>November implementation history and limits at each checkpoint</summary>
+
+The following entries are historical. Early restrictions and pending-test notes apply to their respective revisions.
 
 On 18 November 2026, source for this branch was developed and checked in a local isolated workspace:
 
@@ -198,7 +202,7 @@ On 18 November 2026, source for this branch was developed and checked in a local
 
 A subsequent navigation slice adds 3 pure viewport-math regression tests. The pixel/tile boundary, scroll clamping and fit-scale cases passed in an isolated Python 3 run; they are not a GUI interaction test. The complete updated bridge module and real game have not been run as a combined build in this environment. See [navigation evidence](../06-development/STUDIO_VIEWPORT_NAVIGATION_VERIFICATION_2026-11-18.md).
 
-Before merging: compile the complete stacked branch, run `ctest --test-dir build-headless --output-on-failure -R StarterWorld`, run the six Python bridge checks from repository root, and manually open the real fixture with the built mover. Move a tree, undo/redo, reject a blocked tile, save a sibling path containing spaces, validate and playtest the exact saved content with an isolated player save. Keep draft status until all gates are satisfied.
+The original gate was to compile the complete stacked branch, run `ctest --test-dir build-headless --output-on-failure -R StarterWorld`, run the six Python bridge checks from repository root, and manually open the real fixture with the built mover. Move a tree, undo/redo, reject a blocked tile, save a sibling path containing spaces, validate and playtest the exact saved content with an isolated player save. Keep draft status until all gates are satisfied.
 
 See [the history design](BOUNDED_UNDO_REDO.md), [guarded drafts](GUARDED_DRAFT_REVISIONS.md) and [editor workflow acceptance](EDITOR_WORKFLOWS.md).
 
@@ -320,3 +324,5 @@ Player-save tests passed in the full set, and the bridge continued to operate
 only on temporary fixture copies. A visible Tk interaction and SDL client
 playtest remain outside this verification. See the [Windows integration
 record](../06-development/STUDIO_WINDOWS_INTEGRATION_VERIFICATION_2026-11-19.md).
+
+</details>

@@ -1,12 +1,8 @@
 # Embervale master roadmap
 
-**10 December 2026.** [Character appearance and shared actions](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) are playable with an explicit saved-character launcher and a separate temporary equipment test. Review the live character during the River Crossing quest route before expanding the catalogue. The earlier plans and measurements below retain their original dates.
+**10 December 2026** · [Current build](../01-current-state/CURRENT_STATUS.md) · [Work order](#16-current-executable-work-order) · [Backlog by milestone](BACKLOG.md) · [Release gates](RELEASE_GATES.md)
 
-**26 November checkpoint.** The approved walk is playable with both trouser lengths and nine equipment bindings. ART-006/007 now have shared hand positions and first-pass action presentation. Review the overhead motion once for axes and picks before expanding their catalogue. [Playable results and production guide](../06-development/CHARACTER_HELD_ITEMS_2026-11-26.md).
-
-**Version:** 1.2 · **Updated:** 22 November 2026 (custom-character planning; runtime evidence retains its recorded dates)\
-**Scope:** GameEngine, Embervale, Embervale Studio and project delivery.\
-**Canonical roadmap:** This document replaces the competing phase sequences in the earlier Studio plans. The original STUDIO task IDs remain traceable in the [backlog](BACKLOG.md).
+Use this roadmap for sequencing. The backlog records the status and acceptance criterion of each task. The [reports](../06-development/REPORTS.md) record what was tested at a particular revision. The original Studio plan IDs remain traceable in the backlog.
 
 ## 1. The destination
 
@@ -16,31 +12,13 @@ Longer-term work includes richer assets and content, multiple regions, elevation
 
 ## 2. Current starting point and immediate priorities
 
-**22 November owner-selected art direction:** Preserve the [first custom-character proof](../../../assets/embervale/custom-character-pilot/README.md) and improve it through ART-006. Follow the [custom-character plan](../05-game/CUSTOM_CHARACTERS.md), [findings](../06-development/CUSTOM_CHARACTER_REVIEW_2026-11-22.md) and [workflow](../05-game/CUSTOM_CHARACTER_WORKFLOW.md). The parent work is in progress; the first body is unaccepted and reference-only. ART-007, ENG-007, GAME-011, GAME-012 and QA-005 cover compatible content, actual rendering, safe persistence, creator controls and full acceptance. No new runtime art count, save format or full character feature is claimed.
+The [character build](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) supports saved looks, a separate temporary equipment test and an approved eight-way walk. The map editor, integrated actions, autosave, fixed world publication and first sound pass have working implementations. The [current status page](../01-current-state/CURRENT_STATUS.md) lists the limits of each.
 
-The original engine baseline e9d32932 remains historical context. Read [current status](../01-current-state/CURRENT_STATUS.md) and the [20 November review](../06-development/PROJECT_REVIEW_2026-11-20.md). Published source now includes schemas 1-4, shared editing/history, a Python/Tk editor, guarded new drafts, River Crossing, nine art batches and walking/chopping/mining/melee with visible equipment.
-
-The review fixed recovery-file deletion after failed loads (ENG-003), crafting cursor/grid omission from saves (GAME-009) and inventory/bank stack overflow (ENG-004). The integrated Windows checks now pass 124/124 SDL, 99/99 standalone headless and 81 Python tests (79 pass/two unavailable-symlink skips). Automated results do not establish human playthrough or visual approval.
-
-1. **REL-004 complete:** the recovered player-action implementation, Mining and audio are combined and verified; use the integration report below.
-2. **GAME-005 / GAME-004:** automated combat/food, death/recovery and six save/reload checkpoints now pass, with the tutorial skip fixed. Preparation remains 454 ticks; actual tutorial return is 741 and the deliberate death/recovery exercise totals 2370. Finish visible/uncoached navigation, input/confusion, balance and real-time acceptance on the recovered candidate.
-3. **ART-004:** finish acceptance of the implemented first sound pass: physical-device audible quality and balance during real play; Windows synchronization checks now pass.
-
-The owner is not satisfied with the current animation appearance and deferred polish. Keep ART-005 open. GAME-010 periodic autosave is complete. STUDIO-025 editor recovery is also complete for accepted work. STUDIO-026 fixed map publication is also complete for the current starter contract. STUDIO-063 current-art resource validation is also complete. Broader REL-002 distribution and accessibility remain separately scoped tasks.
-
-REL-004 is **complete**: recovered melee/equipment, eight-pose walking/chopping and the original six-pose Mining now share the current verified Windows build and audio/editor code. The [player action integration](../06-development/PLAYER_ACTION_INTEGRATION_2026-11-20.md) records 124/124 SDL, 99/99 standalone headless and 81 Python tests (79 passed/two unavailable-symlink skips), 32 preserved masters and 47 matching packaged files. ART-004 remains **in progress** for physical-device sound quality and balance; GAME-005 remains **in progress** for visible/uncoached observation. ART-005 remains owner-deferred. The original recovery handoff is historical and superseded for integration status.
-
-GAME-010 is now **complete** for bounded periodic player persistence: 60-second checkpoints, 10-second retries, crafting/death safety, temporary-save isolation and killed-process reload. See the [autosave policy and verification](../06-development/PLAYER_AUTOSAVE_2026-11-20.md). The autosave follow-up passed 112/112 SDL, 93/93 standalone headless and 42/42 Python units for its recorded source; the newer editor recovery results follow. Current Windows/human acceptance stays open.
-
-STUDIO-025 is now **complete** for private accepted-edit recovery: three generations, authoritative replay/preview, new-file restore and safe owner/legacy-lock handling. See the [editor recovery results](../06-development/EDITOR_RECOVERY_2026-11-20.md) and [recovery guide](../04-studio/EDITOR_RECOVERY.md). That recovery source passed 113/113 Linux SDL, 94/94 standalone headless and 53/53 Python tests per interpreter; the newer publication evidence follows. Broader STUDIO-021 replacement and platform/accessibility acceptance stay open.
-
-STUDIO-026 is now **complete** for the current starter-world publication contract: validate exact saved bytes and validator revision, publish a fresh fixed world/manifest, select it in Studio and launch a fresh temporary session. Selecting an older version rolls back the next map launch. See [fixed world publication](../04-studio/WORLD_PUBLICATION.md) and [publication verification](../06-development/WORLD_PUBLICATION_2026-11-20.md). That publication source passed 116/116 Linux SDL, 96/96 standalone headless and 64/64 Python units per interpreter; newer asset-validation evidence follows. Native Tk publishing/selection passed; native gameplay/Windows and broader R2 acceptance remain open. The completed task uses bounded current safety/access/write prerequisites; their wider replacement/regions/diagnostics scope remains in progress.
-
-STUDIO-063 is now **complete** for the current eight-batch resource contract: shared budgets, image/frame/binding checks, bounded compressed streams before SDL decode, owned decoder bytes and read-only pre-copy validation. See [asset resource limits](../05-game/ASSET_RESOURCE_LIMITS.md) and [asset validation results](../06-development/ASSET_RESOURCE_VALIDATION_2026-11-20.md). Current checks pass 120/120 Linux SDL, 98/98 standalone headless and 79/79 Python units per interpreter, including private invalid-source refusal, output preservation/repair and multi-config Release. General importing, actual hardware memory profiling, Windows/native GPU and broader REL-002 installation remain open.
+**Preserve existing progress before extending the region.** The [December review](../06-development/playtest-research-2026-12-10/README.md) reproduced two save failures, misleading guidance and a missing reward. Follow [section 16](#16-current-executable-work-order) for the order of work. Proposed encounter tuning is still experimental. No task was reclassified because a recommendation was written.
 
 ## 3. Roadmap at a glance
 
-R0 and R1 remain **in progress**. The local baseline, ownership inventory, deterministic snapshot, bounded parser, runtime geography validation and selected spawn authority are implemented. R2 is **in progress** with shared move/paint/place/remove commands, history, guarded sibling drafts, the visual editor, overlays and isolated playtests implemented. Bounded recovery and fixed world manifests/selection now pass; in-place replacement, structured capabilities and broader accessibility remain open. The remaining baseline game tasks and broader identity/migration requirements are still open. R3 has completed bounded resource/station placement and an authored first River Crossing blockout candidate with existing actor homes; dynamic/visible/pacing acceptance and broader placement tools remain open. R4 is in progress with nine bounded world-art batches; full starter presentation and playthrough acceptance remain open. R5-R10 remain planned. See [current task progress](BACKLOG.md#current-progress) and the [runtime verification record](../06-development/RUNTIME_IMPORT_VERIFICATION_2026-11-18.md); no complete Studio release is claimed.
+R0–R4 are partially implemented. Studio can edit, validate, recover and publish a bounded starter map. River Crossing and the character build still need end-to-end acceptance. In R6, QA-001 and QA-002 are already in progress. R5 and R7–R10 contain planned tasks only. See [current task progress](BACKLOG.md#current-progress).
 
 | Milestone | Outcome | Primary dependencies | Release or proof |
 |---|---|---|---|
@@ -126,28 +104,12 @@ Resource/station creation and removal (STUDIO-040) are now implemented with
 schema-2 allocation reservations, shared history, guarded save/reopen and a
 visible game gathering acceptance. See [placement verification](../06-development/STUDIO_PLACEMENT_VERIFICATION_2026-11-19.md)
 and [ADR-018](../07-decisions/ADR_018_BOUNDED_OBJECT_PLACEMENT.md).
-NPC/enemy home movement, the first bounded slice of STUDIO-041, is implemented
-with shared history, save/reopen and regression scenarios. The owner requested
-integration without testing for now. Game/tool builds succeeded; tests and
-visible acceptance are recorded as deferred, with no test pass claimed. The remaining current-runtime
-spawn settings are now implemented: monster wander radius/interval, spawn cap, respawn enablement
-and per-spawn delay, with a shared command/history and Studio settings dialog. Schema 3 retains
-actor bindings/lifecycle and historical schema-1/2 restrictions; named NPCs remain unique and
-stationary. This follow-up also builds successfully, with tests deferred at the owner's request.
-See the [home movement record](../06-development/STUDIO_SPAWN_MOVE_REVIEW_2026-11-19.md) and
-[spawn-settings record](../06-development/STUDIO_SPAWN_SETTINGS_2026-11-19.md).
-GAME-001 now implements an explicit fresh-player profile: level-1/zero-XP skills,
-bronze gathering tools, normal tutorial/quest/recipe state and no developer weapon.
-`--profile fresh` has no implicit save; Studio defaults to a temporary fresh start
-with a development-profile option. Existing selected saves retain their progress.
-Game/tool builds passed; runtime and visible acceptance remain deferred at the
-owner's request. See the [profile contract](../05-game/FRESH_PLAYER_PROFILE.md).
-GAME-002/003 now deliver the first named flat River Crossing candidate with two land
-crossings, connected routes, 18 resources, three stations and ten existing actor homes.
-Production content validation and game/tool builds passed; dynamic/visible and pacing
-acceptance remain deferred. See the [candidate and launch guide](../../../content/worlds/README.md)
-and [implementation record](../06-development/RIVER_CROSSING_BLOCKOUT_2026-11-19.md).
-GAME-008/GAME-004 now include the confirmed timber correction, intermediate recipe-cost validation and a twenty-coin first shield. The source-derived sword/shield material budget is two normal Logs, three Copper and three Tin, with one plank remaining. [Production replay and budget evidence](../06-development/STARTER_ECONOMY_2026-11-19.md). The starter journey now uses recipe-derived ore/bar/sword readiness, live destination and tool hints, and an H/click material and quest plan. An unfunded production route gathers, crafts, equips, banks, claims rewards and buys food in 451 simulation ticks; [route and guidance evidence](../06-development/STARTER_UPGRADE_JOURNEY_2026-11-19.md). Next acceptance is uncoached navigation and progression, combat/recovery food pressure, visible interaction and human elapsed upgrade time. The 10-15 minute target remains unverified; regression suites remain deferred.
+
+The [home movement](../06-development/STUDIO_SPAWN_MOVE_REVIEW_2026-11-19.md) and [spawn settings](../06-development/STUDIO_SPAWN_SETTINGS_2026-11-19.md) work covers existing actors and bounded monster settings. Named villagers stay stationary. The [editor](../04-studio/VISUAL_WORLD_EDITOR.md) retains schema 4 on newer drafts.
+
+GAME-001 provides a [fresh profile](../05-game/FRESH_PLAYER_PROFILE.md) with level-1 skills, bronze tools and no developer gear. Studio defaults to temporary play. An explicit existing save resumes prior progress. GAME-002 and GAME-003 provide the [authored world](../../../content/worlds/README.md) with two crossings, 18 resources, three stations and ten actor homes. The [original blockout](../06-development/RIVER_CROSSING_BLOCKOUT_2026-11-19.md) predates the workshop. Playtest evidence is still needed for navigation and pacing.
+
+The [timber correction](../06-development/STARTER_ECONOMY_2026-11-19.md) removed the confirmed repeatable profit. The first sword and shield together need two normal logs, three copper and three tin. A bought shield costs twenty coins. The [economy ledger](../../EconomyLedger.md) separates historical and current replay timings. The [starter guide findings](../06-development/playtest-research-2026-12-10/starter-journey.md) cover missing tools, capacity failures and the difference between quest credit and recipe needs.
 
 **Goal:** Make one real content change safely from end to end.
 
@@ -205,13 +167,11 @@ Run a fresh-player vertical slice: learn movement and interaction, gather materi
 
 GAME-007 now implements the bounded narrative/quest continuity pass: names and reward rules agree with source, the next quest follows the tutorial, and full details identify both reward contacts. Builds and compiled content validation passed; [implementation and deferred acceptance](../06-development/QUEST_CONTINUITY_2026-11-19.md). Eight bounded LibreSprite batches now render grass/paths, normal tree/stump, player/Mara/furnace, water/banks/stone/copper/tin and bank/table sprites, plus a modular building kit and the first workshop. Contextual variation adds coherent grass patches, maintained/worn/overgrown paths, shallow/deep water, stone conditions, clustered wildflowers, reeds, grass clumps and leaf litter under real trees. Building conditions include new, weathered and repaired surfaces, plus terracotta/slate kit materials; the workshop uses localized repairs. Directional wall caps/windows and corners now form a coherent room, with interior front cutaways. The shared cache covers 1,175 frames across 30 PNGs, with editable masters and reproducible default exports. Client/launcher builds and actual software-renderer captures passed. Bank/shop building assemblies, remaining cast/tiers, audio and general importing remain open. See the [wall-orientation record](../06-development/WALL_ORIENTATION_2026-11-19.md). The 20 November follow-up adds eight-way walking, woodcutting and mining, bronze/iron/steel tool visuals, interruption handling and reward feedback from committed world events. [Woodcutting implementation](../06-development/WOODCUTTING_ANIMATION_2026-11-20.md) and [latest mining record and local checks](../06-development/MINING_ANIMATION_2026-11-20.md). Broader R4 playthrough and presentation acceptance are still required.
 
-### Custom characters, 22 November
+### Custom characters
 
-**Latest outfit candidate:** [Shoulder-crest-v6](../06-development/SHOULDER_CREST_2026-11-23.md) corrects the owner-identified exposed ridge at the top of the shoulders. It reuses v5 lower layers and protects the actual jaw rather than a face rectangle. Owner acceptance, world scale, wider facing/action coverage and game integration remain open.
+The [original improvement register](../06-development/CUSTOM_CHARACTER_REVIEW_2026-11-22.md) and [shoulder correction](../06-development/SHOULDER_CREST_2026-11-23.md) document earlier fit problems. The [current editor](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) implements one human fit family, the F4 controls and a separate appearance profile. The [walk approval](../06-development/CHARACTER_EIGHT_WAY_WALK_2026-11-26.md) covers both trouser lengths at 60% scale. Keep the original character fallback, editable art and gameplay authority.
 
-**Garment follow-up:** The owner reports that the first tunic does not fit. [V2](../06-development/TUNIC_FIT_2026-11-22.md) now uses pose-specific shoulders/sleeves/neckline/hips and cloth shading; all twelve current south fit/hand checks pass. ART-007 is in progress, with owner visual acceptance and the wider coverage still open.
-
-Use one improved human fit family, shared body motions and separate skin/hair/clothing/equipment material definitions. Prove native world scale and a front layered renderer fixture first, then complete eight-way/action coverage before ordinary playable adoption. Appearance persistence and Apply/Cancel controls are deliberate later implementation steps. Preserve the existing player fallback and separate walking/modular-equipment candidate. The [owning design](../05-game/CUSTOM_CHARACTERS.md) provides the full staged delivery and acceptance matrix; the [review](../06-development/CUSTOM_CHARACTER_REVIEW_2026-11-22.md) tracks improvements without inventing visual approval.
+Use the [character design](../05-game/CUSTOM_CHARACTERS.md) for the wider acceptance matrix. Compare live and preview timings, near and far hands, shoulder and hem coverage, interrupted edits and return visits before expanding the equipment catalogue. ART-005 remains deferred.
 
 **Work packages:** STUDIO-060–063; ART-001–007; ENG-007; GAME-006–007, GAME-011–012; QA-005.
 
@@ -296,23 +256,16 @@ These are aspirations, not promised release dates. Keep features that reinforce 
 
 ## 16. Current executable work order
 
-| Order | Work | Observable result |
+This is the priority order for the next saved character candidate. The [issue IDs](../06-development/playtest-research-2026-12-10/README.md) refer to the research report. Existing task IDs identify related work. The recommendations add no implementation or completion claims.
+
+| Order | Work | Evidence needed to proceed |
 |---|---|---|
-| Completed in this review/follow-ups | ENG-003, ENG-004, GAME-009, GAME-010, STUDIO-025/026, STUDIO-063, QA-004 | Integrity fixes, player/editor recovery, fixed map publishing, art resource budgets and current verification published |
-| Completed integration | REL-004 | Combined published Mining/melee/equipment and matching assets/previews |
-| Owner-selected character foundation | ART-006 | Preserved PixelLab proof and improvement plan; next settle base/world fit and a visible layered renderer fixture |
-| After the fit contract | ART-007, ENG-007, GAME-011/012, QA-005 | Complete compatible content/rendering, appearance persistence, player controls and acceptance |
-| Then | GAME-005 and GAME-004 | Fresh route with real elapsed time, confusion, food/combat/recovery findings |
-| During starter acceptance | ART-004 | First sound pass implemented; finish physical-device listening and balance review on the combined candidate |
-| Reliability work | QA-003, REL-002 | Windows usability regressions pass; wider keyboard/scale/manual/platform and clean installation remain |
-| Owner-deferred | ART-005 | Posing, weight, timing/transitions and visual acceptance |
-| As concrete changes require | ENG-005/006 | Progression/health integer policy and targeted responsibility extraction |
+| 1 · Protect progress | S1–S3 · QA-002, REL-002, GAME-011 | [Two processes and damaged backup fixtures](../06-development/playtest-research-2026-12-10/saves-and-launch.md) preserve usable data. Launcher and relaunch select the intended slot. Separate the new cases from the completed scope of ENG-003 and GAME-010. |
+| 2 · Make the first visit recoverable | J1–J3 · GAME-004, GAME-005, GAME-007 | [Quest acceptance, missing tools and capacity tests](../06-development/playtest-research-2026-12-10/starter-journey.md) agree with the journal, bag, bank and committed rewards on both routes. |
+| 3 · Test pacing and input | C1, U1–U4 · GAME-004, QA-003, ART-003, GAME-012 | [Compare the first fight](../06-development/playtest-research-2026-12-10/combat.md) with a control, including XP, food and repeat rewards. Reproduce and retest clicks, text scale and interrupted drafts. |
+| 4 · Observe a complete journey | W1–W2 · GAME-005, ART-002, ART-004, QA-005 | [Observe the route](../06-development/playtest-research-2026-12-10/validation.md) from a new character through reload. Record landmark recognition, appearance, remaining quests, GPU rendering and sound on a real device. |
 
-The [QA-003 usability recovery handoff](../06-development/USABILITY_REVIEW_2026-11-20.md) records the draft control/save-recovery fixes and native Linux observations. The [Windows follow-up](../06-development/WINDOWS_USABILITY_2026-11-20.md) completes corrected-candidate regression verification and records the recovered original animation worktree. Wider accessibility and human acceptance remain open.
-
-GAME-005 supplies acceptance evidence to the progression/map tasks. Requiring their human pacing acceptance before measuring the journey would make that workflow circular. QA-001/DOC-003 apply to each slice and do not wait for R6 packaging.
-
-The 10-15 minute goal remains a hypothesis. Earlier 451-tick data stays in its dated report; current prepared return is tick 454. Neither is an uncoached player time.
+The first deliberate upgrade target of 10–15 minutes remains a hypothesis. In the prepared replay, tick 454 marks food purchase. The tutorial return to Mara is tick 741. See the [timed stages](../06-development/STARTER_COMBAT_RECOVERY_2026-11-20.md). Keep REL-004 complete and the owner-deferred ART-005 separate.
 
 ## 17. Scheduling and scope control
 
@@ -324,4 +277,4 @@ Use one active implementation slice per contributor, with clear file ownership f
 
 Update a task status only with evidence. Preserve IDs when moving a task between milestones, record the reason and update dependencies. Archive obsolete decisions rather than silently losing them. When a release is complete, link the exact tag/commit, validation record, known issues and user documentation.
 
-This structure lets Embervale grow while keeping the next useful action clear: **protect progression, reconcile the builds, observe the fresh starter loop and finish audible acceptance of the implemented sound pass.**
+Use [current status](../01-current-state/CURRENT_STATUS.md) to check the build and [section 16](#16-current-executable-work-order) to select work.

@@ -1,6 +1,8 @@
 # Repository guide and developer orientation
 
-**Current orientation, 20 November:** This document retains the original source-baseline tour. Read [current status](CURRENT_STATUS.md) and the [review](../06-development/PROJECT_REVIEW_2026-11-20.md) for current implementation/results. The earlier tracked editor configuration cleanup has already been delivered.
+**Orientation updated 10 December 2026.** The tree counts, old configuration files and source inventory below describe the original November baseline. Use [current status](CURRENT_STATUS.md) for the character branch, [Getting started](../06-development/GETTING_STARTED.md) for build and launch commands and [the original cleanup](../06-development/REPOSITORY_CLEANUP.md) for removed editor configuration.
+
+For character changes, follow [launch parsing](../../../src/Core/GameLaunchOptions.cpp), [session startup](../../../src/Core/Engine.cpp), [profile persistence](../../../src/Persistence/AppearanceProfile.cpp), [appearance controls](../../../src/Tools/AppearancePanel.cpp) and [fitted motion](../../../src/Tools/CharacterMotion.cpp). [The packaging script](../../../tools/package_character_playtest.py) assembles the Windows candidate.
 
 Current authoring entry points are [shared edits](../../../src/Content/Edit/StarterWorldEdit.cpp), [history](../../../src/Content/Edit/StarterWorldHistory.cpp), [guarded drafts](../../../src/Content/Edit/StarterWorldDraftFile.cpp), [CLI session](../../../src/Tools/WorldEditSession.cpp) and [Python/Tk editor](../../../tools/embervale_world_editor.py).
 
@@ -61,47 +63,19 @@ The current starter-content bridge adds a bounded parser in `src/Content/Export/
 
 ## 3. Build and run reference
 
-These configurations have subsequently been reproduced on Linux, including all 81 original tests with SDL’s dummy driver. The exporter adds optional content-tool targets and two CTest checks; see the [verification record](../06-development/BASELINE_VERIFICATION_2026-11-18.md). Compiler, CMake, Ninja and SDL remain environment prerequisites.
+Use [Getting started](../06-development/GETTING_STARTED.md) for the commands and dependencies. The [historical baseline](../06-development/BASELINE_VERIFICATION_2026-11-18.md) records the earlier tests.
 
 ### Headless build
 
-From the repository root:
-
-```bash
-cmake -S . -B build-headless -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DBUILD_TESTING=ON \
-  -DGAMEENGINE_BUILD_CLIENT=OFF \
-  -DGAMEENGINE_BUILD_GRAPHICS_TESTS=OFF
-cmake --build build-headless --parallel
-ctest --test-dir build-headless --output-on-failure -L headless
-```
-
-This deliberately disables both SDL-dependent targets. It is the useful baseline for engine changes and future headless Studio validation. A headless build alone cannot establish graphics/input correctness.
+The [headless configuration](../06-development/GETTING_STARTED.md#3-linux-headless-development) disables both the SDL client and graphics tests. It still needs zlib development files.
 
 ### SDL client and complete configured test groups
 
-For a Windows build, use an MSYS2 **UCRT64** shell and matching UCRT64 GCC, CMake, Ninja, and SDL3 packages. Keep the compiler, libraries, and build directory in the same toolchain family. See [Getting started](../06-development/GETTING_STARTED.md).
-
-```bash
-cmake -S . -B build-client -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DBUILD_TESTING=ON \
-  -DGAMEENGINE_BUILD_CLIENT=ON \
-  -DGAMEENGINE_BUILD_GRAPHICS_TESTS=ON
-cmake --build build-client --parallel
-ctest --test-dir build-client --output-on-failure -L headless
-SDL_VIDEODRIVER=dummy ctest --test-dir build-client --output-on-failure -L client
-SDL_VIDEODRIVER=dummy ctest --test-dir build-client --output-on-failure -L graphics
-```
-
-The client target is `GameEngine`; with this single-configuration Ninja setup, its Windows executable is normally `build-client/GameEngine.exe`. Launch the game without the dummy video driver for a manual visual playtest. Run from a deliberate working directory because the development save path is relative to it. [CMake][RG-CMAKE] · [Entry point][RG-MAIN]
-
-Use `ctest --test-dir build-client -N` to inspect configured tests, and `ctest --test-dir build-client --output-on-failure -R '^ExactTestTarget$'` for an existing targeted suite. Record the exact commit, options, command, and result in evidence. Listing tests is not running them.
+Use the [Windows client guide](../06-development/GETTING_STARTED.md#4-windows-client-with-msys2-ucrt64) and [test commands](../06-development/TESTING.md#3-commands-for-the-current-build). Check `ctest --test-dir build-client -N` before reporting totals. Run the visual playtest with native drivers. The [mode table](../05-game/CONTROLS_AND_RECOVERY.md#start-a-session) explains which entry points write progress.
 
 ### Existing save policy
 
-`src/main.cpp` opts into `saves/development-player.save`. An `EngineConfiguration` with no save path retains the nonpersistent path. Controlled shutdown saves; ticks do not periodically autosave. Preserve test save fixtures separately from a player's ordinary save. Changing the map requires testing player-position fallback and recovery data, not merely reopening a save successfully. [Persistence policy][RG-PERSISTENCE] · [World][RG-WORLD]
+[GameLaunchOptions](../../../src/Core/GameLaunchOptions.cpp) selects the development save on a no-argument launch. Fresh and imported runs are temporary unless a path is supplied. The character launcher explicitly selects River Crossing’s save. Persistent sessions checkpoint after committed ticks on a 60-second schedule and retry transient failures after ten seconds. See [the current lifecycle](../../DevelopmentPlayerPersistence.md) for exit behaviour and remaining risks.
 
 ## 4. Important integration seams
 
@@ -118,7 +92,7 @@ At the baseline, `World.cpp` is approximately 5,568 lines and `Graphics.cpp` app
 
 ## 5. Existing documentation and reconciliation
 
-Three documents are present on the reviewed default branch:
+The original source review began with three specialist documents. They remain part of the handbook.
 
 | Existing document | Material to preserve | Maintenance needed |
 |---|---|---|
@@ -132,7 +106,7 @@ At the 18 November baseline review, an earlier documentation foundation was open
 
 ### Proposed cleanup policy
 
-The reviewed `.gitignore` already excludes `.vscode/`, but three editor configuration files are tracked. Their launch settings contain an absolute `c:/GameEngine` path and an `outDebug` executable path that differs from the current CMake target. These are machine-specific development settings rather than a portable project contract. A clean integration can remove those tracked copies after the CMake build/debug guidance is supplied; the ignore rule then allows individual local settings. [Editor launch settings][RG-LAUNCH] · [Ignore rules][RG-IGNORE]
+The original checkout included three machine-specific VS Code files. [The initial cleanup](../06-development/REPOSITORY_CLEANUP.md) removed them. Keep local configuration untracked.
 
 The ignore rules cover `build_client/`, `build_headless/`, `build-client/`, `build-headless/` and local saves. Keep intended fixture files visible. There is no basis in the reviewed tree for deleting source, tests, or the three useful existing documents as generated clutter. [Ignore rules][RG-IGNORE] · [Tree][RG-TREE]
 

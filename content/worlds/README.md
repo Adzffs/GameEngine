@@ -11,8 +11,9 @@ It contains 18 resources, three stations, six named NPCs and four monster homes.
 Arrival is `(5,28)`. Mara is at `(14,25)`, the bank at `(33,27)`, and the workshop
 stations at `(68,50)` and `(73,50)`. The existing compiled world remains available.
 
-On Windows, double-click **Play-RiverCrossing.cmd** in the repository root.
-It builds the current checkout into a separate `build-river-crossing` directory,
+On Windows, double-click **Play-RiverCrossing.cmd** for temporary fresh play. For a saved character on the character branch, use [the saved launcher](../../docs/embervale/05-game/CONTROLS_AND_RECOVERY.md).
+
+The repository launcher builds the current checkout into a separate `build-river-crossing` directory,
 sets the matching UCRT64 DLL path for that process and launches this map with a
 temporary fresh character. It works from any working directory, skips test
 targets, and does not update Git or select an old executable from another build.
@@ -39,22 +40,21 @@ Studio defaults to **Fresh player** for **Play this draft**. Edits save to a new
 sibling draft. Choose a separate map-specific save explicitly only when keeping
 progress is wanted; `--profile fresh` never resets an existing selected save.
 
-The file uses schema 2 and the current bounded `embervale.development_starter`
-region identifier. River Crossing is the named candidate file, not a new region
-transition system or player-save migration. Building pads are walkable ground,
-and causeways are ordinary passable land. Art, walls, elevations and balance
-acceptance remain later work.
+The checked-in world uses **schema 4** and the bounded `embervale.development_starter` identifier. It has a 9 × 5 workshop shell at (65, 44), an open south doorway at (69, 48) and a connected yard. Its walls affect collision. Other reserved pads are walkable. Both causeways are passable land. Regions and elevation remain separate work.
+
+The [building record](../../docs/embervale/06-development/BUILDING_RENDERING_2026-11-19.md) explains the kit, collision and roof. Use a schema-4-capable client and editor.
 
 ## Authoring source
 
-`EmbervaleWorldExport --river-crossing` builds the candidate and applies the
-same full-map content validator used at game startup before writing canonical
-JSON to stdout. Its source is
-[RiverCrossingBlockout.cpp](../../src/Tools/RiverCrossingBlockout.cpp).
-The default exporter still captures the original compiled development world.
+**To edit the playable map, open the checked-in JSON in Studio and save a new sibling draft.** The exporter is useful for comparison. It cannot recreate the later workshop by itself.
 
-To create another candidate without replacing the checked-in file, run in a
-shell that preserves native UTF-8 output:
+| Source | Schema | Result |
+|---|---:|---|
+| `EmbervaleWorldExport` | 1 | Original compiled development baseline with 20 placements |
+| `EmbervaleWorldExport --river-crossing` | 2 | [Earlier layout generator](../../src/Tools/RiverCrossingBlockout.cpp) with 31 placements and no workshop shell |
+| [river-crossing.blockout.json](river-crossing.blockout.json) | 4 | Playable candidate with the same placement coordinates, later terrain, actor settings fields and the separate workshop |
+
+To inspect the older layout, use an unused filename in a shell preserving native UTF-8 output. Never redirect onto the checked-in file.
 
 ```sh
 ./build-client/EmbervaleWorldExport --river-crossing > river-crossing-draft.json
@@ -68,14 +68,4 @@ python tools/render_world_overview.py content/worlds/river-crossing.blockout.jso
 
 The current canonical candidate SHA-256 is
 `72c9d565ad1db11fc4e27eb8e512ef0dd23b5a902ef18da6a486a3c2ed28297f`.
-Generation/content validation and builds passed. Test suites, visible gameplay,
-AI behaviour and pacing acceptance remain deferred at the owner's request.
-[Implementation record](../../docs/embervale/06-development/RIVER_CROSSING_BLOCKOUT_2026-11-19.md).
-
-
-The candidate now uses schema 4 with the first 9x5 timber/stone workshop at
-(65,44), an open south doorway at (69,48), and a connected yard path. The
-furnace/table and all existing resource/actor homes retain their positions.
-The [building record](../../docs/embervale/06-development/BUILDING_RENDERING_2026-11-19.md)
-explains the modular kit, collision and fading roof. The overview includes the
-same wall shell. Update/rebuild the client before loading this schema-4 file.
+The [original blockout report](../../docs/embervale/06-development/RIVER_CROSSING_BLOCKOUT_2026-11-19.md) predates the workshop. [December verification](../../docs/embervale/06-development/DOCUMENTATION_REVIEW_2026-12-10.md) checked both exports, validated the current map and reproduced this overview. Uncoached navigation, pacing and hardware acceptance remain open.

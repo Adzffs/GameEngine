@@ -1,28 +1,36 @@
 # Risk register and open questions
 
-**Custom-character findings, 22 November:** Use the [dated improvement register](../06-development/CUSTOM_CHARACTER_REVIEW_2026-11-22.md) for CHAR-F01–14 and the [implementation plan](../05-game/CUSTOM_CHARACTERS.md). Open prerequisites include body scale/proportions, consistent native perspective, eight-way/action layer coverage, semantic material masks, new-body hand tracks, bounded renderer resources/fallback, appearance migration and accessible Apply/Cancel controls. The original axe masking rejection remains a required physical-clearance lesson. ART-006 is in progress; ART-007, ENG-007, GAME-011/012 and QA-005 are planned. Reference-image checks do not close runtime or visual acceptance.
+**10 December 2026** · [Current status](../01-current-state/CURRENT_STATUS.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order)
 
-**Reviewed:** 20 November 2026. **Status:** Open items unless evidence below says otherwise.\
-This register distinguishes observed findings from future design risks. Priority is a planning judgement, not a measured probability or a security severity score.
+## Open playtest findings
+
+These are review references, independent of the numbered backlog. “Open” means the fix or acceptance evidence is outstanding.
+
+| Finding | Risk and evidence | Retest before closure |
+|---|---|---|
+| [S1–S2 · Player data](../06-development/playtest-research-2026-12-10/saves-and-launch.md) | A stale second writer and a missing primary with a corrupt backup can each lose progress. | Independent saved processes, conflicting files and interrupted recovery preserve the only usable copy. |
+| [S3 · Launch selection](../05-game/CONTROLS_AND_RECOVERY.md) | A direct executable launch opens a different world and save. | Clean extraction, saved and temporary modes, deliberate relaunch with the expected character. |
+| [J1–J3 · Starter journey](../06-development/playtest-research-2026-12-10/starter-journey.md) | Quest counts diverge from recipe needs. The guide can point to a missing tool and claim undelivered loot. | Short and prepared routes, skipped acceptance, spent side reward, zero to two free slots, reload. |
+| [C1 · First fight](../06-development/playtest-research-2026-12-10/combat.md) | Prolonged zero-damage streaks. Faster alternatives can change food use, XP and reward frequency. | Compare candidate and control with players and measure repeat cycles. |
+| [U1–U4 · UI and appearance](../06-development/playtest-research-2026-12-10/interface-and-world.md) | Blocked clicks, clipped labels, interrupted drafts and preview discrepancies. | Repeat captured interactions at different scales. Compare preview to real poses and verify explicit Apply. |
+| [W1–W2 · World clarity](../06-development/playtest-research-2026-12-10/interface-and-world.md#w1-make-the-existing-route-readable) | Landmarks and placeholder silhouettes may be hard to read. | Observe routes and recognition on actual hardware. Preserve the [prior fit corrections](../06-development/CUSTOM_CHARACTER_REVIEW_2026-11-22.md). |
 
 ## 20 November review disposition
 
-The [project review](../06-development/PROJECT_REVIEW_2026-11-20.md) fixed recovery-file loss (ENG-003), crafting escrow omission (GAME-009) and inventory/bank overflow (ENG-004). Current checks supersede older unexecuted notes. Earlier findings retain their ownership context below.
-
-Remaining priorities: integration (REL-004), fresh-player measurements (GAME-005/004), clean installation/distribution (REL-002), usability (QA-003) and integer policy (ENG-005). GAME-010 [periodic player autosave](../06-development/PLAYER_AUTOSAVE_2026-11-20.md) is complete for its bounded acceptance; stronger physical-media durability is outside that guarantee. STUDIO-025 [private editor recovery](../06-development/EDITOR_RECOVERY_2026-11-20.md) is complete for accepted edits; current Windows/stronger durability remain unverified. STUDIO-026 [fixed map publication](../06-development/WORLD_PUBLICATION_2026-11-20.md) is complete for the current starter contract; native gameplay/Windows and wider packaging remain open. STUDIO-063 [current-art resource validation](../06-development/ASSET_RESOURCE_VALIDATION_2026-11-20.md) is complete; actual hardware memory, native GPU/Windows, general importing and broader installation remain separate. Animation polish is owner-deferred (ART-005).
+The [earlier review](../06-development/PROJECT_REVIEW_2026-11-20.md) addressed failed existing-primary loads, crafting escrow and inventory overflow. The [later integration](../06-development/PLAYER_ACTION_INTEGRATION_2026-11-20.md) completed REL-004. Those fixes do not cover all December cases.
 
 ## 1. Immediate findings
 
 | ID | Finding | Evidence and effect | Next action |
 |---|---|---|---|
-| RISK-002 | Development defaults are boosted | Current configuration injects XP; elapsed starter progression could be misleading | GAME-001: define/test a genuine fresh profile |
+| RISK-002 | Development defaults are boosted | A no-argument launch creates a biased progression test | Use the [fresh profile](../05-game/FRESH_PLAYER_PROFILE.md) and record the exact launch mode. Continue human acceptance under GAME-005. |
 | RISK-003 | Ground and occupied tiles are mixed | Resource/station creation overwrites tile markers; moving a resource can lose base ground if exported naïvely | Export and runtime import preserve base ground; retain this contract in shared move/delete operations |
 | RISK-004 | Spawn catalogue and lifecycle are authoritative | External coordinates cannot bypass canonical equality checks; delayed actors and creation order affect behaviour | Selected per-world spawns and staged creation now preserve this boundary; broaden providers only with definition-specific tests |
 | RISK-005 | Saved coordinates can become invalid | The imported starter path now handles player, death-spawn and recovery accessibility; broader region/version migrations remain open | STUDIO-053: retain tested position handling when widening content scope |
 | RISK-006 | Current map writes require validated bounds | External content expands input surface before unchecked tile access | Implemented bounded parser and runtime validator reject unsafe starter input; retain limits for future extensions |
 | RISK-007 | Baseline narrative/economy drift; bounded current correction delivered | Ledger and canonical Cinder Warden objectives/reward wording now agree with source | [Current continuity](../06-development/QUEST_CONTINUITY_2026-11-19.md); full quest-chain/visible acceptance remains deferred |
-| RISK-008 | Local editor files are stale; ignore rules miss actual output paths | Tracked .vscode setup targets old local paths; dash-named builds and saves need coverage | DOC-001: focused cleanup with removal manifest |
-| RISK-009 | Timber arbitrage reproduced and corrected | Old cycle gained 21 coins; current whole cycle loses 6 | [Production before/after evidence](../06-development/STARTER_ECONOMY_2026-11-19.md); deferred regressions precede balance signoff |
+| RISK-008 | Earlier local editor files and ignore rules | Tracked machine settings could interfere with another checkout | Addressed by the [initial cleanup](../06-development/REPOSITORY_CLEANUP.md). Check new build paths as tools evolve. |
+| RISK-009 | Timber arbitrage reproduced and corrected | Old cycle gained 21 coins; current whole cycle loses 6 | [Production before/after evidence](../06-development/STARTER_ECONOMY_2026-11-19.md). The [December replay](../../EconomyLedger.md) confirmed the loss of six coins per cycle. Broader balance remains open |
 
 These statements are grounded in the [evidence ledger](../01-current-state/EVIDENCE_LEDGER.md) and pinned source references there. Earlier documentation cleanup addresses RISK-008 and factual parts of RISK-007. The runtime-import slice adds bounded handling for RISK-003–006; wider authoring and migration remain scoped work.
 

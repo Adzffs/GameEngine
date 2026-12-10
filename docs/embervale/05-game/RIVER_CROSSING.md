@@ -1,7 +1,9 @@
 # River Crossing: geography and settlement blockout
 
-**Status:** First loadable/editable candidate implemented. Game/tool builds and production content validation passed. Dynamic/visible and pacing acceptance are deferred at the owner's request; this is not final geography.\
-**Reviewed:** 19 November 2026.\
+**10 December 2026** · [Playable schema-4 candidate](../../../content/worlds/river-crossing.blockout.json) · [Launch and authoring](../../../content/worlds/README.md)
+
+The first workshop and playable routes are present. Navigation, recognition of landmarks and human pacing still need observation.
+
 **Design constraints:** Balanced starter experience; no central service core; flat ground first; preserve the existing development world during migration.  
 **Related:** [Game design](GAME_DESIGN.md), [content catalogue](CONTENT_CATALOGUE.md), [Studio workflows](../04-studio/EDITOR_WORKFLOWS.md).
 
@@ -10,10 +12,8 @@
 The [world pack](../../../content/worlds/README.md) contains the loadable
 [snapshot](../../../content/worlds/river-crossing.blockout.json) and an
 [overview rendered from its actual data](../../../content/worlds/river-crossing.overview.svg).
-The coordinates below are now authored in the first candidate. Seven building
-reservations are walkable stone pads; a stone quarry yard, a passive clearing
-and a narrow southeast encounter trail extend the base plan. The overview below
-shows the delivered terrain and placements.
+
+The design reserves seven building sites. The playable map has one defined workshop with its own collision. Remaining pads reserve space for later art. The woodland, quarry, passive clearing and southeast encounter trail surround the two causeways.
 
 ![Authored River Crossing blockout, with two land causeways and the placed services, resources and cast.](../../../content/worlds/river-crossing.overview.svg)
 
@@ -24,9 +24,7 @@ Launch from the repository root on Windows:
 ```
 
 Use Studio's **Open draft** for the same JSON, or follow the world-pack command.
-The existing compiled world and its fixture are retained. The candidate uses
-schema 2 and the bounded legacy region token; a separate region registry and
-transitions remain future work. [Implementation and deferred acceptance](../06-development/RIVER_CROSSING_BLOCKOUT_2026-11-19.md).
+The original compiled map and the [schema-2 layout generator](../../../content/worlds/README.md#authoring-source) remain separate. The playable map uses schema 4 with the same bounded region identifier. [The original blockout](../06-development/RIVER_CROSSING_BLOCKOUT_2026-11-19.md) predates the building.
 
 ## 1. What this candidate tests
 
@@ -107,7 +105,7 @@ This diagram describes connectivity, not scale. The full loop should allow a pla
 
 ## 5. Building and service reservations
 
-These reservations give later art a coherent footprint. During the first blockout, use walkable ground and simple markers. When adding solid walls, derive doors and walkable interiors explicitly and rerun access validation. A roof image alone must never determine collision.
+The table records design reservations used by the planning diagram. The built workshop occupies only part of its reservation. Its shell starts at (65, 44), spans 9 × 5 tiles and has a south doorway at (69, 48). Keep the outdoor processing yard accessible. See the [building record](../06-development/BUILDING_RENDERING_2026-11-19.md) for collision and roof behaviour.
 
 | Place | Reserved rectangle | Gameplay anchor | Required approach |
 |---|---|---|---|
@@ -187,6 +185,6 @@ Record the map hash, game commit, player profile, tester experience, problems an
 
 ## 9. Implementation sequence
 
-The compiled fixture, shared content editing, fresh-player profile and first authored River Crossing ground/routes/placements are now delivered. Static content validation accepts the candidate. Dynamic safety, quest completion, both crossing routes and first-upgrade pacing remain deferred acceptance work. Next tune the starter resource/upgrade/economy loop, then use player observations to refine travel and content density. Building shells and a limited decoration pass remain later presentation work.
+The checked-in map passes production validation and the scripted starter route. Use the [player observation checklist](../06-development/playtest-research-2026-12-10/validation.md) for safety, quest completion, both crossings and upgrade timing with a new player.
 
-Introduce custom art after the blockout answers the route and density questions. Add height only after an isolated engine test proves movement, interaction, rendering and saves across surfaces. The settlement plan should support those later improvements without depending on them for its first useful version.
+The first art pass is in place. Test the [landmark and cast proposals](../06-development/playtest-research-2026-12-10/interface-and-world.md#w1-make-the-existing-route-readable) against the existing paths. Keep height changes separate until movement, interaction, rendering and saves work across surfaces.

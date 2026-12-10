@@ -1,9 +1,9 @@
 # Fresh-player profile
 
-**Updated:** 19 November 2026  
-**Work package:** GAME-001  
-**Status:** Implemented; game/tool builds and the production starter upgrade route passed.
-Full profile/persistence and visible acceptance remain deferred. Human starter pacing is not signed off.
+**10 December 2026** · GAME-001 · [Launch matrix](../06-development/GETTING_STARTED.md#5-understand-saves-and-development-boosts) · [First visit](CONTROLS_AND_RECOVERY.md)
+
+The table below describes an ordinary new fresh character. The temporary equipment test adds a wooden shield. The saved character launcher explicitly supplies a save path and resumes existing progress when present. Keep a single session open for that path.
+Human pacing and a full independent visit still need review.
 
 ## Starting state
 
@@ -78,16 +78,15 @@ their own state regardless of the selected new-character profile.
 The starter-economy revision prices a Wooden shield at twenty coins, matching the
 combined Gathering Basics and Mining Basics rewards. The existing crafting route
 for one Bronze sword and one shield needs two normal Logs, three Copper ore and
-three Tin ore, leaving one plank. This is a material/coin budget; complete player
-gathering and upgrade timing remains unmeasured. See the
-[economy record](../06-development/STARTER_ECONOMY_2026-11-19.md).
+three Tin ore, leaving one plank. The [economy record](../06-development/STARTER_ECONOMY_2026-11-19.md)
+sets the material budget. [Scripted timings](../06-development/playtest-research-2026-12-10/validation.md) and uncoached player times are separate measures. First-time human pacing is still open.
 
 The next-step card and **H** guide now show recipe-derived material counts,
 equipment/tool instructions and destinations from the loaded map. Left-clicking
 the card opens the plan. Sword preparation needs three Copper/Tin pairs and three
 Bronze bars; the equipment lesson requires the Bronze sword. Banked and processed
 materials are recognised, with withdrawal instructions before use. The shield
-remains optional. [Journey implementation and reference simulation](../06-development/STARTER_UPGRADE_JOURNEY_2026-11-19.md).
+remains optional. [Journey implementation and reference simulation](../06-development/STARTER_UPGRADE_JOURNEY_2026-11-19.md). The current prompt can advance after one log even though Gathering Basics needs ten. See the [quest, tool and capacity cases](../06-development/playtest-research-2026-12-10/starter-journey.md) before using this route as an acceptance test.
 
 After completing or skipping the tutorial, the objective card recommends a quest
 from the current journal: ready rewards first, then accepted work, then an

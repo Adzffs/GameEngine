@@ -19,5 +19,4 @@ Describe authored IDs, schema/save/assets, authority/lifecycle, migration and ro
 
 ## Documentation and cleanup
 
-Link updated user/developer documents. List removed or relocated files with reasons and replacements. Record unresolved risks without presenting them as fixed.
-
+Link updated player and developer guides. For documentation changes, record the result of `python tools/check_documentation.py`. List removed or relocated files with reasons and replacements. Record unresolved risks without presenting them as fixed.

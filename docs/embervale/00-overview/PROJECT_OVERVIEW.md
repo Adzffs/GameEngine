@@ -1,8 +1,6 @@
 # Project overview
 
-**Document version:** 1.1 · **Reviewed:** 20 November 2026\
-**Purpose:** Explain the whole project, preserve the user's decisions and show where to begin.\
-**Status:** Current project summary plus explicitly labelled future direction.
+**10 December 2026** · [Current status](../01-current-state/CURRENT_STATUS.md) · [Handbook](../README.md) · [First visit](../05-game/CONTROLS_AND_RECOVERY.md)
 
 ## 1. What we are building
 
@@ -35,19 +33,15 @@ The [game design](../05-game/GAME_DESIGN.md), [River Crossing proposal](../05-ga
 
 ## 3. What exists today
 
-Source inspection at the pinned baseline identifies a 100×100 development map; hardcoded terrain and placement definitions; a 600 ms world tick; movement, pathfinding and running; gathering and crafting; combat, rewards and monster behaviours; inventory, equipment, banking and shops; quest and dialogue definitions; development-player saves; content validators; and an SDL3 presentation layer. Source and test registration evidence are catalogued in [Implemented systems](../01-current-state/IMPLEMENTED_SYSTEMS.md).
+The local simulation runs in 600 ms ticks. It supports walking and running, gathering, crafting, equipment, combat, quests, shops, banking and persisted progress. The [character branch](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) adds a fitted player, saved looks and an F4 editor. The map editor already supports shared edits, history, guarded drafts, recovery, validation and published world versions.
 
-This is a **development RPG foundation**. It is not yet a completed starter region, a released content editor or a deployed multiplayer service. A local authoritative world does not establish network protocol, authentication, deployment, concurrency or MMO operations.
+The [original compiled map](../03-engine/STARTER_WORLD_BASELINE.md) and [authored River Crossing](../../../content/worlds/river-crossing.blockout.json) have different placement counts. The authored 100 × 100 map has 18 resources, three stations, six villagers, four creatures and one separate workshop building. A spawn record does not guarantee that an actor is alive at a particular tick.
 
-The current baseline contains seven resource placements, three workstations and ten NPC/monster spawn definitions. These counts describe authored records; delayed creation rules mean the number of live entities varies by lifecycle stage. The [current content catalogue](../05-game/CONTENT_CATALOGUE.md) records the differences.
+The current goal is one coherent, playable starting region. A released Studio product and online multiplayer remain future work.
 
 ## 4. Current verification and work order
 
-The [current status](../01-current-state/CURRENT_STATUS.md) and [20 November review](../06-development/PROJECT_REVIEW_2026-11-20.md) supersede old statements that shared editing, history and the visual editor are not implemented. Export/import, schemas 1-4, guarded drafts, dirty-state/reopen, isolated playtests and overlays are implemented in bounded form.
-
-The current code includes three player-data corrections and passes 102/102 Windows SDL CTest entries, 87/87 standalone headless and 42/42 Python editor tests. Earlier Linux results remain dated evidence. Full visible starter and animation acceptance are still open.
-
-Next reconcile local melee/equipment with published Mining (REL-004), observe the fresh route (GAME-005/004), then add the small sound pass (ART-004). Further animation polish is owner-deferred (ART-005).
+Read [the reviewed configurations](../01-current-state/CURRENT_STATUS.md#executed-checks) for the test totals. The previously separate action and audio work is integrated. The [playtest](../06-development/playtest-research-2026-12-10/README.md) uncovered two ways to lose progress plus problems with the guide, loot and interface. Follow [the work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) for fixes. Real players, a physical audio device and a GPU are still needed for final acceptance.
 
 ## 5. The first valuable release
 
