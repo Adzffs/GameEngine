@@ -1,6 +1,8 @@
 # Documentation maintenance
 
-**Purpose:** Keep this pack useful as implementation changes. This is a working procedure, not a claim that an automated documentation system already exists.
+[Handbook](../README.md) · [Report index](REPORTS.md) · [Last documentation audit](DOCUMENTATION_REVIEW_2026-12-10.md)
+
+For a new feature, start with the guide a user follows. Update the status page and evidence in the same change. For a historical correction, preserve the old build’s result and identify the newer evidence.
 
 ## 1. Canonical sources of truth
 
@@ -37,9 +39,19 @@ Keep examples labelled as implemented, proposed or illustrative. An illustrative
 
 ## 5. Backlog changes
 
-The Markdown backlog is the readable view; BACKLOG.json stores the same fields for automation. When editing a task, update both. A future generator may make the JSON canonical, but no hidden automatic synchronization is assumed today. Run the documentation checker to catch missing IDs/dependencies and then review that both descriptions agree.
+The [Markdown backlog](../02-roadmap/BACKLOG.md) displays milestone, ID, priority, title, status, dependencies and acceptance criterion. [BACKLOG.json](../02-roadmap/BACKLOG.json) also holds notes, evidence and issue references. The two views are maintained together. Status labels **Planned**, **In progress** and **Complete** correspond to `planned`, `in_progress` and `complete`. A task stays open until its stated acceptance is met.
 
-Use stable planning IDs. When an actual GitHub issue is created, add its URL without replacing the planning ID. Move or split work deliberately and preserve the old reference. Do not mark DOC-001 merged merely because its documentation branch exists.
+Keep IDs stable. When a GitHub issue exists, attach its URL to the existing planning record. Record the reason for any split, move or change of acceptance. Keep default-branch test evidence distinct from the observed branch heads.
+
+### Where updates belong
+
+| Change | Primary destination | Cross-check |
+|---|---|---|
+| Current capabilities and open limitations | [Current status](../01-current-state/CURRENT_STATUS.md) | Record the branch and the build tested. Put older configuration totals in the [ledger](../01-current-state/EVIDENCE_LEDGER.md). |
+| Player controls, launch or data | [Player guide](../05-game/CONTROLS_AND_RECOVERY.md) and [setup](GETTING_STARTED.md) | Compare CLI help, both launchers, the package builder and [save rules](../03-engine/SAVE_COMPATIBILITY.md). |
+| Schedule or outstanding risk | [Roadmap work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order), backlog and [risks](../07-decisions/RISKS_AND_QUESTIONS.md) | Avoid repeating the complete priority list on every landing page. |
+| New evidence | A dated report linked in [Reports](REPORTS.md) | State the inputs, result, omissions and which earlier result it updates. Preserve earlier links. |
+| New guide or asset pack | [Handbook](../README.md) or the relevant subject guide | Link the document from a reachable page. Keep assets with their provenance. |
 
 ### Run the documentation checker
 
@@ -49,7 +61,9 @@ This documentation update includes [tools/check_documentation.py](../../../tools
 python3 tools/check_documentation.py
 ```
 
-It checks local Markdown/reference links and supported anchors, balanced code fences, JSON examples, Markdown/JSON backlog parity, duplicate or missing task IDs, dependency cycles, declared task totals and retention of the 45 original Studio IDs. It returns a nonzero exit status for detected errors. It is a bounded checker for the Markdown conventions used by this project, not a complete CommonMark parser.
+The checker reads Markdown at the repository root and under `.github`, `docs`, `assets` and `content`. It checks local links and supported anchors, code fences, JSON examples, backlog agreement including status, duplicate IDs, dependencies, task counts and preservation of 45 original Studio IDs. A complete checkout also checks for a link path from the root README to each scanned page. A partial overlay skips that reachability test.
+
+This is a bounded Markdown check. It does not execute sample commands or fetch external URLs. Run worked examples separately. Verify correct path case for GitHub when editing on a case-insensitive filesystem.
 
 For a documentation-only staging overlay that omits unchanged source files, provide a complete baseline Git-tree JSON response:
 
@@ -77,4 +91,4 @@ Before starting work, read the current overview, the relevant work package, its 
 
 ## 9. When something is uncertain
 
-Label the uncertainty and state the next observation that would resolve it. Use “source-derived, not runtime-reproduced” for the documented economy calculation. Preserve exact local results and platform limitations in the [verification record](BASELINE_VERIFICATION_2026-11-18.md). Clear uncertainty is more useful than confident but unsupported completion language.
+Label uncertainty and specify what would resolve it. Cite the [before and after economy replay](STARTER_ECONOMY_2026-11-19.md) for the confirmed timber issue. Keep theoretical price calculations separate from rerun results. Preserve command output, test limits and platform details for each build.

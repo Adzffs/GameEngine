@@ -15,6 +15,9 @@ enum class WorldPlayerPersistenceLifecycleIssueSeverity
 enum class WorldPlayerPersistenceLifecycleIssueCode
 {
     INVALID_SAVE_PATH,
+    SLOT_BUSY,
+    SLOT_UNAVAILABLE,
+    SAVE_CONFLICT,
     ALREADY_STARTED,
     NOT_ACTIVE,
     STARTUP_LOAD_OR_CREATE_FAILED,

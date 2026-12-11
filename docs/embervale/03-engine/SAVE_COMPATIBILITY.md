@@ -1,20 +1,21 @@
 # Save compatibility and content migration
 
-**Appearance persistence proposal, 22 November:** [Custom characters](../05-game/CUSTOM_CHARACTERS.md#9-saving-and-character-creation) plans a bounded value-only cosmetic descriptor under GAME-011. This documentation/source-art publication changes no player-save bytes or version; current saves remain version 13. At implementation, inspect the then-current codec, select the appropriate version/migration, give older saves a deterministic appearance default, bound unknown/malformed IDs and preserve inventory/crafting/quests/skills plus failed-write and no-save guarantees. Appearance must not grant equipment or stats.
+**Appearance persistence, 10 December 2026.** [Local character profiles](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) use a bounded version 1 file named by appending `.look` to the selected save. Gameplay format 13 and its migration rules are unchanged. Back up the whole saves directory. A missing look has a deterministic default. Failed writes keep both the selected look and the previous file. A temporary launch has no cosmetic path.
 
-**20 November safety update:** The [project review](../06-development/PROJECT_REVIEW_2026-11-20.md) records current corrections. Failed primary loads retain recovery files until validation succeeds. Crafting cursor/grid items are projected into saved inventory without live mutation; insufficient capacity rejects before writing. Failed shutdown saving offers return to play or explicit unsaved exit. Save version 13 is unchanged. The [autosave policy and verification](../06-development/PLAYER_AUTOSAVE_2026-11-20.md) now checkpoints persistent players every 60 seconds, retries failures after 10 seconds and waits through death.
+**Local recovery.** The [11 December changes](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) extend failed-primary protection to concurrent sessions and missing-primary recovery. Only a verified committed backup can restore a missing primary automatically. Uncommitted writes require an explicit recovery copy. The empty `.lock` sibling carries no player data. The lifecycle also compares exact bytes before replacement. Crafting projection, capacity rejection and controlled exit remain in effect.
 
 **Status:** Current starter import and selected fixed world versions preserve save version 13 and use the same selected-map position handling. Publication metadata is independently versioned at 1. Broader content/save migrations below remain proposed.\
-**Updated:** 20 November 2026\
+**Updated 11 December 2026**
+
 **Primary rule:** A geography edit must not silently discard a player's earned state.
 
 ## 1. Current persistence boundary
 
 The current source declares `CURRENT_PLAYER_SAVE_VERSION = 13`. Saved data includes position, health, inventory slots, skill XP, equipment, quest records, bank entries, tutorial state, combat style, known recipes and an optional recovery pile. The recovery pile stores coordinates, remaining ticks and items. This list describes the current data structure, not a promise that every historical version has been independently tested during this documentation work. [Source: PlayerSaveData.h](https://github.com/Adzffs/GameEngine/blob/e9d32932e8f9b27e96283313cca320058792a81f/src/Persistence/PlayerSaveData.h).
 
-The [current persistence guide](../../DevelopmentPlayerPersistence.md) documents explicit Engine opt-in and the usual application path, saves/development-player.save, relative to its working directory. Runtime IDs are assigned afresh. Startup does not rewrite saves; Engine polls for 60-second checkpoints after committed ticks and still saves on controlled shutdown. Failures retry after 10 seconds; due saves wait until the player is alive. Temporary/fresh/imported playtests stay unsaved unless opted in. Killed-process reload verifies completed checkpoints, not power-loss or physical-media durability.
+The [persistence guide](../../DevelopmentPlayerPersistence.md) describes opt-in sessions, normal locations, 60-second checkpoints and shutdown retries. Runtime IDs are assigned afresh. Loading a valid primary does not automatically migrate it on disk. Startup can modify recovery files during reconciliation. Use disposable copies for all recovery and migration tests.
 
-The file store already performs bounded reads and structured path/error handling. Reuse its relevant patterns, but do not assume a player-save transaction automatically solves concurrent Studio edits or multi-file content publication. [Source: PlayerSaveFileStore.cpp](https://github.com/Adzffs/GameEngine/blob/e9d32932e8f9b27e96283313cca320058792a81f/src/Persistence/PlayerSaveFileStore.cpp).
+The file store already performs bounded reads and structured path/error handling. Reuse its relevant patterns, but do not assume a player-save transaction automatically solves concurrent Studio edits or multi-file content publication. [Source: PlayerSaveFileStore.cpp](../../../src/Persistence/PlayerSaveFileStore.cpp).
 
 ## 2. Three independent version domains
 

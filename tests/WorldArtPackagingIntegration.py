@@ -32,9 +32,12 @@ with tempfile.TemporaryDirectory(prefix='embervale art package ') as directory:
     source = root / 'private source'
     shutil.copytree(repo / 'src', source / 'src')
     shutil.copy2(repo / 'CMakeLists.txt', source / 'CMakeLists.txt')
-    for name in ['check_world_art.py', 'world_art_resources.py']:
+    for name in ['check_world_art.py', 'world_art_resources.py', 'check_character_layers.py']:
         target = source / 'tools/art' / name; target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(repo / 'tools/art' / name, target)
+    # Client configuration reads the fitted manifests even in an art-only build.
+    character = Path('assets/embervale/custom-character-pilot')
+    shutil.copytree(repo / character, source / character)
     files = [Path('assets/embervale/world-art-limits.json')]
     textures = []
     for manifest in sorted((repo / 'assets/embervale').glob('*/manifest.json')):
@@ -68,6 +71,25 @@ with tempfile.TemporaryDirectory(prefix='embervale art package ') as directory:
     build = root / 'single config output'
     configure(build, 'Ninja')
     build_art(build)
+    def build_character(output, success=True):
+        return run(args.cmake, '--build', output, '--target', 'GameEngineCharacterLayers',
+                   '--config', 'Release', '-j4', success=success)
+
+    # Character layers are available on the SDL 3.4+ client.
+    if (build / 'CharacterFitBindings.h').exists():
+        build_character(build)
+        relative = character / 'held-items/shapes.png'
+        item = source / relative
+        original_item = item.read_bytes()
+        assert (build / relative).read_bytes() == original_item
+        item.write_bytes(b'corrupt private equipment sheet')
+        failure = build_character(build, success=False)
+        assert 'Character layers rejected' in failure.stdout + failure.stderr
+        assert (build / relative).read_bytes() == original_item
+        item.write_bytes(original_item)
+        (build / relative).unlink()
+        build_character(build)
+        assert (build / relative).read_bytes() == original_item
     assert hashes(build) == expected, 'Initial copied bytes do not match source'
     victim = source / textures[0]
     valid = victim.read_bytes(); victim.write_bytes(b'broken private PNG')

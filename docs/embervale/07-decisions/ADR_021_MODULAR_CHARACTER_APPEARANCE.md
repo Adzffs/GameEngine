@@ -1,11 +1,15 @@
 # ADR-021: Modular character appearance from reusable PixelLab art
 
+**Adoption checkpoint, 10 December 2026.** The [first playable implementation](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) scopes the original proposal to one human rig. It stores the appearance descriptor beside the player save, preserving version 13 and all temporary launch rules. This decision keeps ordinary startup compatible.
+
 **Date:** 22 November 2026.  
-**Status:** Accepted product/production direction; proposed runtime design awaiting implementation evidence.  
+**Status on 10 December 2026** · Accepted direction. One fit family is playable on the character branch. Wider catalogue and acceptance remain open.
 **Owner direction:** PixelLab artwork, a reusable base character and a comprehensive plan for custom characters.  
 **Scope:** Appearance/content authoring and presentation. Existing gameplay equipment, simulation and save guarantees remain authoritative.
 
 ## Context
+
+The context and alternatives below describe the 22 November proposal. Use the adoption checkpoint above for current behaviour.
 
 The original player has complete working action/equipment presentation, while later PixelLab walking and modular axe work lives on a separate branch. A new bald underwear base provides eight standing views and south idle/walk, with separate close-fitting tunic/trouser layers.
 
@@ -50,4 +54,3 @@ Appearance persistence will require explicit bounded migration/defaulting, with 
 The current [pilot](../../../assets/embervale/custom-character-pilot/README.md) establishes original-pixel conservation and exact body/garment composition for twelve south-facing cells. It is authoring evidence only.
 
 Implementation adoption requires an in-world fit/scale proof, declared eight-way/action coverage, equipment compatibility, bounded resource/fallback checks, safe appearance round trips and player-facing Apply/Cancel acceptance. Record exact commits and owner feedback when each lands. ART-006 is in progress; subsequent backlog tasks remain planned.
-

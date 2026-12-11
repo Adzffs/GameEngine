@@ -163,12 +163,13 @@ def markdown_tasks(document: Markdown, error) -> dict[str, dict]:
         task_id = cells[0]
         if task_id in rows:
             error(document.path, number, f"duplicate Markdown task ID: {task_id}")
-        if len(cells) != 5:
-            error(document.path, number, f"expected five task columns for {task_id}")
+        if len(cells) != 6:
+            error(document.path, number, f"expected six task columns for {task_id}")
             continue
         rows[task_id] = {
             "milestone": milestone, "priority": cells[1], "title": cells[2],
-            "dependencies": TASK_RE.findall(cells[3]), "acceptance": cells[4],
+            "status": cells[3].casefold().replace(" ", "_"),
+            "dependencies": TASK_RE.findall(cells[4]), "acceptance": cells[5],
         }
     return rows
 
@@ -201,6 +202,8 @@ def check_backlog(root: Path, docs: dict[Path, Markdown], error, legacy_plans: l
             error(path, 1, f"{task_id}: invalid milestone")
         if task.get("priority") not in {"P0", "P1", "P2", "P3"}:
             error(path, 1, f"{task_id}: invalid priority")
+        if task.get("status") not in ("planned", "in_progress", "complete"):
+            error(path, 1, f"{task_id}: invalid status")
         if task.get("status") == "complete" and not task.get("evidence"):
             error(path, 1, f"{task_id}: complete task has no evidence")
         dependencies = task.get("dependencies")
@@ -240,7 +243,7 @@ def check_backlog(root: Path, docs: dict[Path, Markdown], error, legacy_plans: l
     if set(rows) != set(indexed):
         error(md_path, 1, f"Markdown/JSON ID mismatch: Markdown-only {sorted(set(rows)-set(indexed))}; JSON-only {sorted(set(indexed)-set(rows))}")
     for task_id in rows.keys() & indexed.keys():
-        for field in ("milestone", "priority", "title", "acceptance"):
+        for field in ("milestone", "priority", "title", "status", "acceptance"):
             if normalise(rows[task_id][field]) != normalise(indexed[task_id].get(field)):
                 error(md_path, 1, f"{task_id}: Markdown/JSON mismatch for {field}")
         if rows[task_id]["dependencies"] != indexed[task_id].get("dependencies"):
@@ -291,7 +294,11 @@ def main() -> int:
         except (OSError, ValueError, TypeError, KeyError) as exc:
             error(args.baseline_tree, 1, f"invalid baseline tree: {exc}")
 
-    paths = sorted({*root.glob("*.md"), *(root / "docs").rglob("*.md"), *(root / ".github").rglob("*.md")})
+    # Deliberately skip generated build trees and untracked external dependencies.
+    paths = set(root.glob("*.md"))
+    for folder in (".github", "docs", "assets", "content"):
+        paths.update((root / folder).rglob("*.md"))
+    paths = sorted(paths)
     docs = {}
     for path in paths:
         try:
@@ -300,6 +307,7 @@ def main() -> int:
             error(path, 1, f"cannot read Markdown: {exc}")
     if not docs:
         error(root, 1, "no Markdown documents found")
+    navigation = {path: set() for path in docs}
     for document in docs.values():
         for number, target in document.links:
             link_count += 1
@@ -326,6 +334,9 @@ def main() -> int:
                     continue
                 error(document.path, number, f"missing local link target: {target}")
                 continue
+            linked = destination / "README.md" if destination.is_dir() else destination
+            if linked in docs:
+                navigation[document.path].add(linked)
             if split.fragment:
                 anchor = unquote(split.fragment)
                 if destination in docs:
@@ -337,6 +348,21 @@ def main() -> int:
                         error(document.path, number, f"missing HTML/SVG anchor: {target}")
                 else:
                     skipped_anchor_count += 1
+    # Staging overlays may legitimately omit unchanged linking pages.
+    if not args.baseline_tree:
+        entry = root / "README.md"
+        if entry not in docs:
+            error(entry, 1, "missing documentation entry point")
+        else:
+            visited = set()
+            pending = [entry]
+            while pending:
+                current = pending.pop()
+                if current not in visited:
+                    visited.add(current)
+                    pending.extend(navigation[current] - visited)
+            for missing in sorted(docs.keys() - visited):
+                error(missing, 1, "no Markdown link path from the repository README")
     task_count = check_backlog(root, docs, error, args.legacy_plan)
     if errors:
         for message in errors:
@@ -344,6 +370,8 @@ def main() -> int:
         print(f"FAIL: {len(errors)} error(s); {len(docs)} Markdown files, {link_count} links, {task_count} tasks.")
         return 1
     print(f"PASS: {len(docs)} Markdown files; {link_count} links; balanced fences and valid JSON examples; {task_count} matching backlog tasks; acyclic dependencies; {len(LEGACY_STUDIO_IDS)} legacy Studio IDs retained.")
+    print("Navigation check skipped for staging overlay." if args.baseline_tree else
+          "Every scanned Markdown page is reachable from the repository README.")
     print(f"Scope: local links/anchors and supplied baseline paths only; external URLs were not fetched. Baseline-only targets: {len(baseline_only)}; anchors without local inspectable content: {skipped_anchor_count}.")
     return 0
 

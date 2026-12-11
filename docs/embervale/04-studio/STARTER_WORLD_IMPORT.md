@@ -1,13 +1,15 @@
 # Validate and play a starter-world snapshot
 
 **Status:** Runtime bridge, shared editing/history, guarded drafts, private recovery, fixed publication manifests and selected-version game launches are integrated. Current automated checks pass; native gameplay/Windows and broader visible acceptance remain open.\
-**Updated:** 20 November 2026\
-**Format:** `embervale.starter-world-snapshot`, schema versions `1`, `2`, `3`, region `embervale.development_starter`.\
+**Reviewed 10 December 2026**
+
+**Format** · `embervale.starter-world-snapshot`, schemas 1 through 4, region `embervale.development_starter`.
+
 **Related:** [Export guide](STARTER_WORLD_EXPORT.md), [runtime import decision](../07-decisions/ADR_017_BOUNDED_STARTER_WORLD_IMPORT.md), [save compatibility](../03-engine/SAVE_COMPATIBILITY.md).
 
 ## 1. What is available
 
-The game can load an explicitly selected JSON snapshot of its existing 100×100 starter region. Terrain, placement coordinates and the player-spawn coordinate can change. Version 1 retains the current 20 placement identities. Versions 2 and 3 permit bounded resource/station creation and removal; all ten NPC/monster identities, definition bindings and creation stages remain mandatory. Version 3 additionally permits bounded monster spawn settings and per-spawn respawn timing. Named friendly NPC behaviour remains unique, stationary and non-respawning.
+A selected 100 × 100 starter snapshot can change terrain, placement coordinates and player spawn. Version 1 retains the 20 original identities. Versions 2–4 support bounded resource and station creation and removal. Versions 3–4 add monster spawn settings and respawn timing. Version 4 also supports static building shells. The ten actor identities, types and lifecycle stages remain mandatory. Named villagers stay unique and stationary.
 
 `EmbervaleWorldValidate` reads a candidate and applies the same parser and runtime validation used by game startup. `GameEngine --world <path>` then constructs the world from the validated snapshot. A missing, malformed or unsafe file stops startup with a diagnostic; it does not silently select a different world.
 
@@ -64,8 +66,7 @@ is available at `content/worlds/river-crossing.blockout.json`. Launch it with
 `GameEngine --world content/worlds/river-crossing.blockout.json --profile fresh --no-save`,
 or open that JSON in Studio. The file is a separate starter-region candidate
 using the existing bounded region token; it does not replace the compiled world.
-Old fixed-position area labels are hidden for imported maps. Production content
-validation/builds passed; visible/dynamic gameplay and pacing remain deferred.
+Imported maps hide the old fixed-position area labels. The [world selection table](../../../content/worlds/README.md#authoring-source) distinguishes the playable schema-4 file from the earlier schema-2 generator. Automated checks cover the current candidate. Human navigation and pacing remain open.
 
 ## 3. Build and launch the client
 
@@ -126,7 +127,7 @@ The file reader checks for a regular file and enforces **2 MiB** both before rea
 | Runtime placements | Version 1: exact 20-ID registry; versions 2/3: up to 4096 placements with the ten mandatory actor identities and reserved object IDs |
 | Surface/exits | One `ground` surface at elevation `0`; no region exits |
 
-The terrain rows must match dimensions exactly and use `G` grass, `D` dirt, `S` stone or `W` water. Positions must be in bounds. The current stable-ID registry binds each placement to its resource/station/NPC type, lifecycle stage and order. Spawn IDs remain fixed. Versions 1 and 2 retain their exact baseline spawn settings. Version 3 accepts bounded monster wander/cap/respawn fields and requires `respawn_delay_ticks` on every actor; 0 inherits the enemy type delay. A cap is a creation limit and does not fill a population. See [ADR-018](../07-decisions/ADR_018_BOUNDED_OBJECT_PLACEMENT.md) and [ADR-019](../07-decisions/ADR_019_BOUNDED_SPAWN_SETTINGS.md).
+The terrain rows must match dimensions exactly and use `G` grass, `D` dirt, `S` stone or `W` water. Positions must be in bounds. The current stable-ID registry binds each placement to its resource/station/NPC type, lifecycle stage and order. Spawn IDs remain fixed. Versions 1 and 2 retain their exact baseline spawn settings. Versions 3 and 4 accept bounded monster wander/cap/respawn fields and require `respawn_delay_ticks` on every actor; 0 inherits the enemy type delay. A cap is a creation limit and does not fill a population. See [ADR-018](../07-decisions/ADR_018_BOUNDED_OBJECT_PLACEMENT.md) and [ADR-019](../07-decisions/ADR_019_BOUNDED_SPAWN_SETTINGS.md).
 
 ## 5. Geography validation and runtime construction
 

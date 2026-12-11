@@ -5,7 +5,7 @@
 **Reviewed baseline:** `e9d32932e8f9b27e96283313cca320058792a81f` on `master`\
 **Purpose:** Explain what is already present, what it does, and what still needs evidence or development.
 
-## Current state after the 20 November review
+## How the original inventory relates to the current build
 
 Read [CURRENT_STATUS.md](CURRENT_STATUS.md) for current implementation, source versions, checks and next work. The inventory below is pinned to the original baseline. It does not imply that later editor, sprites or gathering animation are unimplemented. The [project review](../06-development/PROJECT_REVIEW_2026-11-20.md) records current fixes and limits.
 
@@ -149,7 +149,7 @@ The current save model includes position, health, inventory slots, skill XP, equ
 
 The application uses `saves/development-player.save` relative to its working directory. It loads or creates the player at startup and saves on controlled shutdown. Missing saves are not written merely by startup. Structured failure reporting propagates through the lifecycle. The file store uses temporary and backup files, verifies written content, and includes recovery handling. [Entry point][IS-MAIN] · [File store][IS-FILESTORE] · [Persistence policy][IS-PERSISTENCE-DOC]
 
-These safeguards do not make saves crash-proof. Periodic autosave, forced-termination guarantees, and physical-media durability beyond the existing implementation are not part of the documented lifecycle. Invalid saved player coordinates fall back to the development spawn if that fallback is valid. Recovery-pile coordinates and respawn destinations need explicit treatment when maps become editable; player-position fallback alone does not define the whole content migration policy. [Persistence policy][IS-PERSISTENCE-DOC] · [World][IS-WORLD]
+At this inventory’s original revision, periodic autosave was absent. [The later autosave work](../06-development/PLAYER_AUTOSAVE_2026-11-20.md) adds 60-second checkpoints. [Current recovery limits](../06-development/playtest-research-2026-12-10/saves-and-launch.md) still apply. See [position and migration rules](../03-engine/SAVE_COMPATIBILITY.md) for compiled and imported maps.
 
 ## 8. Validation and tests
 
@@ -165,7 +165,7 @@ Local CMake builds support headless and SDL3 client configurations. CTest labels
 
 Export/import, schemas 1-4, move/paint/place/remove/spawn settings, history, Python/Tk editing, guarded new drafts, dirty-state/reopen behavior, isolated playtests and overlays are implemented. Current checks pass; see [current status](CURRENT_STATUS.md).
 
-General region/definition authoring, interruption recovery, versioned/in-place publication, general asset importing/editing, richer brushes, elevation and an online service remain future work. Next is REL-004 integration and fresh-player acceptance, not reimplementing the delivered tree move/editor slice.
+Later work added [interruption recovery](../04-studio/EDITOR_RECOVERY.md), [fixed version publishing](../04-studio/WORLD_PUBLICATION.md) and [integrated actions](../06-development/PLAYER_ACTION_INTEGRATION_2026-11-20.md). Broader region authoring, in-place publication, a general asset importer, richer brushes, elevation and online services remain future work. Use [current status](CURRENT_STATUS.md) before scheduling implementation.
 
 ## Related documents
 

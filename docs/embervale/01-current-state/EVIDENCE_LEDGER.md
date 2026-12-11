@@ -1,8 +1,14 @@
 # Evidence ledger and review limits
 
+**11 December 2026** · [Current branch, Windows test results and limitations](CURRENT_STATUS.md) · [Dated reports](../06-development/REPORTS.md)
+
+The [launcher candidate](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) records interim Windows results and the remaining build and extraction checks. The [10 December package record](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) identifies the earlier character playtest. [Playtest findings](../06-development/playtest-research-2026-12-10/README.md) separate reproduced behaviour from proposals. The [documentation audit](../06-development/DOCUMENTATION_REVIEW_2026-12-10.md) describes what was checked again. The November figures below remain attached to their individual sources.
+
+The [11 December follow-up](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) records the save changes, Windows results, separate recovery package, archive review and remaining limits. Use its source pin when repeating those checks.
+
 **Custom-character evidence, 22 November:** The [pilot review](../06-development/CUSTOM_CHARACTER_REVIEW_2026-11-22.md) records eight standing body views, twelve south idle/walk source-exact cells, independent tunic/trouser layers, binary alpha, zero off-body clothing pixels for this close-fitting proof and exact dressed composition. The [retained source](../../../assets/embervale/custom-character-pilot/README.md) includes original hashes and decision files. Browser interaction checking was blocked by unverified active Windows browser URL; preview syntax passed. This is authoring/reference evidence, not a game-renderer, save/creator, full eight-way animation or owner-acceptance result. Default runtime f2b5c6b and separate art candidate 2c7b915 are distinguished in the [plan](../05-game/CUSTOM_CHARACTERS.md).
 
-**Current evidence reconciliation, 20 November:** [Asset resource validation](../06-development/ASSET_RESOURCE_VALIDATION_2026-11-20.md) pins code 4d7d01cb16ce5025687d2f1e0f2bb87513475f58: Linux 120/120 SDL and 98/98 standalone headless CTest entries, 79/79 Python units per interpreter, bounded PNG/metadata/budget rejection, real SDL fallback/accounting and private package refusal/repair with spaced Multi-Config Release. Current source art/masters/bindings remain unchanged. Texture memory is a recorded RGBA estimate, not measured VRAM. Earlier publication/recovery/Windows results retain their source pins. See [current status](CURRENT_STATUS.md); historical sections below retain their scope.
+**Linux asset-validation evidence, 20 November.** [Asset resource validation](../06-development/ASSET_RESOURCE_VALIDATION_2026-11-20.md) pins code 4d7d01cb16ce5025687d2f1e0f2bb87513475f58: Linux 120/120 SDL and 98/98 standalone headless CTest entries, 79/79 Python units per interpreter, bounded PNG/metadata/budget rejection, real SDL fallback/accounting and private package refusal/repair with spaced Multi-Config Release. Current source art/masters/bindings remain unchanged. Texture memory is a recorded RGBA estimate, not measured VRAM. Earlier publication/recovery/Windows results retain their source pins. See [current status](CURRENT_STATUS.md); historical sections below retain their scope.
 
 
 **Original review:** 18 November 2026.\
@@ -101,3 +107,26 @@ The source file and test harness compiled with strict GCC C++20 settings on Linu
 ## 9. Bounded in-memory placement history experiment (18 November 2026)
 
 On the separate stacked `studio/placement-undo-redo` branch, `StarterWorldHistory` supports grouped reversible resource/workstation moves by durable ID. Undo and redo replay validated inverse/forward commands, reject unexpected canonical semantic revisions, preserve base terrain and avoid overwriting unrelated content. The history is process-local and writes neither snapshots nor player saves. The registered new regression suite was compiled and executed **only with reconstructed mock snapshot/runtime definitions**: 30 checks passed; full repository builds, real geometry/runtime tests and Windows remain unverified. Do not consider STUDIO-023 complete before integration and editor-session verification. [Evidence](../06-development/STUDIO_HISTORY_VERIFICATION_2026-11-18.md).
+
+## Earlier build comparisons
+
+These results were previously interleaved with current status. The [combined actions record](../06-development/PLAYER_ACTION_INTEGRATION_2026-11-20.md), [Windows follow-up](../06-development/WINDOWS_USABILITY_2026-11-20.md), [asset validation](../06-development/ASSET_RESOURCE_VALIDATION_2026-11-20.md) and [project review](../06-development/PROJECT_REVIEW_2026-11-20.md) provide the corresponding November evidence.
+
+| Source/configuration | Executed result | Scope |
+|---|---:|---|
+| Integrated player actions, Windows Debug SDL | 124/124 CTest entries | 99 headless, 10 client, 15 graphics; dummy/software/audio; guarded packaging |
+| Same integrated source, separate Windows SDL-free | 99/99 CTest entries | No SDL reference in its Ninja graph; full starter/safety/editor coverage |
+| Same integrated source, Python 3.14.6 | 81 run: 79 pass, two skips | Symbolic links unavailable; mixed pose-count guards included |
+| Earlier Windows usability source, Debug SDL configuration | 122/122 CTest entries | 98 headless, 10 client, 14 graphics; dummy/software/audio and private packaging checks |
+| Same earlier usability source, separate Windows SDL-free build | 98/98 CTest entries | Core, replay, saves, recovery, publication and resource checks |
+| Earlier usability Python 3.14.6 suite | 80 run: 78 pass, two skips | Symlink creation unavailable; no other skipped checks |
+| Asset-validation source, Linux SDL configuration | 120/120 CTest entries | 98 headless, 9 client, 13 graphics; dummy video/software/audio and real private packaging checks |
+| Same asset-validation source, Linux with client/graphics disabled | 98/98 CTest entries | SDL-free/zlib-linked core, starter replay, autosave, editor recovery, publication and asset checks |
+| Asset-validation Python authoring/editor unit suite | 79/79 tests per interpreter | Python 3.12.14 and 3.13.5; includes 15 new resource cases; separate integration suites remain included in CTest totals |
+| Earlier published source plus critical fixes, Windows SDL client configuration | 102/102 CTest entries | Includes 87 headless, 5 client and 10 graphics labels; SDL dummy/software presentation |
+| Same source, separate Windows build with client and graphics disabled | 87/87 CTest entries | Confirms the changed core builds without SDL |
+| Python editor unit tests | 42/42 tests | Run directly with Python 3.14.6 |
+| Real executable-backed editor bridge | 12/12 cases | Included in the CTest bridge entry above, not 12 additional CTest entries |
+| Local animation line after the same safety fixes | 101/101 CTest entries | Different source snapshot; does not establish combined Mining/melee acceptance |
+
+The November Windows follow-up uses UCRT64 GCC 16.1.0, CMake 4.4.3, Ninja 1.13.2, SDL 3.4.12, zlib 1.3.2 and Python 3.14.6. The preceding Linux asset-validation line used GCC 14.2.0, CMake 4.4.5, SDL 3.4.12, zlib 1.3.1 and Python 3.12.14. Its published source blobs match the tested files. Earlier Windows review results use UCRT64 GCC 16.1.0/CMake 4.4.3 and their own recorded source. The integrated sound plumbing passes Windows automated checks; physical-device audible quality remains unaccepted, and no uncoached human/full visible starter playthrough is claimed.

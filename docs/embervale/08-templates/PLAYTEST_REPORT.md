@@ -8,6 +8,8 @@
 - Fresh/development/restored profile and exact starting state:
 - Assistance allowed, seed if controlled, and elapsed session time:
 
+For River Crossing, use the [first-visit protocol](../06-development/playtest-research-2026-12-10/validation.md#v2-watch-a-new-player-finish-a-real-visit). Record the launcher, persistent or temporary mode, quest acceptance, empty slots before combat, reward received and state after reopening. Use an anonymous tester label. Do not attach personal saves.
+
 ## Hypotheses
 
 Write each design claim before the test. Examples: a new player can identify the next useful service without coaching; the first deliberate upgrade fits the chosen target; an optional loop offers a worthwhile detour; required service access does not concentrate every trip on one point.

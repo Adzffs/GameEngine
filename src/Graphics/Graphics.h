@@ -2,11 +2,15 @@
 
 #include <SDL3/SDL.h>
 #include "ForestSprites.h"
+#ifdef EMBERVALE_CHARACTER_FIT
+#include "../Tools/AppearancePanel.h"
+#endif
 #include "../Audio/AudioCue.h"
 #include "../Gathering/WoodcuttingPresentationState.h"
 #include "../Combat/MeleePresentationState.h"
 #include <array>
 #include <memory>
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <string>
@@ -42,6 +46,7 @@ class NPC;
 struct ActiveDialogueSession;
 class World;
 struct GraphicsTestAccess;
+struct PlayerRecoveryPile;
 namespace StarterJourney { struct Guidance; }
 
 class Graphics
@@ -52,7 +57,12 @@ public:
 
     bool Initialize();
     bool ConfirmExitWithoutSaving();
-    enum class PlayerSaveNotice { NONE, SAVED, RETRYING, CRAFTING_BLOCKED };
+    enum class StartupChoice { EXIT, RETRY, TEMPORARY };
+    enum class ConflictChoice { RETURN, DISCARD, COPY };
+    StartupChoice ChooseSaveStartup(const std::string &problem) const;
+    ConflictChoice ChooseSaveConflict(const std::filesystem::path &destination) const;
+    void ShowSaveProblem(const std::string &message) const;
+    enum class PlayerSaveNotice { NONE, SAVED, RETRYING, CRAFTING_BLOCKED, CONFLICT };
     void SetPlayerSaveNotice(PlayerSaveNotice notice);
     const AudioSettings &GetAudioSettings() const { return audioSettings; }
     bool ConsumeGatheringContact(SkillType &skill)
@@ -73,6 +83,12 @@ public:
     void SetCompiledMapLabelsVisible(bool visible) { compiledMapLabelsVisible = visible; }
     // Authoring inspection only; normal play uses each building's stable profile.
     void SetBuildingConditionPreview(int condition) { forestSprites.SetBuildingConditionPreview(condition); }
+    void EnableCharacterPlaytest(const std::optional<std::filesystem::path> &save = std::nullopt, bool custom = false, bool justCreated = false);
+#ifdef EMBERVALE_CHARACTER_FIT_PREVIEW
+    void EnableCharacterFitPreview(const std::filesystem::path &pilotRoot, bool kneePants, bool nativeSize)
+    { characterFit.emplace(renderer, pilotRoot, kneePants, nativeSize); }
+    void SetCaptureTick(Uint64 tick) { captureTick = tick; }
+#endif
     void ProcessEvents(bool &running, const World *world = nullptr);
     bool ConsumeClickedTile(int &tileX, int &tileY);
     bool ConsumeClickedTile(
@@ -88,7 +104,7 @@ public:
     bool ConsumeRunToggle();
     std::optional<CombatStyle> ConsumeCombatStyleRequest();
 
-    bool ConsumeWeaponSlotClick();
+    std::optional<EquipmentSlotType> ConsumeEquipmentSlotClick();
     bool ConsumeRecipeRequest(
         RecipeType &recipeType);
     bool ConsumeCraftingGridRequest(
@@ -213,7 +229,8 @@ public:
         int deathY = 0,
         int recoveryPileX = -1,
         int recoveryPileY = -1,
-        const std::map<int, MeleeAttackPresentation> *attackPresentations = nullptr);
+        const std::map<int, MeleeAttackPresentation> *attackPresentations = nullptr,
+        const PlayerRecoveryPile *recoveryPile = nullptr);
 
     enum class WorldHoverTargetType
     {
@@ -415,7 +432,8 @@ public:
     SDL_FRect GetShopSellButtonRectangle(std::size_t index) const;
     SDL_FRect GetShopCloseButtonRectangle() const;
     std::string GetShopItemDetail(ItemType itemType) const;
-    void DrawShopPanel();
+    unsigned displayedToolNotice = 0;
+    void DrawShopPanel(const Player &player);
     void DrawQuestPanel(const Player &player);
     void DrawQuestRows(const std::vector<QuestPresentation> &quests);
     void DrawDialoguePanel();
@@ -466,7 +484,7 @@ public:
         float x,
         float y,
         float size);
-    void DrawSwordIcon(
+    void DrawMeleeGearIcon(
         ItemType itemType,
         float x,
         float y,
@@ -512,10 +530,26 @@ public:
     bool sidePanelOpen;
 
 private:
+    int MovementFacing(const SDL_FPoint &next, int targetX, int targetY) const;
+#ifdef EMBERVALE_CHARACTER_FIT
+    std::optional<CharacterPose> FittedPlayerPose(int movementFacing) const;
+    void UpdateCharacterPlaytestTitle();
+#endif
     AudioSettings audioSettings;
     friend struct GraphicsTestAccess;
+    friend class RiverCrossingLauncher;
 
     ForestSprites forestSprites;
+#ifdef EMBERVALE_CHARACTER_FIT
+    std::optional<CharacterFitPreview> characterFit;
+    std::optional<AppearancePanel> appearancePanel;
+    bool customMode = false;
+    bool temporaryCharacter = false;
+    bool recovering = false;
+#endif
+#ifdef EMBERVALE_CHARACTER_FIT_PREVIEW
+    std::optional<Uint64> captureTick;
+#endif
     bool worldArtEnabled = true;
     SDL_FRect visualPlayerRectangle{};
     struct SpriteObjectTarget
@@ -547,7 +581,7 @@ private:
     bool tutorialSkipPending = false;
     std::optional<CombatStyle> combatStyleRequest;
 
-    bool weaponSlotClickPending;
+    std::optional<EquipmentSlotType> equipmentSlotClick;
     bool recipeRequestPending;
     RecipeType requestedRecipeType;
     bool craftingGridRequestPending = false;
@@ -664,7 +698,7 @@ private:
         ItemType itemType,
         const SDL_FRect &bounds);
     void DrawWorldHoverFeedback();
-    void UpdateCamera(int playerX, int playerY, const Map &map);
+    void UpdateCamera(SDL_FPoint visualPosition, const Map &map);
     SDL_FPoint ScreenToWorldPoint(float screenX, float screenY) const;
     bool HandleMinimapClick(float screenX, float screenY);
     void DrawMinimap(

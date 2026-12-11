@@ -1,6 +1,8 @@
 # Content catalogue and expansion register
 
-**Appearance content planning, 22 November:** [Custom characters](CUSTOM_CHARACTERS.md) introduces proposed body/fit, skin/hair/material and clothing definitions under ART-006/007. The [first pilot](../../../assets/embervale/custom-character-pilot/README.md) is an art reference, not new gameplay ItemType entries, recipes, unlocks or equippable inventory ownership. Future stable cosmetic IDs and their catalogue/compatibility rules belong to ENG-007/GAME-011. Existing counts below retain their dated source scope.
+**Character branch · 10 December 2026.** [Appearance choices](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) include five skin tones, shaved or two hair silhouettes, five hair colours, six tunic dyes, five trouser dyes and two lengths. Cosmetics use a separate profile. The [reference pilot](../../../assets/embervale/custom-character-pilot/README.md) explains the art history.
+
+The [authored candidate](../../../content/worlds/river-crossing.blockout.json) has 31 placements and one separate building. The original compiled-world counts below describe a different layout. Use the [playable map](../../../content/worlds/river-crossing.overview.svg) for current routes.
 
 **20 November context:** Definition/placement counts below retain their pinned original baseline. Current River Crossing placements come from the [authored candidate](../../../content/worlds/README.md). Use [current status](../01-current-state/CURRENT_STATUS.md) and the [project review](../06-development/PROJECT_REVIEW_2026-11-20.md) for implementation/evidence.
 

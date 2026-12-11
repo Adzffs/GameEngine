@@ -5,6 +5,11 @@
 #include "../Quest/QuestDefinitionDatabase.h"
 #include "../Quest/QuestPresentationState.h"
 #include "../Recipe/RecipeDatabase.h"
+#include "../Requirement/RequirementEvaluator.h"
+#include "../Reward/DevelopmentRewardTables.h"
+#include "../Shop/ShopDefinitionDatabase.h"
+#include "../World/GroundItem.h"
+#include "../World/PlayerRecoveryPile.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -47,31 +52,164 @@ namespace
         return (remaining + recipe.GetOutputAmount() - 1) / recipe.GetOutputAmount() * Amount(recipe, ore);
     }
 
-    StarterJourney::Guidance ToolHint(const Player &player, StarterJourney::Guidance guide)
+    bool Usable(const Player &player, ItemType item, ToolType family)
+    {
+        const auto &definition = ItemDatabase::Get(item);
+        return family != ToolType::NONE && definition.GetToolType() == family &&
+            RequirementSystem::RequirementEvaluator::EvaluateAll(player, definition.GetRequirements()).satisfied;
+    }
+
+    std::string BasicProgress(const Player &player, QuestId id)
+    {
+        const auto *record = player.GetQuestJournal().TryGet(id);
+        const auto *definition = QuestDefinitionDatabase::TryGet(id);
+        if (!record || !definition) return "-";
+        switch (record->state)
+        {
+        case QuestState::AVAILABLE: return "Accept";
+        case QuestState::ACTIVE: return Progress(record->progress, definition->requiredAmount);
+        case QuestState::READY_TO_COMPLETE: return "Claim";
+        case QuestState::COMPLETED: return "Paid";
+        default: return "-";
+        }
+    }
+
+    std::string At(const Position &position)
+    {
+        return "(" + std::to_string(position.GetX()) + ", " + std::to_string(position.GetY()) + ")";
+    }
+
+    StarterJourney::Guidance ToolHint(const Player &player, StarterJourney::Guidance guide,
+        StarterJourney::RecoverySources sources)
     {
         using Destination = StarterJourney::Destination;
         const bool wood = guide.destination == Destination::NORMAL_TREE;
         const bool mine = guide.destination == Destination::COPPER || guide.destination == Destination::TIN;
         if (!wood && !mine) return guide;
-        const auto weapon = player.GetEquipment().GetEquippedItem(EquipmentSlotType::WEAPON);
-        const auto needed = wood ? ToolType::AXE : ToolType::PICKAXE;
-        if (ItemDatabase::Get(weapon).GetToolType() == needed) return guide;
-        const auto starterTool = wood ? ItemType::BRONZE_AXE : ItemType::BRONZE_PICKAXE;
-        if (player.GetInventory().GetItemAmount(starterTool) == 0 &&
-            player.GetBank().GetItemAmount(starterTool) > 0)
+        const ToolType family = wood ? ToolType::AXE : ToolType::PICKAXE;
+        const auto usable = [&](ItemType type) { return Usable(player, type, family); };
+        const auto &bag = player.GetInventory();
+        const auto hint = [&](std::string title, std::string action, Destination target)
         {
-            guide.objective = wood ? "Withdraw your axe" : "Withdraw your pickaxe";
-            guide.instruction = "Keep your gathering tools with you on resource trips.";
-            guide.destination = Destination::BANK;
-        }
-        else
+            guide.objective = std::move(title);
+            guide.instruction = std::move(action);
+            guide.destination = target;
+            guide.alternateNpcTarget = NpcType::NONE;
+            return guide;
+        };
+        const auto freeSpace = [&]() {
+            return hint("Make room in your bag", "Bank spare items first. Keep your gathering tools.", Destination::BANK);
+        };
+        if (usable(player.GetEquipment().GetEquippedItem(EquipmentSlotType::WEAPON)))
+            return bag.CanAddItem(wood ? ItemType::LOG : ItemType::COPPER_ORE, 1) ? guide : freeSpace();
+
+        ItemType stored = ItemType::NONE;
+        for (auto type : ItemDatabase::GetAllItemTypes())
         {
-            guide.objective = wood ? "Equip an axe before gathering" : "Equip a pickaxe before mining";
-            guide.instruction = wood ? "Left-click the Bronze axe in your bag." : "Left-click the Bronze pickaxe in your bag.";
-            guide.destination = Destination::NONE;
+            if (!usable(type)) continue;
+            if (bag.HasItem(type))
+                return hint(wood ? "Equip an axe before gathering" : "Equip a pickaxe before mining",
+                    "Left-click the " + ItemDatabase::Get(type).GetName() + " in your bag.", Destination::NONE);
+            if (player.GetBank().GetItemAmount(type) > 0) stored = type;
         }
-        return guide;
+        if (stored != ItemType::NONE)
+        {
+            if (!bag.CanAddItem(stored, 1)) return freeSpace();
+            return hint("Withdraw your " + ItemDatabase::Get(stored).GetName(),
+                "Take it out of the bank, then left-click it in your bag.", Destination::BANK);
+        }
+        if (sources.pile && sources.pile->ownerPlayerEntityID == player.GetID())
+            for (const auto &item : sources.pile->items)
+                if (usable(item.itemType))
+                {
+                    Inventory trial = bag;
+                    if (!trial.TryAddItemsAtomically(sources.pile->items))
+                        return hint("Make room for your whole recovery pile",
+                            "Bank spare items, then return to " + At(sources.pile->position) + ".", Destination::BANK);
+                    return hint("Recover your " + ItemDatabase::Get(item.itemType).GetName(),
+                        "Walk beside your pile at " + At(sources.pile->position) + " before it expires.", Destination::NONE);
+                }
+        if (sources.ground)
+            for (const auto &drop : *sources.ground)
+                if (usable(drop.itemType))
+                {
+                    if (!bag.CanAddItem(drop.itemType, drop.amount)) return freeSpace();
+                    return hint("Pick up the " + ItemDatabase::Get(drop.itemType).GetName(),
+                        "Look on the ground at " + At(drop.position) + ".", Destination::NONE);
+                }
+
+        const auto basic = wood ? ItemType::BRONZE_AXE : ItemType::BRONZE_PICKAXE;
+        const auto *entry = ShopDefinitionDatabase::TryGetEntry(ShopId::DEVELOPMENT_GUIDE_SUPPLIES, basic);
+        if (!entry || !entry->buyPrice)
+            return hint("Find a replacement tool", "Check what Mara has in stock.", Destination::GUIDE);
+        const int price = *entry->buyPrice;
+        const std::string title = ItemDatabase::Get(basic).GetName() + " at Mara's shop: " +
+            std::to_string(price) + " coins";
+        const int coins = bag.GetItemAmount(ItemType::COINS);
+        if (coins >= price)
+        {
+            Inventory trial = bag;
+            if (!trial.TryApplyTransactionAtomically({{ItemType::COINS, price}}, {{basic, 1}})) return freeSpace();
+            return hint(title, "Right-click Mara and trade for a replacement.", Destination::GUIDE);
+        }
+        if (StarterJourney::CountOwned(player, ItemType::COINS) >= price)
+        {
+            if (!bag.CanAddItem(ItemType::COINS, price - coins)) return freeSpace();
+            return hint(title, "Withdraw " + std::to_string(price - coins) + " coins from your bank.", Destination::BANK);
+        }
+        const auto *tracks = player.GetQuestJournal().TryGet(QuestId::TRACKS_IN_THE_ASH);
+        if (tracks && tracks->state == QuestState::ACTIVE)
+        {
+            guide.npcTarget = NpcType::SERA_FLINT;
+            return hint(title, "Tracks in the Ash: speak to Sera Flint, then return to Mara.", Destination::QUEST_NPC);
+        }
+        if (tracks && (tracks->state == QuestState::AVAILABLE || tracks->state == QuestState::READY_TO_COMPLETE))
+        {
+            const auto *task = QuestDefinitionDatabase::TryGet(QuestId::TRACKS_IN_THE_ASH);
+            if (task && task->rewardItem == ItemType::COINS)
+            {
+                if (!bag.CanAddItem(ItemType::COINS, task->rewardAmount)) return freeSpace();
+                return hint(title, std::string(tracks->state == QuestState::AVAILABLE ? "Accept" : "Claim") +
+                    " Tracks in the Ash at Mara for " + std::to_string(task->rewardAmount) + " coins.", Destination::GUIDE);
+            }
+        }
+        const ToolType other = wood ? ToolType::PICKAXE : ToolType::AXE;
+        for (auto type : ItemDatabase::GetAllItemTypes())
+            if (Usable(player, type, other) && StarterJourney::CountOwned(player, type) > 0)
+            {
+                if (Carried(player, type, nullptr) == 0)
+                    return hint(title, "Withdraw your " + ItemDatabase::Get(type).GetName() +
+                        " to gather items to sell.", Destination::BANK);
+                return hint(title, wood ? "Mine Copper and sell the ore to Mara. Keep your pickaxe." :
+                    "Gather normal Logs and sell them to Mara. Keep your axe.", Destination::GUIDE);
+            }
+        return hint(title, "Sell spare logs, ore or Mossling coal to Mara. Keep tools.", Destination::GUIDE);
     }
+}
+
+bool StarterJourney::ProtectsLastTool(const Player &player, ItemType item, int removing)
+{
+    if (player.GetTutorialState().IsCompleted() || removing <= 0) return false;
+    const auto family = ItemDatabase::Get(item).GetToolType();
+    if (!Usable(player, item, family)) return false;
+    for (const auto type : ItemDatabase::GetAllItemTypes())
+        if (Usable(player, type, family) && CountOwned(player, type) > (type == item ? removing : 0))
+            return false;
+    return true;
+}
+
+bool StarterJourney::CanCarryRewards(const Player &player, const RewardTable &table)
+{
+    // Rollers grant all guaranteed entries and at most one weighted entry.
+    // Try each possible maximum bundle on a copy, without consuming a roll.
+    std::vector<ItemAmount> bundle;
+    for (const auto &entry : table.GetGuaranteedEntries())
+        bundle.push_back({entry.itemType, entry.maximumQuantity});
+    Inventory guaranteed = player.GetInventory();
+    if (!bundle.empty() && !guaranteed.TryAddItemsAtomically(bundle)) return false;
+    for (const auto &entry : table.GetWeightedEntries())
+        if (!guaranteed.CanAddItem(entry.itemType, entry.maximumQuantity)) return false;
+    return true;
 }
 
 StarterJourney::MaterialPlan StarterJourney::GetMaterialPlan(bool includeShield)
@@ -139,8 +277,9 @@ bool StarterJourney::MaterialsReady(const Player &player, TutorialStep step,
     }
 }
 
-StarterJourney::Guidance StarterJourney::Describe(const Player &player,
-    const CraftingSessionSnapshot *crafting)
+namespace StarterJourney
+{
+static Guidance Lesson(const Player &player, const CraftingSessionSnapshot *crafting, RecoverySources sources)
 {
     const auto plan = GetMaterialPlan(false);
     const auto withShield = GetMaterialPlan(true);
@@ -155,6 +294,11 @@ StarterJourney::Guidance StarterJourney::Describe(const Player &player,
             "Accept basic quests before gathering for their rewards.",
             "Right-click Mara, then choose Talk. H opens your plan.", Destination::GUIDE};
     case TutorialStep::GATHER_LOG:
+        if (const auto *quest = player.GetQuestJournal().TryGet(QuestId::GATHERING_BASICS);
+            quest && quest->state == QuestState::AVAILABLE)
+            return {"Talk to Mara to start Gathering Basics",
+                "You can craft now. Only logs gathered after acceptance count.",
+                "Accept Mining Basics too if you want Copper quest credit.", Destination::GUIDE};
         guide = {"Gather a normal Log for your first equipment",
             "Logs for sword " + Progress(count(ItemType::LOG), plan.normalLogs) +
                 " | With shield " + Progress(count(ItemType::LOG), withShield.normalLogs),
@@ -164,10 +308,11 @@ StarterJourney::Guidance StarterJourney::Describe(const Player &player,
                 "Your bank already holds timber; withdraw it first.", Destination::BANK};
         break;
     case TutorialStep::MAKE_PLANKS:
-        guide = {"Make Wooden planks at a crafting table",
-            "Sword needs " + std::to_string(plan.woodenPlanks) + " plank; sword + shield need " +
-                std::to_string(withShield.woodenPlanks) + ".",
-            "Keep a plank for the sword before using the rest.", Destination::TABLE};
+        guide = {"Make planks for your sword or keep gathering",
+            count(ItemType::LOG) < withShield.normalLogs ?
+                "Sword wood ready. One more normal Log covers a shield." :
+                "Enough wood for a sword and a shield. Keep a sword plank.",
+            "Mara counts normal Logs gathered after accepting her quest.", Destination::TABLE};
         if (count(ItemType::LOG) == 0)
             guide = {"Collect another normal Log", guide.progress,
                 "Planks for the sword are still needed.", Destination::NORMAL_TREE};
@@ -178,16 +323,19 @@ StarterJourney::Guidance StarterJourney::Describe(const Player &player,
     case TutorialStep::MINE_ORES:
     {
         const auto bars = count(ItemType::BRONZE_BAR);
+        const auto *mining = player.GetQuestJournal().TryGet(QuestId::MINING_BASICS);
         const auto copper = count(ItemType::COPPER_ORE) + plan.copperOre - OreNeeded(bars, plan.bronzeBars, ItemType::COPPER_ORE);
         const auto tin = count(ItemType::TIN_ORE) + plan.tinOre - OreNeeded(bars, plan.bronzeBars, ItemType::TIN_ORE);
         guide = {"Mine Copper and Tin for your Bronze sword",
             "Copper " + Progress(copper, plan.copperOre) + " | Tin " + Progress(tin, plan.tinOre),
-            "Already smelted bars count toward these materials.",
+            mining && mining->state == QuestState::AVAILABLE ?
+                "Accept Mining Basics at Mara before mining for quest credit." :
+                "Smelted bars count for crafting. Mining Basics is separate.",
             copper < plan.copperOre ? Destination::COPPER : Destination::TIN};
         break;
     }
     case TutorialStep::SMELT_BRONZE:
-        guide = {"Smelt enough Bronze bars for the sword",
+        guide = {"Smelt Bronze bars or keep mining for Mara",
             "Bronze bars " + Progress(count(ItemType::BRONZE_BAR), plan.bronzeBars),
             "Use Copper + Tin at the furnace. Save your plank.", Destination::FURNACE};
         if (banked(ItemType::COPPER_ORE, OreNeeded(count(ItemType::BRONZE_BAR), plan.bronzeBars, ItemType::COPPER_ORE)) ||
@@ -232,12 +380,17 @@ StarterJourney::Guidance StarterJourney::Describe(const Player &player,
                 "Forge another at the furnace, or buy one from Mara.", Destination::FURNACE};
         break;
     case TutorialStep::SAFE_COMBAT:
+        if (!CanCarryRewards(player, DevelopmentRewardTables::GetDevelopmentMonsterRewardTable()))
+            return {"Make room for the first fight", "The Mossling's loot needs two free bag slots.",
+                "Bank spare items before starting the fight.", Destination::BANK};
         return {"Defeat a creature and return safely",
             "A passive Mossling is the suggested first fight.",
-            "Carry food. Left-click food in your bag to heal.", Destination::MOSSLING};
+            "Keep two bag slots free for loot. Left-click food to heal.", Destination::MOSSLING};
     case TutorialStep::LOOT_AND_BANK:
         return {"Deposit an item in the bank",
-            "Monster loot is added directly to your bag.",
+            player.GetTutorialState().GetLessonLoot() == LessonLoot::DELIVERED ? "Loot delivered to your bag." :
+            player.GetTutorialState().GetLessonLoot() == LessonLoot::NO_SPACE ? "Bag full. No loot delivered. Deposit a spare item." :
+                "Bank a spare item now. Old deposits do not count.",
             "Keep your gathering tools when storing spare materials.", Destination::BANK};
     case TutorialStep::RETURN_AND_CHOOSE:
     {
@@ -251,19 +404,37 @@ StarterJourney::Guidance StarterJourney::Describe(const Player &player,
         if (quest->state == QuestState::ACTIVE)
             return ToolHint(player, {"Finish Gathering Basics, then return to Mara",
                 "Normal Logs gathered " + Progress(quest->progress, definition->requiredAmount),
-                "Only successful gathering after accepting counts.", Destination::NORMAL_TREE});
+                "Only successful gathering after accepting counts.", Destination::NORMAL_TREE}, sources);
         return {"Return to Mara and claim Gathering Basics",
             quest->state == QuestState::AVAILABLE ? "Accept the quest before gathering its normal Logs." : "Collect your reward and choose your next activity.",
             "Mining Basics offers a separate Copper-gathering reward.", Destination::GUIDE};
     }
     case TutorialStep::COMPLETE:
-        return DescribeNextQuest(player, crafting);
+        return DescribeNextQuest(player, crafting, sources);
     }
-    return ToolHint(player, std::move(guide));
+    return ToolHint(player, std::move(guide), sources);
+}
+
+Guidance Describe(const Player &player, const CraftingSessionSnapshot *crafting, RecoverySources sources)
+{
+    auto guide = Lesson(player, crafting, sources);
+    guide.basicQuests = "Logs " + BasicProgress(player, QuestId::GATHERING_BASICS) +
+        " | Copper " + BasicProgress(player, QuestId::MINING_BASICS);
+    if (const auto *quest = player.GetQuestJournal().TryGet(QuestId::SHIELD_OR_SHELTER))
+    {
+        if (quest->state == QuestState::ACTIVE)
+            guide.shieldAdvice = "Shield or Shelter: craft a new shield, then choose Torren or Nessa.";
+        else if (quest->state == QuestState::AVAILABLE || quest->state == QuestState::UNAVAILABLE)
+            guide.shieldAdvice = quest->state == QuestState::UNAVAILABLE ?
+                "Finish Tracks in the Ash. Accept Shield or Shelter before crafting." :
+                "Accept Shield or Shelter at Torren first. Earlier shields don't count.";
+    }
+    return guide;
+}
 }
 
 StarterJourney::Guidance StarterJourney::DescribeNextQuest(const Player &player,
-    const CraftingSessionSnapshot *crafting)
+    const CraftingSessionSnapshot *crafting, RecoverySources sources)
 {
     QuestPresentationState presentation;
     presentation.Synchronize(player.GetQuestJournal());
@@ -322,5 +493,5 @@ StarterJourney::Guidance StarterJourney::DescribeNextQuest(const Player &player,
         break;
     }
     }
-    return ToolHint(player, std::move(guide));
+    return ToolHint(player, std::move(guide), sources);
 }

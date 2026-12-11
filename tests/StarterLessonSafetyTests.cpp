@@ -1,0 +1,202 @@
+#include "TestSupport.h"
+#include "../src/Core/RandomSource.h"
+#include "../src/Player/Player.h"
+#include "../src/Quest/QuestSystem.h"
+#include "../src/Reward/DevelopmentRewardTables.h"
+#include "../src/Tutorial/StarterJourney.h"
+#include "../src/World/World.h"
+
+#include <algorithm>
+#include <memory>
+#include <string>
+
+namespace
+{
+    using StarterJourney::Describe;
+    using Destination = StarterJourney::Destination;
+    constexpr auto wood = QuestId::GATHERING_BASICS;
+    constexpr auto mine = QuestId::MINING_BASICS;
+    constexpr auto axe = ItemType::BRONZE_AXE;
+    constexpr auto pick = ItemType::BRONZE_PICKAXE;
+
+    Player &Fresh(World &world, TutorialStep step)
+    {
+        auto &player = dynamic_cast<Player &>(*world.GetEntityByID(world.CreatePlayer(PlayerInitializationMode::FRESH_START)));
+        player.GetTutorialState().TryRestore(step, false);
+        return player;
+    }
+
+    int Slot(const Player &player, ItemType type)
+    {
+        const auto &slots = player.GetInventory().GetSlots();
+        for (int i = 0; i < Inventory::SlotCount; ++i)
+            if (slots[i].GetItemType() == type) return i;
+        return -1;
+    }
+
+    bool Has(const std::string &text, const std::string &part)
+    {
+        return text.find(part) != std::string::npos;
+    }
+
+    void CheckJournal(TestContext &test)
+    {
+        for (int mask = 0; mask < 4; ++mask)
+        {
+            World world(71U);
+            auto &p = Fresh(world, TutorialStep::GATHER_LOG);
+            auto &journal = p.GetQuestJournal();
+            if (mask & 1) QuestSystem::Accept(journal, wood);
+            if (mask & 2) QuestSystem::Accept(journal, mine);
+            if (!(mask & 1))
+                test.Expect(Describe(p).destination == Destination::GUIDE, "Explain missed acceptance at Mara");
+            QuestSystem::RecordGathered(journal, ItemType::OAK_LOG, 2);
+            QuestSystem::RecordGathered(journal, ItemType::WILLOW_LOG, 3);
+            QuestSystem::RecordGathered(journal, ItemType::LOG, 1);
+            QuestSystem::RecordGathered(journal, ItemType::COPPER_ORE, 3);
+            p.GetInventory().AddItem(ItemType::LOG, 1);
+            world.Update();
+            const auto one = Describe(p);
+            test.Expect(one.destination == Destination::TABLE && Has(one.progress, "One more normal Log") &&
+                Has(one.basicQuests, mask & 1 ? "Logs 1/10" : "Logs Accept") &&
+                Has(one.basicQuests, mask & 2 ? "Copper 3/5" : "Copper Accept"),
+                "Crafting readiness and two independent quest counters at one log");
+            if (!(mask & 1)) QuestSystem::Accept(journal, wood);
+            p.GetBank().TryDeposit(p.GetInventory(), Slot(p, ItemType::LOG), 1);
+            test.Expect(Describe(p).destination == Destination::BANK &&
+                Has(Describe(p).basicQuests, mask & 1 ? "Logs 1/10" : "Logs 0/10"),
+                "Banking and late acceptance cannot manufacture credit");
+            QuestSystem::RecordGathered(journal, ItemType::LOG, 10);
+            test.Expect(Has(Describe(p).basicQuests, "Logs Claim"), "Ready to claim");
+            test.Expect(QuestSystem::Complete(journal, wood, p.GetInventory()) &&
+                !QuestSystem::Complete(journal, wood, p.GetInventory()) &&
+                Has(Describe(p).basicQuests, "Logs Paid") && p.GetInventory().GetItemAmount(ItemType::COINS) == 10,
+                "A paid quest cannot be paid twice");
+            QuestSystem::Accept(journal, QuestId::TRACKS_IN_THE_ASH);
+            QuestSystem::RecordTalkedTo(journal, NpcType::SERA_FLINT);
+            QuestSystem::Complete(journal, QuestId::TRACKS_IN_THE_ASH, p.GetInventory());
+            QuestSystem::RecordCrafted(journal, ItemType::WOODEN_SHIELD, 1);
+            test.Expect(Has(Describe(p).shieldAdvice, "Earlier shields") &&
+                QuestSystem::Accept(journal, QuestId::SHIELD_OR_SHELTER) &&
+                Has(Describe(p).shieldAdvice, "craft a new shield"),
+                "A shield made before acceptance cannot stand in for the requested craft");
+        }
+    }
+
+    void CheckTools(TestContext &test)
+    {
+        World world(73U);
+        auto &p = Fresh(world, TutorialStep::GATHER_LOG);
+        auto &bag = p.GetInventory();
+        QuestSystem::Accept(p.GetQuestJournal(), wood);
+        p.GetPosition().SetPosition(2, 3);
+        world.EnqueueCommand(DropInventoryItemCommand{p.GetID(), Slot(p, pick), 1});
+        world.Update();
+        test.Expect(world.GetGroundItems().empty() && bag.HasItem(pick) &&
+            p.GetTutorialState().ProtectedToolNotice() == 1, "Refuse a last-tool drop and signal why");
+        bag.AddItem(ItemType::IRON_AXE, 1);
+        test.Expect(StarterJourney::ProtectsLastTool(p, axe, 1), "An unusable upgrade cannot replace the axe");
+        bag.AddItem(axe, 1);
+        world.EnqueueCommand(NpcInteractionCommand{p.GetID(), 1, NpcInteractionType::TRADE});
+        world.Update();
+        const auto *session = world.GetActiveShopSession(p.GetID());
+        test.Expect(session != nullptr, "Mara opens trade");
+        if (!session) return;
+        const auto id = session->sessionId;
+        for (int i = 0; i < 2; ++i)
+            world.EnqueueCommand(ShopSellCommand{p.GetID(), id, axe, 1});
+        world.EnqueueCommand(ShopSellCommand{p.GetID(), id, pick, 1});
+        world.Update();
+        test.Expect(bag.GetItemAmount(axe) == 1 && bag.GetItemAmount(pick) == 1 &&
+            bag.GetItemAmount(ItemType::COINS) == 10 && world.GetShopTransactionEvents().size() == 1,
+            "Re-evaluate queued sales at commit and pay for the surplus only");
+        p.GetBank().TryDeposit(bag, Slot(p, axe), 1);
+        test.Expect(Describe(p).destination == Destination::BANK, "Prefer usable banked equipment");
+        p.GetSkills().AddXP(SkillType::WOODCUTTING, 100000);
+        test.Expect(Has(Describe(p).instruction, "Iron axe") &&
+            !StarterJourney::ProtectsLastTool(p, ItemType::IRON_AXE, 1), "Carried upgrade and usable banked spare");
+        p.GetTutorialState().Skip();
+        test.Expect(!StarterJourney::ProtectsLastTool(p, pick, 1), "Protection ends with the lesson");
+
+        auto &old = Fresh(world, TutorialStep::GATHER_LOG);
+        QuestSystem::Accept(old.GetQuestJournal(), wood);
+        old.GetInventory().RemoveItem(axe, 1);
+        old.GetInventory().RemoveItem(pick, 1);
+        old.GetInventory().AddItem(ItemType::COINS, 20);
+        test.Expect(Has(Describe(old).instruction, "Tracks in the Ash"), "Point an old save to the available side task");
+        QuestSystem::Accept(old.GetQuestJournal(), QuestId::TRACKS_IN_THE_ASH);
+        test.Expect(Describe(old).npcTarget == NpcType::SERA_FLINT, "Active side task directs to Sera");
+        const PlayerRecoveryPile pile{old.GetID(), Position(7, 5), {{axe, 1}}, 500};
+        const std::vector<GroundItem> drops{{4, pick, 1, Position(3, 4)}};
+        test.Expect(Has(Describe(old, nullptr, {&pile, &drops}).instruction, "(7, 5)"),
+            "Tell the player about their own recovery pile");
+        old.GetTutorialState().TryRestore(TutorialStep::MINE_ORES, false);
+        test.Expect(Has(Describe(old, nullptr, {&pile, &drops}).instruction, "(3, 4)"),
+            "A dropped pickaxe can be found without buying one");
+        old.GetInventory().AddItem(ItemType::COINS, 5);
+        test.Expect(Has(Describe(old).instruction, "trade") && !old.GetInventory().HasItem(pick),
+            "Show an affordable purchase without creating equipment");
+    }
+
+    struct Rolls final : RandomSource
+    {
+        int calls = 0;
+        int NextIntInclusive(int minimum, int maximum) override
+        {
+            if (minimum == maximum) return minimum;
+            ++calls;
+            return std::clamp(calls == 1 ? 6 : 2, minimum, maximum);
+        }
+    };
+
+    void CheckLoot(TestContext &test, int space, bool lateFill)
+    {
+        auto rewards = std::make_unique<Rolls>();
+        auto *count = rewards.get();
+        World world(std::make_unique<Rolls>(), std::move(rewards));
+        auto &p = Fresh(world, TutorialStep::SAFE_COMBAT);
+        p.GetSkills().AddXP(SkillType::ATTACK, 100000);
+        p.GetPosition().SetPosition(10, 10);
+        CombatRatings stats{};
+        stats.attackAccuracy = stats.meleeStrength = stats.defence = stats.maximumHealth = 1;
+        const int target = world.CreateMonster(11, 10, stats, RewardTableType::DEVELOPMENT_MONSTER);
+        auto &bag = p.GetInventory();
+        test.Expect(bag.AddItem(ItemType::LOG, Inventory::SlotCount - 2 - space), "Prepare exact capacity");
+        test.Expect(StarterJourney::CanCarryRewards(p, DevelopmentRewardTables::GetDevelopmentMonsterRewardTable()) ==
+            (space >= 2) && (Describe(p).destination == Destination::BANK) == (space < 2) && count->calls == 0,
+            "Capacity preview checks the real bundle without rolling");
+        if (lateFill)
+        {
+            test.Expect(world.TryStartMeleeAttack(p.GetID(), target, 1) && bag.AddItem(ItemType::LOG, 1),
+                "Space can change between starting an action and reward delivery");
+        }
+        else world.EnqueueCommand(AttackCommand{p.GetID(), target});
+        world.Update();
+        if (space < 2)
+        {
+            test.Expect(world.GetCommandProcessingResults().size() == 1 &&
+                world.GetCommandProcessingResults().front().resultCode == CommandResultCode::GAMEPLAY_REJECTED &&
+                !world.GetMeleeTargetEntityID(p.GetID()) && count->calls == 0 &&
+                p.GetTutorialState().GetStep() == TutorialStep::SAFE_COMBAT, "No fight or roll before banking");
+            return;
+        }
+        test.Expect(p.GetTutorialState().GetStep() == TutorialStep::LOOT_AND_BANK &&
+            bag.GetItemAmount(ItemType::COAL) == (lateFill ? 0 : 1) &&
+            bag.GetItemAmount(ItemType::COPPER_ORE) == (lateFill ? 0 : 1) &&
+            Has(Describe(p).progress, lateFill ? "No loot delivered" : "Loot delivered") && count->calls == 1,
+            "Show the committed all-or-nothing outcome and keep deposit pending");
+        p.GetTutorialState().TryRestore(TutorialStep::LOOT_AND_BANK, false);
+        test.Expect(p.GetTutorialState().GetLessonLoot() == LessonLoot::UNKNOWN &&
+            !Has(Describe(p).progress, "delivered"), "Restoring a checkpoint cannot fabricate a receipt");
+    }
+}
+
+int main()
+{
+    TestContext test;
+    CheckJournal(test);
+    CheckTools(test);
+    for (int slots : {0, 1, 2}) CheckLoot(test, slots, false);
+    CheckLoot(test, 2, true);
+    return test.Finish();
+}

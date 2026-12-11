@@ -26,11 +26,33 @@ namespace
 int main()
 {
     TestContext test;
+    const auto recovery = Parse({"--recover-copy", "old.save.tmp", "--save", "new.save", "--custom-character"});
+    test.Expect(recovery.recoverySource == "old.save.tmp" && recovery.playerSavePath == "new.save",
+                "explicit recovery source and destination");
+    Reject(test, {"--recover-copy", "p.save"}, "no default destination for recovery");
+    Reject(test, {"--recover-copy", "p.save", "--no-save"}, "temporary launch cannot recover");
+    Reject(test, {"--recover-copy", "a", "--recover-copy", "b", "--save", "c"}, "one recovery source");
+    Reject(test, {"--recover-copy", "a", "--save", "b", "--profile", "fresh"}, "no implicit creation");
     const auto normal = Parse({});
     test.Expect(!normal.worldSnapshotPath, "normal startup uses compiled world");
     test.Expect(normal.playerSavePath == std::filesystem::path{"saves/development-player.save"},
         "normal startup retains established save location");
     const auto imported = Parse({"--world", "world.json"});
+    const auto character = Parse({"--character-playtest"});
+    test.Expect(character.characterPlaytest && !character.playerSavePath &&
+        character.newPlayerMode == PlayerInitializationMode::FRESH_START, "walk playtest is fresh and temporary");
+    test.Expect(!normal.characterPlaytest && Parse({"--profile", "fresh", "--world", "map.json",
+        "--no-save", "--character-playtest"}).characterPlaytest, "playtest is opt-in and accepts an imported world");
+    const auto custom = Parse({"--custom-character"});
+    test.Expect(custom.customCharacter && !custom.playerSavePath && !custom.characterPlaytest &&
+        custom.newPlayerMode == PlayerInitializationMode::FRESH_START, "Custom mode starts fresh without a development save");
+    test.Expect(Parse({"--custom-character", "--save", "keep.save"}).playerSavePath == "keep.save",
+        "Explicit custom save is honoured");
+    Reject(test, {"--custom-character", "--character-playtest"}, "No temporary bonus equipment in saved mode");
+    Reject(test, {"--custom-character", "--custom-character"}, "No duplicate custom flag");
+    Reject(test, {"--character-playtest", "--save", "keep.save"}, "walk playtest cannot open a save");
+    Reject(test, {"--profile", "development", "--character-playtest"}, "walk playtest needs a fresh loadout");
+    Reject(test, {"--character-playtest", "--character-playtest"}, "duplicate walk playtest rejected");
     test.Expect(imported.worldSnapshotPath == std::filesystem::path{"world.json"},
         "explicit world selection is retained");
     test.Expect(!imported.playerSavePath, "edited-world playtest never implicitly opens normal save");
@@ -64,6 +86,35 @@ int main()
         ("embervale-launch-paths-" + std::to_string(
             std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory / "nested");
+    {
+        auto ordinary = Parse({});
+        test.Expect(ResolveLauncher(ordinary, directory, true).empty() && !ordinary.launcher &&
+            ordinary.playerSavePath == normal.playerSavePath, "Unpackaged builds keep the development default");
+        auto requested = Parse({"--launcher"});
+        test.Expect(ResolveLauncher(requested, directory, false) == std::filesystem::current_path() &&
+            requested.launcher && !requested.openRecovery, "Checkout launcher uses the project working directory");
+        std::ofstream(directory / "Embervale.playtest") << "River Crossing";
+        auto installed = Parse({});
+        const auto snapshot = directory / "content/worlds/river-crossing.blockout.json";
+        test.Expect(ResolveLauncher(installed, directory, true) == directory &&
+            installed.launcher && installed.customCharacter && !installed.playerSavePath &&
+            installed.newPlayerMode == PlayerInitializationMode::FRESH_START &&
+            installed.worldSnapshotPath == snapshot, "Missing world in a package must never open a developer save");
+        auto developer = Parse({"--compiled-world", "--profile", "development"});
+        test.Expect(ResolveLauncher(developer, directory, false).empty() &&
+            developer.playerSavePath == normal.playerSavePath, "Explicit development launch bypasses an installed menu");
+        auto recover = Parse({"--launcher-recovery"});
+        test.Expect(ResolveLauncher(recover, directory, false) == directory && recover.openRecovery &&
+            recover.worldSnapshotPath == snapshot, "Recovery shortcut opens the same installed world");
+        std::filesystem::remove(directory / "Embervale.playtest");
+        std::filesystem::create_directories(snapshot.parent_path());
+        std::ofstream(snapshot) << "{}";
+        auto legacy = Parse({});
+        test.Expect(ResolveLauncher(legacy, directory, true) == directory && legacy.launcher,
+            "Recognise earlier package layouts with the snapshot next to the executable");
+        Reject(test, {"--launcher", "--save", "override"}, "No launcher slot override");
+        Reject(test, {"--launcher-recovery", "--launcher"}, "Only one launcher page");
+    }
     const auto world = directory / "world.json";
     { std::ofstream file(world); file << "world-input-must-survive"; }
     const auto rejectPaths = [&](const std::filesystem::path &input,
@@ -76,8 +127,15 @@ int main()
         catch (const std::invalid_argument &) { rejected = true; }
         test.Expect(rejected, message);
     };
+    auto collision = Parse({"--custom-character", "--world", "test.save.look", "--save", "test.save"});
+    bool blocked = false;
+    try { ValidateGameLaunchPaths(collision); } catch (const std::invalid_argument &) { blocked = true; }
+    test.Expect(blocked, "Appearance file cannot overwrite the selected world");
     rejectPaths(world, world, "save cannot overwrite selected content");
     rejectPaths(world, directory / "nested/../world.json", "normalized alias is rejected");
+    for (auto suffix : {".lock", ".tmp.retained", ".bak.retained"})
+        rejectPaths(directory / (std::string("player.save") + suffix), directory / "player.save",
+                    "save reservation and retained files cannot alias world content");
     rejectPaths(directory / "player.save.tmp", directory / "player.save",
         "save temporary sidecar cannot alias content even before it exists");
     rejectPaths(directory / "player.save.bak", directory / "player.save",

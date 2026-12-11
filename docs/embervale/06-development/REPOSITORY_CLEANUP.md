@@ -1,6 +1,6 @@
 # Repository cleanup and documentation integration
 
-**Purpose:** Make every cleanup change reviewable.  
+**Historical record · 18 November 2026.** This describes the initial integration and the editor files removed at that time. Do not repeat its one-time publication steps. See the [December documentation audit](DOCUMENTATION_REVIEW_2026-12-10.md) for subsequent corrections and the [current persistence policy](../../DevelopmentPlayerPersistence.md) for periodic saves.
 **Baseline:** e9d32932e8f9b27e96283313cca320058792a81f, reviewed 18 November 2026.  
 **Scope:** Documentation, local editor configuration hygiene and ignore rules. Runtime code changes are separate work packages.
 

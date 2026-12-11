@@ -1,4 +1,7 @@
 #include "Engine.h"
+#ifdef EMBERVALE_CHARACTER_FIT
+#include "../Tools/RiverCrossingLauncher.h"
+#endif
 #include <chrono>
 #include <memory>
 #include <string>
@@ -43,8 +46,11 @@ Engine::Engine()
 }
 
 Engine::Engine(EngineConfiguration configuration)
-    : world(configuration.starterWorldSnapshot), playerID(-1), newPlayerMode(configuration.newPlayerMode)
+    : world(configuration.starterWorldSnapshot), playerID(-1), newPlayerMode(configuration.newPlayerMode),
+      characterPlaytest(configuration.characterPlaytest), customCharacter(configuration.customCharacter)
 {
+    launcherRoot = std::move(configuration.launcherRoot);
+    openRecovery = configuration.openRecovery;
     // The old area's fixed pixel labels do not describe an imported map.
     graphics.SetCompiledMapLabelsVisible(!configuration.starterWorldSnapshot.has_value());
     if (configuration.developmentPlayerSavePath.has_value())
@@ -64,17 +70,25 @@ bool Engine::InitializeWorldForRun(Clock::TimePoint now)
     if (playerPersistenceLifecycle != nullptr)
     {
         WorldPlayerPersistenceStartupResult result =
-            playerPersistenceLifecycle->Start(world, now);
+            playerPersistenceLifecycle->Start(world, now, selectedRevision ? &*selectedRevision : nullptr);
         if (!result.IsSuccess())
         {
+            const auto &fileIssues = result.GetWorldLoadResult().GetFileLoadResult().GetIssues();
+            startupSaveError = fileIssues.empty() ? result.GetIssues().front().message : fileIssues.back().message;
+            startupSaveError += "\n\n" + playerPersistenceLifecycle->GetSavePath().string();
             Logger::Error(
-                "Development Player persistence startup failed"
+                startupSaveError + " | Player persistence startup failed"
                 " | path=" + playerPersistenceLifecycle->GetSavePath().string() +
                 " | lifecycleIssues=" + std::to_string(result.GetIssues().size()) +
                 " | worldIssues=" +
                 std::to_string(result.GetWorldLoadResult().GetIssues().size()));
             return false;
         }
+        const auto &file = result.GetWorldLoadResult().GetFileLoadResult();
+        if (file.FromBackup()) Logger::Info("Verified and restored the committed player backup");
+        for (const auto &issue : file.GetIssues())
+            if (issue.code != PlayerSaveFileIssueCode::FILE_NOT_FOUND)
+                Logger::Warn(issue.message + " | " + issue.path.string());
         playerID = result.GetPlayerEntityID();
         createdNew = result.WasCreatedNew();
         Logger::Info(
@@ -91,6 +105,12 @@ bool Engine::InitializeWorldForRun(Clock::TimePoint now)
     if (playerID <= 0) return false;
     if (createdNew && newPlayerMode == PlayerInitializationMode::DEVELOPMENT_DEFAULTS)
         AddDevelopmentEquipment();
+    if (characterPlaytest && !playerPersistenceLifecycle && newPlayerMode == PlayerInitializationMode::FRESH_START)
+    {
+        auto *player = dynamic_cast<Player *>(world.GetEntityByID(playerID));
+        if (!player || !player->GetInventory().AddItem(ItemType::WOODEN_SHIELD, 1))
+            return false;
+    }
     Logger::Info(std::string("Player start: ") +
         (!createdNew ? "saved progress restored" :
          newPlayerMode == PlayerInitializationMode::FRESH_START ? "fresh player" : "development player"));
@@ -127,8 +147,57 @@ void Engine::AddDevelopmentEquipment()
 bool Engine::Run()
 {
     if (!graphics.Initialize()) return false;
-    graphics.ShowGameGuide();
-    if (!InitializeWorldForRun()) return false;
+    for (;;)
+    {
+        if (!launcherRoot.empty())
+        {
+#ifdef EMBERVALE_CHARACTER_FIT
+            const auto retrySlot = playerPersistenceLifecycle ?
+                playerPersistenceLifecycle->GetSavePath() : std::filesystem::path{};
+            auto selection = RiverCrossingLauncher::Choose(graphics, launcherRoot, openRecovery,
+                startupSaveError, retrySlot);
+            if (selection.cancelled) return true;
+            playerPersistenceLifecycle.reset();
+            selectedRevision.reset();
+            if (!selection.slot.empty())
+            {
+                playerPersistenceLifecycle = std::make_unique<WorldPlayerPersistenceLifecycle>(
+                    selection.slot, newPlayerMode);
+                selectedRevision = std::move(selection.revision);
+            }
+            openRecovery = false;
+            startupSaveError.clear();
+#else
+            Logger::Error("The River Crossing launcher requires SDL 3.4 or newer.");
+            return false;
+#endif
+        }
+        if (InitializeWorldForRun()) break;
+        if (!launcherRoot.empty() && !startupSaveError.empty()) continue;
+        if (!playerPersistenceLifecycle || startupSaveError.empty()) return false;
+        const auto choice = graphics.ChooseSaveStartup(startupSaveError);
+        if (choice == Graphics::StartupChoice::EXIT) return false;
+        if (choice == Graphics::StartupChoice::TEMPORARY)
+            playerPersistenceLifecycle.reset();
+        else
+            playerPersistenceLifecycle = std::make_unique<WorldPlayerPersistenceLifecycle>(
+                playerPersistenceLifecycle->GetSavePath(), newPlayerMode);
+        startupSaveError.clear();
+    }
+    if (characterPlaytest || customCharacter)
+    {
+        std::optional<std::filesystem::path> profile;
+        if (customCharacter && playerPersistenceLifecycle)
+            profile = playerPersistenceLifecycle->GetSavePath();
+        const bool created = selectedRevision && !selectedRevision->bytes;
+        if (created && !playerPersistenceLifecycle->SaveNow(world).IsSuccess())
+        {
+            graphics.ShowSaveProblem("Could not create this character. Check the save folder and try again.");
+            return false;
+        }
+        graphics.EnableCharacterPlaytest(profile, customCharacter, created);
+    }
+    else graphics.ShowGameGuide();
     audioFeedback.Reset(playerID);
     audio.Initialize(); // Optional presentation: device failure never blocks play.
     audio.ApplySettings(graphics.GetAudioSettings());
@@ -140,7 +209,25 @@ bool Engine::Run()
         if (!running)
         {
             const bool finalized = FinalizeWorldAfterRun();
-            if (finalized || graphics.ConfirmExitWithoutSaving())
+            if (!finalized && playerPersistenceLifecycle && playerPersistenceLifecycle->HasConflict())
+            {
+                auto copy = playerPersistenceLifecycle->GetSavePath();
+                copy += ".recovered.save";
+                const auto choice = graphics.ChooseSaveConflict(copy);
+                if (choice == Graphics::ConflictChoice::DISCARD) return false;
+                if (choice == Graphics::ConflictChoice::COPY)
+                {
+                    if (playerPersistenceLifecycle->SaveCopyAndClose(world, copy))
+                    {
+                        Logger::Info("Verified a separate player copy | " + copy.string());
+                        return true;
+                    }
+                    graphics.ShowSaveProblem("Check free space, crafting items and the destination. "
+                        "Move any previous copy to safety before retrying.\n" + copy.string());
+                }
+                graphics.SetPlayerSaveNotice(Graphics::PlayerSaveNotice::CONFLICT);
+            }
+            else if (finalized || graphics.ConfirmExitWithoutSaving())
             {
                 Logger::Info("Server stopped");
                 return finalized;
@@ -216,12 +303,12 @@ bool Engine::Run()
             world.EnqueueCommand(SetCombatStyleCommand{playerID, *style});
         }
 
-        if (graphics.ConsumeWeaponSlotClick())
+        if (const auto slot = graphics.ConsumeEquipmentSlotClick())
         {
             audioFeedback.TrackCommand(world.EnqueueCommand(
                 UnequipItemCommand{
                     playerID,
-                    EquipmentSlotType::WEAPON}), AudioCue::EQUIP);
+                    *slot}), AudioCue::EQUIP);
         }
 
         int clickedTileX;
@@ -392,7 +479,7 @@ bool Engine::Run()
                 recoveryPile == nullptr
                     ? -1
                     : recoveryPile->position.GetY(),
-                &world.GetMeleeAttackPresentations());
+                &world.GetMeleeAttackPresentations(), recoveryPile);
             SkillType contactSkill = SkillType::NONE;
             if (graphics.ConsumeGatheringContact(contactSkill))
                 audio.Play(contactSkill == SkillType::MINING
@@ -768,6 +855,11 @@ void Engine::Update(Clock::TimePoint now)
             graphics.SetPlayerSaveNotice(Graphics::PlayerSaveNotice::SAVED);
             if (autosaveWarningActive) Logger::Info("Player autosave recovered; progress saved");
             autosaveWarningActive = false;
+        }
+        else if (checkpoint.status == PlayerAutosaveStatus::FAILED && playerPersistenceLifecycle->HasConflict())
+        {
+            graphics.SetPlayerSaveNotice(Graphics::PlayerSaveNotice::CONFLICT);
+            Logger::Warn("Player save changed on disk. Autosave paused. Close to save a separate copy.");
         }
         else if (checkpoint.status == PlayerAutosaveStatus::FAILED)
         {

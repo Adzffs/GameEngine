@@ -66,10 +66,12 @@ set(GAMEENGINE_CORE_SOURCES
     src/Pathfinding/Pathfinder.cpp
     src/Player/Player.cpp
     src/Persistence/PlayerSaveValidation.cpp
+    src/Persistence/AppearanceProfile.cpp
     src/Persistence/PlayerSaveState.cpp
     src/Persistence/PersistenceTokenCodec.cpp
     src/Persistence/PlayerSaveTextCodec.cpp
     src/Persistence/PlayerSaveFileStore.cpp
+    src/Persistence/PlayerSaveSlot.cpp
     src/Persistence/WorldPlayerPersistenceLifecycle.cpp
     src/NPC/NPC.cpp
     src/NPC/NpcDefinitionDatabase.cpp
@@ -336,6 +338,12 @@ if(GAMEENGINE_BUILD_CLIENT)
 
     target_link_libraries(GameEngine PRIVATE GameEngineCore SDL3::SDL3)
     configure_gameengine_world_art(GameEngine)
+    if(SDL3_VERSION VERSION_GREATER_EQUAL 3.4.0)
+        include(src/Tools/CharacterFitPreview.cmake)
+        configure_character_fit(GameEngine)
+        target_sources(GameEngine PRIVATE src/Tools/RiverCrossingLauncher.cpp src/Tools/RiverCrossingScene.cpp)
+        add_dependencies(GameEngine GameEngineCharacterLayers)
+    endif()
 
     if(GAMEENGINE_BUILD_CONTENT_TOOLS AND SDL3_VERSION VERSION_GREATER_EQUAL 3.4.0)
         add_executable(EmbervaleRenderPreview
@@ -343,6 +351,8 @@ if(GAMEENGINE_BUILD_CLIENT)
             src/Graphics/Graphics.cpp
         )
         target_link_libraries(EmbervaleRenderPreview PRIVATE GameEngineCore SDL3::SDL3)
+        configure_character_fit(EmbervaleRenderPreview)
+        target_compile_definitions(EmbervaleRenderPreview PRIVATE EMBERVALE_CHARACTER_FIT_PREVIEW)
         configure_gameengine_world_art(EmbervaleRenderPreview)
     endif()
 endif()
@@ -388,6 +398,33 @@ function(add_gameengine_graphics_test target source)
 endfunction()
 
 if(BUILD_TESTING)
+    if(GAMEENGINE_BUILD_GRAPHICS_TESTS AND TARGET GameEngineCharacterLayers)
+        add_gameengine_graphics_test(RiverCrossingLauncherTests tests/RiverCrossingLauncherTests.cpp)
+        target_sources(RiverCrossingLauncherTests PRIVATE src/Tools/RiverCrossingLauncher.cpp src/Tools/RiverCrossingScene.cpp)
+        configure_character_fit(RiverCrossingLauncherTests)
+        add_dependencies(RiverCrossingLauncherTests GameEngineCharacterLayers)
+        set_tests_properties(RiverCrossingLauncherTests PROPERTIES TIMEOUT 30
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+        add_gameengine_graphics_test(AppearancePanelTests tests/AppearancePanelTests.cpp)
+        configure_character_fit(AppearancePanelTests)
+        add_dependencies(AppearancePanelTests GameEngineCharacterLayers)
+        set_tests_properties(AppearancePanelTests PROPERTIES LABELS "graphics;art")
+        add_executable(CharacterHeldItemTests tests/CharacterHeldItemTests.cpp)
+        target_link_libraries(CharacterHeldItemTests PRIVATE GameEngineCore SDL3::SDL3)
+        configure_character_fit(CharacterHeldItemTests)
+        add_test(NAME CharacterHeldItemTests COMMAND CharacterHeldItemTests
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/embervale/custom-character-pilot")
+        set_tests_properties(CharacterHeldItemTests PROPERTIES LABELS "graphics;art")
+    endif()
+    if(TARGET EmbervaleRenderPreview AND Python3_Interpreter_FOUND)
+        add_test(NAME CharacterFitPreviewTests COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/CharacterFitPreviewTests.py"
+            "$<TARGET_FILE:EmbervaleRenderPreview>" "${CMAKE_CURRENT_SOURCE_DIR}")
+        # Full SDL scene capture writes over 900 frames. Isolate it from
+        # competing builds and keep the per-process 30-second guard in Python.
+        set_tests_properties(CharacterFitPreviewTests PROPERTIES LABELS "graphics;art" RUN_SERIAL TRUE TIMEOUT 150)
+    endif()
     if(GAMEENGINE_BUILD_CLIENT)
         add_test(
             NAME GameEngineStartupCliTests
@@ -399,6 +436,7 @@ if(BUILD_TESTING)
         )
         set_tests_properties(GameEngineStartupCliTests PROPERTIES LABELS "client;content")
     endif()
+    add_gameengine_headless_test(AppearanceProfileTests tests/AppearanceProfileTests.cpp)
     add_gameengine_headless_test(GameLaunchOptionsTests tests/GameLaunchOptionsTests.cpp)
     add_gameengine_headless_test(StarterWorldRuntimeInputTests tests/StarterWorldRuntimeInputTests.cpp)
     add_gameengine_headless_test(StarterWorldEditTests tests/StarterWorldEditTests.cpp)
@@ -570,7 +608,25 @@ if(BUILD_TESTING)
     add_gameengine_headless_test(WorldPlayerPersistenceTests tests/WorldPlayerPersistenceTests.cpp)
     add_gameengine_headless_test(WorldPlayerPersistenceLifecycleTests tests/WorldPlayerPersistenceLifecycleTests.cpp)
     add_gameengine_headless_test(PlayerAutosaveTests tests/PlayerAutosaveTests.cpp)
+    add_gameengine_headless_test(PlayerSaveSafetyTests tests/PlayerSaveSafetyTests.cpp)
     if(Python3_Interpreter_FOUND)
+        add_executable(PlayerSaveCrashProbe tests/PlayerSaveCrashProbe.cpp src/Persistence/PlayerSaveFileStore.cpp)
+        target_compile_definitions(PlayerSaveCrashProbe PRIVATE GAMEENGINE_PLAYER_SAVE_CRASH_TEST)
+        target_link_libraries(PlayerSaveCrashProbe PRIVATE GameEngineCore)
+        add_test(NAME PlayerSaveCrashTests COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/PlayerSaveCrashTests.py"
+            "$<TARGET_FILE:PlayerSaveCrashProbe>")
+        set_tests_properties(PlayerSaveCrashTests PROPERTIES LABELS "headless" TIMEOUT 60)
+        add_test(NAME PlayerSaveOwnershipTests COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/PlayerSaveOwnershipTests.py"
+            "$<TARGET_FILE:PlayerSaveSafetyTests>")
+        set_tests_properties(PlayerSaveOwnershipTests PROPERTIES LABELS "headless" TIMEOUT 45)
+        if(GAMEENGINE_BUILD_CLIENT)
+            add_test(NAME PlayerSaveRecoveryCliTests COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/PlayerSaveRecoveryCliTests.py"
+                "$<TARGET_FILE:GameEngine>" "$<TARGET_FILE:PlayerSaveSafetyTests>")
+            set_tests_properties(PlayerSaveRecoveryCliTests PROPERTIES LABELS "client" TIMEOUT 45)
+        endif()
         add_test(NAME PlayerAutosaveInterruptionTests COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/PlayerAutosaveInterruptionTests.py"
             "$<TARGET_FILE:PlayerAutosaveTests>")
@@ -626,6 +682,7 @@ if(BUILD_TESTING)
     add_gameengine_headless_test(EntityManagerLookupTests tests/EntityManagerLookupTests.cpp)
     add_gameengine_headless_test(ServerCommandQueueTests tests/ServerCommandQueueTests.cpp)
     add_gameengine_headless_test(StarterTutorialCheckpointTests tests/StarterTutorialCheckpointTests.cpp)
+    add_gameengine_headless_test(StarterLessonSafetyTests tests/StarterLessonSafetyTests.cpp)
     add_gameengine_headless_test(TickSchedulerTests tests/TickSchedulerTests.cpp)
     add_gameengine_headless_test(NpcDefinitionTests tests/NpcDefinitionTests.cpp)
     add_gameengine_headless_test(NpcSpawnManagerTests tests/NpcSpawnManagerTests.cpp)

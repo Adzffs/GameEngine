@@ -1,5 +1,7 @@
 # Custom character production workflow
 
+For the 10 December fitted client, follow the [current asset and palette workflow](../06-development/CHARACTER_APPEARANCE_2026-12-10.md). Reuse the body, look IDs, shapes and shared motion families. Review new silhouettes at all facings before promoting them.
+
 **Shoulder/head boundary lesson, 23 November:** The owner found exposed shoulder crests in v5. The [v6 correction](../06-development/SHOULDER_CREST_2026-11-23.md) labels the actual jaw span on each source row; a face bounding rectangle had wrongly protected shoulder pixels. Keep coverage labels separate from the artwork they validate, inspect exposed boundary strips against the naked source, and preserve the actual jaw/neckline. V6 changes 39 crest pixels plus local outline cleanup and reuses the v5 lower layers.
 
 **Tunic-fit lesson, 22 November:** The owner rejected the v1 tunic fit. The [v2 correction](../06-development/TUNIC_FIT_2026-11-22.md) uses actual per-pose shoulder/neck/sleeve/hip landmarks and independent cloth shading. Its coverage and protected-hand checks reject the old tunic in all twelve poses. A waistband-derived skin recolour and an inside-body-alpha pass are insufficient garment acceptance. Use the [revised source/recipe](../../../assets/embervale/custom-character-pilot/revisions/tunic-fit-v2/README.md); preserve v1 and retain owner review as pending.

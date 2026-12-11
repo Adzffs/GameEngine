@@ -1,8 +1,10 @@
 # Testing, validation and evidence
 
-**Status date:** 20 November 2026
-**Current evidence:** [Asset resource validation](ASSET_RESOURCE_VALIDATION_2026-11-20.md) pins current Linux checks: 120/120 SDL CTest entries (98 headless, 9 client, 13 graphics), separate SDL-free/zlib-linked 98/98 and Python 79/79 on each of 3.12.14 and 3.13.5. New coverage includes 46 core assertions, 12 real SDL guard/cache assertions, 15 Python cases and private packaging refusal/preservation/repair in spaced Debug/Multi-Config Release outputs. Metadata, compressed-stream bounds, read-only export checks and unchanged art pass. Existing publication/recovery/starter coverage remains included. Current Windows/native GPU, broad usability, uncoached playthrough and stronger durability remain separate.
-**Historical baseline:** e9d32932; earlier Linux results below retain their source dates.
+**11 December 2026** · [Current Windows configurations](../01-current-state/CURRENT_STATUS.md#executed-checks) · [Earlier build comparisons](../01-current-state/EVIDENCE_LEDGER.md#earlier-build-comparisons)
+
+[Launcher and starter checks](./RIVER_CROSSING_LAUNCHER_2026-12-11.md#verification) cover menu controls, stale selections, independent quest counters, tool protection and loot capacity. Run both configurations again before packaging the candidate.
+
+[December save checks](./PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) cover local ownership, interrupted transactions, explicit recovery and retained files. The [playtest checklist](playtest-research-2026-12-10/validation.md) also covers inventory, input and player acceptance. The [original Linux asset checks](ASSET_RESOURCE_VALIDATION_2026-11-20.md) remain dated to their build.
 
 Select an actual installed interpreter with `-DPython3_EXECUTABLE=...` when needed. Windows Store shortcuts were inaccessible during this review; the executable enabled a previously omitted bridge entry. Confirm `ctest -N` contains `StarterWorldVisualBridgeIntegration`, and run `python -m unittest discover -s tests -p "test_*.py"` separately. A configuration omitting Python does not establish a full editor pass.
 
@@ -37,13 +39,13 @@ Configure the intended environment using [Getting started](GETTING_STARTED.md). 
 
 ```bash
 ctest --test-dir build-headless -N
-ctest --test-dir build-headless --output-on-failure -L headless
-ctest --test-dir build-client --output-on-failure -L headless
-SDL_VIDEODRIVER=dummy ctest --test-dir build-client --output-on-failure -L client
-SDL_VIDEODRIVER=dummy ctest --test-dir build-client --output-on-failure -L graphics
+ctest --test-dir build-headless --output-on-failure
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ctest --test-dir build-client --output-on-failure
+python -m unittest discover -s tests -p "test_*.py"
+python tools/check_documentation.py
 ```
 
-The `SDL_VIDEODRIVER` syntax shown is Bash/MSYS2 Bash. These are current CTest commands, unlike the proposed Studio commands elsewhere in the pack. `-N` lists tests without running them. To focus on a known test, use an exact anchored expression such as `-R '^MovementPathSafetyTests$'`; inspect the available names first.
+These commands use Bash or MSYS2 Bash and an installed Python 3 interpreter. `-N` lists configured tests without running them. To restrict CTest to one group, append `-L headless`, `-L client` or `-L graphics`. The complete client build already includes headless checks. List separate configurations individually. Dummy drivers cannot establish visible or audible quality.
 
 Preserve the test command’s exit status when piping output to a log. In Bash, use `set -o pipefail` or inspect `PIPESTATUS[0]` after `tee` so logging does not hide a failing `ctest` command.
 

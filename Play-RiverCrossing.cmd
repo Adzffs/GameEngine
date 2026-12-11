@@ -2,7 +2,7 @@
 setlocal
 
 if not "%~2"=="" goto usage
-if not "%~1"=="" if /i not "%~1"=="--build-only" goto usage
+if not "%~1"=="" if /i not "%~1"=="--build-only" if /i not "%~1"=="--character-playtest" if /i not "%~1"=="--custom-character" goto usage
 
 set "repoRoot=%~dp0."
 set "buildRoot=%~dp0build-river-crossing"
@@ -22,10 +22,15 @@ if errorlevel 1 goto failed
 if errorlevel 1 goto failed
 if /i "%~1"=="--build-only" exit /b 0
 
-echo Starting a fresh River Crossing character with temporary progress.
 pushd "%repoRoot%"
 if errorlevel 1 goto failed
-"%buildRoot%\GameEngine.exe" --world "%worldFile%" --profile fresh --no-save
+if /i "%~1"=="--character-playtest" (
+    echo Starting the temporary equipment test.
+    "%buildRoot%\GameEngine.exe" --world "%worldFile%" --character-playtest
+) else (
+    echo Opening River Crossing character selection.
+    "%buildRoot%\GameEngine.exe" --launcher
+)
 set "gameExit=%ERRORLEVEL%"
 popd
 if not "%gameExit%"=="0" goto failed
@@ -43,7 +48,7 @@ echo For another installation, set GAMEENGINE_UCRT64_BIN to its ucrt64\bin direc
 goto failed
 
 :usage
-echo Usage: Play-RiverCrossing.cmd [--build-only]
+echo Usage: Play-RiverCrossing.cmd [--build-only ^| --character-playtest ^| --custom-character]
 exit /b 2
 
 :failed

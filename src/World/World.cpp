@@ -474,7 +474,7 @@ WorldPlayerLoadResult World::LoadOrCreatePlayerFromFile(
 {
     const Position playerSpawn = GetStarterPlayerSpawn();
     WorldPlayerLoadResult result;
-    PlayerSaveFileLoadResult fileResult = PlayerSaveFileStore::Load(savePath);
+    PlayerSaveFileLoadResult fileResult = PlayerSaveFileStore::Select(savePath);
     const PlayerSaveFileLoadStatus fileStatus = fileResult.GetStatus();
     const std::optional<PlayerSaveData> saveData = fileResult.GetSaveData();
 
@@ -516,7 +516,7 @@ WorldPlayerLoadResult World::LoadOrCreatePlayerFromFile(
             return result;
         }
         return TryRegisterLoadedPlayer(
-            std::move(fileResult), *saveData, &PlayerSaveState::TryCreatePlayer);
+            std::move(fileResult), *saveData, &PlayerSaveState::TryCreatePlayer, savePath);
     }
 
     const int finalX = player->GetPosition().GetX();
@@ -547,14 +547,21 @@ WorldPlayerLoadResult World::LoadOrCreatePlayerFromFile(
     return result;
 }
 
+WorldPlayerLoadResult World::StagePlayerCopy(const PlayerSaveFileLoadResult &candidate)
+{
+    if (!candidate.IsSuccess() || !candidate.GetSaveData()) return {};
+    return TryRegisterLoadedPlayer(candidate, *candidate.GetSaveData(), &PlayerSaveState::TryCreatePlayer);
+}
+
 WorldPlayerLoadResult World::TryRegisterLoadedPlayer(
     PlayerSaveFileLoadResult fileLoadResult,
     const PlayerSaveData &saveData,
-    PlayerReconstructionFunction reconstructPlayer)
+    PlayerReconstructionFunction reconstructPlayer,
+    const std::filesystem::path &recoveryTarget)
 {
     const Position playerSpawn = GetStarterPlayerSpawn();
     WorldPlayerLoadResult result;
-    result.SetFileLoadResult(std::move(fileLoadResult));
+    result.SetFileLoadResult(fileLoadResult);
     const int candidateID = entityManager.GetNextEntityIDCandidate();
     PlayerSaveValidationReport validationReport;
     std::unique_ptr<Player> player = reconstructPlayer == nullptr
@@ -608,6 +615,19 @@ WorldPlayerLoadResult World::TryRegisterLoadedPlayer(
         return result;
     }
 
+    if (!recoveryTarget.empty())
+    {
+        const bool verified = PlayerSaveFileStore::FinishLoad(recoveryTarget, fileLoadResult);
+        result.SetFileLoadResult(std::move(fileLoadResult));
+        if (!verified)
+        {
+            result.AddIssue(WorldPlayerPersistenceIssueSeverity::ERROR,
+                            WorldPlayerPersistenceIssueCode::FILE_LOAD_FAILED,
+                            candidateID, "Could not verify the selected player save");
+            return result;
+        }
+    }
+
     const int registeredID = entityManager.RegisterPreparedPlayer(std::move(player));
     if (registeredID == 0)
     {
@@ -646,7 +666,7 @@ WorldPlayerLoadResult World::TryRegisterLoadedPlayer(
 
 WorldPlayerSaveResult World::SavePlayerToFile(
     int playerEntityID,
-    const std::filesystem::path &savePath) const
+    const std::filesystem::path &savePath, PlayerSaveRevision *expected) const
 {
     WorldPlayerSaveResult result;
     if (playerEntityID <= 0)
@@ -721,7 +741,7 @@ WorldPlayerSaveResult World::SavePlayerToFile(
             saveData.recoveryPile.items.push_back({itemType, quantity});
     }
     PlayerSaveFileSaveResult fileResult =
-        PlayerSaveFileStore::Save(savePath, saveData);
+        PlayerSaveFileStore::Save(savePath, saveData, expected);
     const bool saved = fileResult.IsSuccess();
     result.SetFileSaveResult(std::move(fileResult));
     if (!saved)
@@ -1036,6 +1056,17 @@ bool World::QueueMeleeEngagementRequest(
             "Defender is not alive");
 
         return false;
+    }
+
+    // Decline a voluntary lesson fight before cancelling any session or
+    // movement. Retaliation and the eventual reward commit remain independent.
+    if (attacker->GetTutorialState().GetStep() == TutorialStep::SAFE_COMBAT)
+    {
+        if (const auto *monster = dynamic_cast<const Monster *>(defenderEntity))
+        {
+            const auto *table = RewardTableRegistry::TryGetRewardTable(monster->GetRewardTableType());
+            if (table && !StarterJourney::CanCarryRewards(*attacker, *table)) return false;
+        }
     }
 
     int attackerX = attackerEntity->GetPosition().GetX();
@@ -2390,7 +2421,9 @@ void World::ProcessQueuedCommands()
                             const ItemType itemType = slot.GetItemType();
                             const int x = actor->GetPosition().GetX();
                             const int y = actor->GetPosition().GetY();
-                            if (actor->GetInventory().RemoveItemFromSlot(
+                            if (StarterJourney::ProtectsLastTool(*actor, itemType, data.amount))
+                                actor->GetTutorialState().RecordProtectedTool();
+                            else if (actor->GetInventory().RemoveItemFromSlot(
                                     data.inventorySlotIndex, data.amount))
                             {
                                 auto existing = std::find_if(
@@ -3513,6 +3546,13 @@ bool World::TryProcessShopTransaction(int actorEntityID, ShopSessionId sessionId
     Player *actor = dynamic_cast<Player *>(entityManager.GetEntityByID(actorEntityID));
     if (actor == nullptr)
         return false;
+    if (transactionType == ShopTransactionType::SELL &&
+        actor->GetInventory().GetItemAmount(itemType) >= quantity &&
+        StarterJourney::ProtectsLastTool(*actor, itemType, quantity))
+    {
+        actor->GetTutorialState().RecordProtectedTool();
+        return false;
+    }
     const std::vector<ItemAmount> removals = transactionType == ShopTransactionType::BUY
         ? std::vector<ItemAmount>{{shop->currencyItemType, totalPrice}}
         : std::vector<ItemAmount>{{itemType, quantity}};
@@ -5462,6 +5502,7 @@ void World::ProcessEntityDeathRewards()
             killer->GetInventory()
                 .TryAddItemsAtomically(
                     itemAmounts);
+        killer->GetTutorialState().RecordLessonLoot(granted);
 
         if (!granted)
         {

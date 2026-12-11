@@ -186,7 +186,6 @@ int main()
     test.Expect(relativeResult.IsSuccess() && std::filesystem::exists(root / "relative.save"), "relative filename works in caller-selected directory");
 
     const auto suffixTarget = root / "already.tmp";
-    WriteBytes(std::filesystem::path(suffixTarget.string() + ".tmp"), "stale");
     test.Expect(PlayerSaveFileStore::Save(suffixTarget, original).IsSuccess(), "target already ending tmp uses appended tmp sidecar deterministically");
     test.Expect(!std::filesystem::exists(std::filesystem::path(suffixTarget.string() + ".tmp")), "appended temporary sidecar is cleaned");
 
@@ -198,8 +197,10 @@ int main()
     std::filesystem::remove(temporary); std::filesystem::remove(backup);
 
     WriteBytes(temporary, "stale");
-    test.Expect(PlayerSaveFileStore::Save(target, original).IsSuccess(), "stale temporary file is safely replaced");
-    test.Expect(!std::filesystem::exists(temporary), "stale temporary removed after save");
+    test.Expect(!PlayerSaveFileStore::Save(target, original).IsSuccess() && ReadBytes(temporary) == "stale" &&
+                ReadBytes(target) == replacementText, "uninspected temporary file blocks direct replacement");
+    std::filesystem::remove(temporary);
+    test.Expect(PlayerSaveFileStore::Save(target, original).IsSuccess(), "save succeeds once the obstacle is cleared");
     std::filesystem::create_directories(temporary / "child");
     WriteBytes(temporary / "child" / "block", "x");
     const std::string beforeTempFailure = ReadBytes(target);
@@ -289,7 +290,9 @@ int main()
     WriteBytes(corrupt, unsupportedVersion);
     test.Expect(PlayerSaveFileStore::Load(corrupt).Contains(PlayerSaveFileIssueCode::DECODE_FAILED), "unsupported file version fails through codec");
 
-    // A validated target is authoritative over both transaction artifacts.
+    // A validated primary wins. Distinct alternatives remain available for explicit copies.
+    const auto retainedTemp = std::filesystem::path(temporary.string() + ".retained");
+    const auto retainedBackup = std::filesystem::path(backup.string() + ".retained");
     WriteBytes(target, canonical); WriteBytes(temporary, replacementText);
     loadResult = PlayerSaveFileStore::Load(target);
     test.Expect(loadResult.IsSuccess() && SameSave(*loadResult.GetSaveData(), original) && !std::filesystem::exists(temporary),
@@ -298,10 +301,16 @@ int main()
     loadResult = PlayerSaveFileStore::Load(target);
     test.Expect(loadResult.IsSuccess() && SameSave(*loadResult.GetSaveData(), original) && !std::filesystem::exists(backup),
                 "target alone remains authoritative over stale backup");
+    test.Expect(ReadBytes(retainedTemp) == replacementText && ReadBytes(retainedBackup) == replacementText,
+                "alternative recovery bytes survive primary validation");
     WriteBytes(target, canonical); WriteBytes(temporary, "stale-temp"); WriteBytes(backup, replacementText);
     loadResult = PlayerSaveFileStore::Load(target);
     test.Expect(loadResult.IsSuccess() && SameSave(*loadResult.GetSaveData(), original), "existing target remains authoritative over sidecars");
-    test.Expect(!std::filesystem::exists(temporary) && !std::filesystem::exists(backup), "load cleans stale sidecars beside target");
+    test.Expect(loadResult.Contains(PlayerSaveFileIssueCode::STALE_TEMP_CLEANUP_FAILED) &&
+                ReadBytes(temporary) == "stale-temp" && ReadBytes(retainedTemp) == replacementText &&
+                !std::filesystem::exists(backup), "retained name collision preserves both distinct alternatives");
+    test.Expect(!PlayerSaveFileStore::Save(target, replacement).IsSuccess() && ReadBytes(target) == canonical &&
+                ReadBytes(temporary) == "stale-temp", "a new save cannot consume an unresolved sidecar");
     WriteBytes(target, "corrupt"); WriteBytes(backup, canonical);
     loadResult = PlayerSaveFileStore::Load(target);
     test.Expect(loadResult.Contains(PlayerSaveFileIssueCode::DECODE_FAILED), "corrupt existing target does not fall back to backup");
@@ -335,16 +344,40 @@ int main()
     test.Expect(loadResult.IsSuccess() && SameSave(*loadResult.GetSaveData(), original), "backup wins over temporary during recovery");
     test.Expect(!std::filesystem::exists(temporary) && !std::filesystem::exists(backup), "backup recovery consumes sidecars");
 
-    std::filesystem::remove(target); WriteBytes(temporary, replacementText);
-    loadResult = PlayerSaveFileStore::Load(target);
-    test.Expect(loadResult.IsSuccess() && SameSave(*loadResult.GetSaveData(), replacement), "valid temporary alone is promoted and loaded");
-    test.Expect(std::filesystem::exists(target) && !std::filesystem::exists(temporary), "temporary promotion creates target and removes sidecar");
-    std::filesystem::remove(target); WriteBytes(temporary, "invalid");
-    loadResult = PlayerSaveFileStore::Load(target);
-    test.Expect(loadResult.IsNotFound() && loadResult.Contains(PlayerSaveFileIssueCode::RECOVERY_INVALID_TEMP_DISCARDED),
-                "invalid temporary is discarded and load becomes NOT_FOUND");
-    test.Expect(!std::filesystem::exists(temporary), "invalid recovered temporary disappears");
-    test.Expect(PlayerSaveFileStore::Save(target, original).IsSuccess(), "valid save succeeds after invalid temporary cleanup");
+    test.Expect(ReadBytes(retainedTemp) == replacementText && ReadBytes(target) == canonical,
+                "verified backup restored before retiring the distinct interrupted write");
+    std::filesystem::remove(target);
+    std::filesystem::remove(retainedTemp);
+    std::filesystem::remove(retainedBackup);
+    for (const auto &bad : {std::string{}, std::string{"not-a-valid-player-backup"}, unsupportedVersion,
+                           canonical.substr(0, 20), std::string(MAX_PLAYER_SAVE_TEXT_BYTES + 1, 'x')})
+    {
+        WriteBytes(backup, bad);
+        WriteBytes(temporary, replacementText);
+        for (int reopen = 0; reopen < 2; ++reopen)
+        {
+            const auto rejected = PlayerSaveFileStore::Load(target);
+            test.Expect(!rejected.IsSuccess() && !rejected.IsNotFound() &&
+                        rejected.Contains(PlayerSaveFileIssueCode::RECOVERY_REQUIRED) &&
+                        !std::filesystem::exists(target) && ReadBytes(temporary) == replacementText &&
+                        std::filesystem::exists(backup) && ReadBytes(backup) == bad,
+                        "bad backup cannot replace or erase the only usable temporary save");
+        }
+        test.Expect(!PlayerSaveFileStore::Save(target, original).IsSuccess() &&
+                    !std::filesystem::exists(target) && ReadBytes(temporary) == replacementText &&
+                    ReadBytes(backup) == bad, "direct save cannot bypass recovery");
+    }
+    std::filesystem::remove(backup);
+    for (const auto &candidate : {replacementText, std::string{"invalid"}})
+    {
+        WriteBytes(temporary, candidate);
+        loadResult = PlayerSaveFileStore::Load(target);
+        test.Expect(loadResult.Contains(PlayerSaveFileIssueCode::RECOVERY_REQUIRED) &&
+                    !loadResult.IsNotFound() && !std::filesystem::exists(target) &&
+                    ReadBytes(temporary) == candidate, "a lone interrupted save requires an explicit choice");
+    }
+    std::filesystem::remove(temporary);
+    test.Expect(PlayerSaveFileStore::Save(target, original).IsSuccess(), "fresh slot works after manual recovery");
 
     // A non-empty backup directory induces a portable cleanup warning on load.
     std::filesystem::create_directories(backup / "child"); WriteBytes(backup / "child" / "block", "x");
@@ -364,11 +397,12 @@ int main()
     test.Expect(!std::filesystem::exists(temporary), "replacement-stage failure cleans temporary file");
     std::filesystem::remove_all(backup);
 
-    std::filesystem::remove(target); WriteBytes(temporary, "invalid");
-    auto saveAfterInvalidTemporary = PlayerSaveFileStore::Save(target, original);
-    test.Expect(saveAfterInvalidTemporary.IsSuccess() &&
-                saveAfterInvalidTemporary.Contains(PlayerSaveFileIssueCode::RECOVERY_INVALID_TEMP_DISCARDED),
-                "Save discards invalid interrupted first save and commits new data");
+    std::filesystem::remove(target);
+    WriteBytes(temporary, "invalid");
+    test.Expect(!PlayerSaveFileStore::Save(target, original).IsSuccess() &&
+                ReadBytes(temporary) == "invalid" && !std::filesystem::exists(target),
+                "a new save cannot silently discard an invalid interrupted first save");
+    std::filesystem::remove(temporary);
 
     Player runtimePlayer(50, PlayerInitializationMode::EMPTY);
     runtimePlayer.GetPosition().SetPosition(19, -8);

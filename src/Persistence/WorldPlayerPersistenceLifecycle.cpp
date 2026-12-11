@@ -11,7 +11,8 @@ WorldPlayerPersistenceLifecycle::WorldPlayerPersistenceLifecycle(
 {
 }
 
-WorldPlayerPersistenceStartupResult WorldPlayerPersistenceLifecycle::Start(World &world, TimePoint now)
+WorldPlayerPersistenceStartupResult WorldPlayerPersistenceLifecycle::Start(World &world, TimePoint now,
+    const PlayerSaveRevision *selection)
 {
     WorldPlayerPersistenceStartupResult result;
     if (state != WorldPlayerPersistenceLifecycleState::NOT_STARTED)
@@ -30,6 +31,36 @@ WorldPlayerPersistenceStartupResult WorldPlayerPersistenceLifecycle::Start(World
         return result;
     }
 
+    auto owner = std::make_unique<PlayerSaveSlot>();
+    const auto claim = owner->Acquire(savePath);
+    if (claim != PlayerSaveSlot::Claim::ACQUIRED)
+    {
+        state = WorldPlayerPersistenceLifecycleState::FAILED;
+        const bool busy = claim == PlayerSaveSlot::Claim::BUSY;
+        result.AddIssue(WorldPlayerPersistenceLifecycleIssueSeverity::ERROR,
+                        busy ? WorldPlayerPersistenceLifecycleIssueCode::SLOT_BUSY
+                             : WorldPlayerPersistenceLifecycleIssueCode::SLOT_UNAVAILABLE,
+                        busy ? "This character is already open. Close the other game or try without saving."
+                             : "Cannot reserve this save. Choose a writable folder and a different slot name.");
+        return result;
+    }
+    savePath = owner->Path();
+    // The menu is a read-only preview. Repeat the decision under ownership.
+    if (selection)
+    {
+        const auto current = PlayerSaveFileStore::Select(savePath);
+        const bool matches = selection->bytes ?
+            current.IsSuccess() && current.SourceBytes() == *selection->bytes :
+            current.IsNotFound() && owner->IsUnused();
+        if (!matches)
+        {
+            state = WorldPlayerPersistenceLifecycleState::FAILED;
+            result.AddIssue(WorldPlayerPersistenceLifecycleIssueSeverity::ERROR,
+                            WorldPlayerPersistenceLifecycleIssueCode::SAVE_CONFLICT,
+                            "The selected slot changed. Return to character selection and check its contents.");
+            return result;
+        }
+    }
     WorldPlayerLoadResult worldResult = world.LoadOrCreatePlayerFromFile(savePath, newPlayerMode);
     const bool loaded = worldResult.WasLoadedFromFile();
     const bool created = worldResult.WasCreatedNew();
@@ -64,6 +95,8 @@ WorldPlayerPersistenceStartupResult WorldPlayerPersistenceLifecycle::Start(World
     result.SetPlayerEntityID(runtimeID);
     result.SetStatus(loaded ? WorldPlayerPersistenceStartupStatus::LOADED_EXISTING
                             : WorldPlayerPersistenceStartupStatus::CREATED_NEW);
+    if (loaded) revision.bytes = result.GetWorldLoadResult().GetFileLoadResult().SourceBytes();
+    slot = std::move(owner);
     playerEntityID = runtimeID;
     state = WorldPlayerPersistenceLifecycleState::ACTIVE;
     nextAutosave = now + AutosaveInterval;
@@ -90,15 +123,26 @@ WorldPlayerPersistenceOperationResult WorldPlayerPersistenceLifecycle::SaveActiv
     }
 
     const int runtimeID = *playerEntityID;
-    WorldPlayerSaveResult worldResult = world.SavePlayerToFile(runtimeID, savePath);
+    if (conflict)
+    {
+        result.SetPlayerEntityID(runtimeID);
+        result.AddIssue(WorldPlayerPersistenceLifecycleIssueSeverity::ERROR,
+                        WorldPlayerPersistenceLifecycleIssueCode::SAVE_CONFLICT,
+                        "Save changed on disk. Save this session as a separate copy.");
+        return result;
+    }
+    WorldPlayerSaveResult worldResult = world.SavePlayerToFile(runtimeID, savePath, &revision);
     const bool saved = worldResult.IsSuccess();
+    conflict = worldResult.GetFileSaveResult().Contains(PlayerSaveFileIssueCode::SAVE_CONFLICT);
     result.SetWorldSaveResult(std::move(worldResult));
     result.SetPlayerEntityID(runtimeID);
     if (!saved)
     {
         result.AddIssue(WorldPlayerPersistenceLifecycleIssueSeverity::ERROR,
-                        WorldPlayerPersistenceLifecycleIssueCode::SAVE_FAILED,
-                        "World could not save the tracked development Player");
+                        conflict ? WorldPlayerPersistenceLifecycleIssueCode::SAVE_CONFLICT
+                                 : WorldPlayerPersistenceLifecycleIssueCode::SAVE_FAILED,
+                        conflict ? "Save changed on disk. Save this session as a separate copy."
+                                 : "World could not save the tracked development Player");
         return result;
     }
     result.SetStatus(WorldPlayerPersistenceOperationStatus::SAVED);
@@ -108,7 +152,8 @@ WorldPlayerPersistenceOperationResult WorldPlayerPersistenceLifecycle::SaveActiv
 WorldPlayerPersistenceOperationResult WorldPlayerPersistenceLifecycle::SaveNow(const World &world, TimePoint now)
 {
     auto result = SaveActivePlayer(world);
-    if (state == WorldPlayerPersistenceLifecycleState::ACTIVE)
+    if (conflict) nextAutosave.reset();
+    else if (state == WorldPlayerPersistenceLifecycleState::ACTIVE)
         nextAutosave = now + (result.IsSuccess() ? AutosaveInterval : RetryInterval);
     return result;
 }
@@ -148,6 +193,23 @@ WorldPlayerPersistenceOperationResult WorldPlayerPersistenceLifecycle::Shutdown(
     {
         state = WorldPlayerPersistenceLifecycleState::SHUT_DOWN;
         nextAutosave.reset();
+        slot.reset();
     }
     return result;
+}
+
+bool WorldPlayerPersistenceLifecycle::SaveCopyAndClose(
+    const World &world, const std::filesystem::path &destination)
+{
+    if (state != WorldPlayerPersistenceLifecycleState::ACTIVE || !conflict || !playerEntityID) return false;
+    PlayerSaveSlot copy;
+    if (copy.Acquire(destination) != PlayerSaveSlot::Claim::ACQUIRED || !copy.IsUnused()) return false;
+    PlayerSaveRevision empty;
+    if (!world.SavePlayerToFile(*playerEntityID, copy.Path(), &empty).IsSuccess()) return false;
+    const auto verified = PlayerSaveFileStore::Inspect(copy.Path());
+    if (!verified.IsSuccess() || verified.SourceBytes() != empty.bytes) return false;
+    state = WorldPlayerPersistenceLifecycleState::SHUT_DOWN;
+    nextAutosave.reset();
+    slot.reset();
+    return true;
 }

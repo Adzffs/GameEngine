@@ -24,5 +24,4 @@ Observable scenarios, validation commands/results needed, compatibility and roll
 
 ## Documentation
 
-Documents/catalogues that must change. Use docs/embervale/08-templates/FEATURE_SPEC.md for the fuller template.
-
+List the guides or catalogues that must change. The full template is in `docs/embervale/08-templates/FEATURE_SPEC.md`.

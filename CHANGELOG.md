@@ -1,17 +1,40 @@
 # Changelog
 
-## 20 November 2026 - Project review and player-data safety
+This log records changes on the branch where they appear. See [development history](docs/embervale/01-current-state/DEVELOPMENT_HISTORY.md) for earlier revisions and [current status](docs/embervale/01-current-state/CURRENT_STATUS.md) for build evidence.
+
+## Unreleased
+
+### 11 December 2026 · River Crossing launcher candidate
+
+- Add three local slots, character previews, a temporary session and recovery in one menu. Slot 01 retains the original filename.
+- Show Mara’s quest credit alongside crafting progress, protect the last usable gathering tools during training and check room for introductory loot.
+- Keep save formats, shop prices and combat tuning unchanged. [Implementation and outstanding Windows checks](docs/embervale/06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md).
+
+### 11 December 2026 · Save safety and recovery
+
+- Reserve one saved session per slot and compare the loaded bytes before replacing progress. Offer a new copy on conflict.
+- Validate recovery before retiring candidates. Keep unresolved files and protect separate appearance data.
+- Add `--recover-copy` and the packaged `Recover Embervale.cmd` launcher. Player version 13 and appearance version 1 remain unchanged.
+- Record [process tests, the Windows replay and the archive review](docs/embervale/06-development/PLAYER_SAVE_SAFETY_2026-12-11.md).
+
+### 10 December 2026 · Character playtest and documentation
+
+- The [character branch](docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md) adds saved looks, F4 editing and shared action poses. The eight-way walk and modular items build on the [November fitted character work](docs/embervale/06-development/CHARACTER_HELD_ITEMS_2026-11-26.md).
+- The [playtest investigation](docs/embervale/06-development/playtest-research-2026-12-10/README.md) records two save failures, starter progression and loot issues, UI captures and 600 combat trials. Gameplay fixes and experimental tuning are still open.
+- The [documentation review](docs/embervale/06-development/DOCUMENTATION_REVIEW_2026-12-10.md) separates active guides from earlier reports, restores missing navigation, reconciles world versions and exposes backlog status.
+
+### 20 November 2026 · Follow-up work
+
+- [Integrated player actions](docs/embervale/06-development/PLAYER_ACTION_INTEGRATION_2026-11-20.md) brought Mining, melee, equipment and sound together.
+- [Player checkpoints](docs/embervale/06-development/PLAYER_AUTOSAVE_2026-11-20.md), [editor recovery](docs/embervale/06-development/EDITOR_RECOVERY_2026-11-20.md) and [world publication](docs/embervale/06-development/WORLD_PUBLICATION_2026-11-20.md) have distinct recovery boundaries.
+
+### 20 November 2026 - Project review and player-data safety
 
 - Preserve recovery files when primary save validation fails.
 - Include crafting cursor/grid ownership in persisted snapshots; reject unsafe saves before writing and offer a retry/explicit unsaved exit.
 - Reject overflowing or unknown direct inventory additions, protecting bank withdrawals.
 - Reconcile current tests, current-state guides and roadmap records; publish the [full review](docs/embervale/06-development/PROJECT_REVIEW_2026-11-20.md).
 - Verify 102/102 Windows SDL CTest entries, 87/87 standalone headless entries and 42/42 Python editor tests. Animation integration/quality and human starter acceptance remain open.
-
-
-This file records reviewable project changes going forward. Historical work is documented in the [development history](docs/embervale/01-current-state/DEVELOPMENT_HISTORY.md); it is not retroactively presented as a set of releases.
-
-## Unreleased
 
 ### Mining animation and ore feedback
 
@@ -62,7 +85,7 @@ See [export usage](docs/embervale/04-studio/STARTER_WORLD_EXPORT.md) and the [ve
 ### Known baseline findings
 
 - The original documentation review did not run a local build; the later foundation verification above supplies local build and test results.
-- A source-derived multi-step shop/crafting profit cycle requires runtime reproduction and a separate balance correction if confirmed.
-- Starter pacing requires a genuine fresh-player profile rather than the current boosted development defaults.
+- [The timber replay](docs/embervale/06-development/STARTER_ECONOMY_2026-11-19.md) reproduced and corrected the historical multi-step profit loop.
+- Use the [fresh profile](docs/embervale/05-game/FRESH_PLAYER_PROFILE.md) to avoid development boosts when measuring starter pacing.
 
 The documentation and organisation portion was delivered through [PR #3](https://github.com/Adzffs/GameEngine/pull/3). It does not claim a Studio release, geographic implementation or engine fix.

@@ -1,14 +1,15 @@
 # Export the current starter world
 
 **Scope:** Read-only compiled baseline export, plus explicit authoring of the separate River Crossing candidate. [Runtime validation/loading](STARTER_WORLD_IMPORT.md) and [shared visual editing](VISUAL_WORLD_EDITOR.md) use the same bounded model.\
-**Format:** `embervale.starter-world-snapshot`; default baseline schema `1`, River Crossing candidate schema `2`.\
+**Format** · `embervale.starter-world-snapshot`. The default export uses schema 1. The generated River Crossing starting layout uses schema 2. The checked-in playable map uses schema 4.
+
 **Implementation:** [snapshot model and writer](../../../src/Content/Export/StarterWorldSnapshot.h), [command entry point](../../../src/Tools/WorldExportMain.cpp).
 
 ## What this makes possible
 
 The current starter area's geography can now be inspected as one deterministic JSON document. It includes the ground beneath objects, every resource and workstation, and all ten NPC/monster spawn definitions, including actors created only after the first player is registered. The checked-in [baseline snapshot](../../../tests/fixtures/content/development-starter.snapshot.json) is a reviewable reference for runtime parity and editing work.
 
-Normal startup constructs the compiled world. `GameEngine --world <snapshot.json>` explicitly selects a validated snapshot, including supported terrain and placement-coordinate changes. The no-argument exporter captures the compiled baseline, irrespective of which content a game instance is using. `--river-crossing` explicitly builds the separate runtime-validated [River Crossing candidate](../../../content/worlds/README.md); it does not alter that baseline. See [Starter-world import](STARTER_WORLD_IMPORT.md) for the exact input contract and isolated playtest behaviour.
+The no-argument exporter always captures the compiled world. `--river-crossing` runs the original layout generator. **Start edits from [the checked-in schema-4 map](../../../content/worlds/river-crossing.blockout.json)** to retain the workshop, actor fields and revised terrain. The [world guide](../../../content/worlds/README.md#authoring-source) compares all three. [Import](STARTER_WORLD_IMPORT.md) describes runtime selection.
 
 ## Build and run
 
@@ -28,7 +29,7 @@ On Windows, use the corresponding executable in your build directory, for exampl
 | Invocation | Result |
 |---|---|
 | `EmbervaleWorldExport` | Canonical JSON on standard output; no progress messages mixed into JSON |
-| `EmbervaleWorldExport --river-crossing` | Canonical schema-2 River Crossing candidate, with full production content validation before output |
+| `EmbervaleWorldExport --river-crossing` | Validated schema-2 starting layout, before the workshop was added |
 | `EmbervaleWorldExport --help` | Usage and scope |
 | `EmbervaleWorldExport --version` | Default compiled-baseline schema version (1) |
 | Any other arguments | Exit `2`, diagnostic on standard error, empty standard output |
@@ -39,7 +40,7 @@ The exporter accepts no input filename and has no `--output`, edit or save optio
 
 ## What the document contains
 
-The table below describes the default compiled-baseline export. The named River
+The table below describes the default compiled-baseline export. The generated River
 Crossing candidate uses the same terrain/placement contract with arrival `(5,28)`,
 31 placements (18 resources, 3 stations, 10 actor records), schema 2 and allocation
 counter 12. Its authoring source is [RiverCrossingBlockout.cpp](../../../src/Tools/RiverCrossingBlockout.cpp).
@@ -98,10 +99,10 @@ See the [verification record](../06-development/BASELINE_VERIFICATION_2026-11-18
 
 ## Input and runtime use
 
-The [bounded parser and runtime importer](STARTER_WORLD_IMPORT.md) accept schema 1 with the complete baseline registry, schema 2 with bounded object allocations/removals, and schema 3 with supported spawn settings. They validate supported geography before runtime construction and preserve ground, spawn authority and creation stages. Parser round-trip/rejection tests and imported-world tests supplement the original exporter checks.
+The [runtime importer](STARTER_WORLD_IMPORT.md) reads schema 1 with the baseline registry, 2 with bounded object allocations and removals, 3 with spawn settings and 4 with static building shells. All preserve placement identity, spawn authority and lifecycle ordering.
 
 The current input path has a 2 MiB byte budget and independent limits for nesting, total values, strings and containers. It accepts ASCII schema strings and rejects unknown fields, identities, changed spawn settings and unsupported features. Runtime use remains restricted to the existing 100×100 region. The import guide documents all limits, commands and save isolation.
 
 ## What comes next
 
-Implement one shared operation that moves an existing placement by stable ID, then add guarded saving, undo and preview. The [broader CLI contract](CLI_AND_AI_CONTRACT.md) and [content model](../03-engine/CONTENT_MODEL.md) describe the remaining authoring capabilities. Export and runtime import do not complete their publication, general migration or graphical-editor requirements. [ADR-016](../07-decisions/ADR_016_READ_ONLY_WORLD_EXPORT.md) records the original export boundary; [ADR-017](../07-decisions/ADR_017_BOUNDED_STARTER_WORLD_IMPORT.md) extends it with explicit runtime loading.
+Shared movement, preview, undo and guarded new drafts are available through [the editor](VISUAL_WORLD_EDITOR.md). [Fixed version publication](WORLD_PUBLICATION.md) is separate from export. See [ADR-016](../07-decisions/ADR_016_READ_ONLY_WORLD_EXPORT.md) for the original decision and [the roadmap](../02-roadmap/MASTER_ROADMAP.md) for wider authoring and migration work.

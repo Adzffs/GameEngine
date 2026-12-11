@@ -1,12 +1,9 @@
 # Embervale game design
 
-**Custom player appearance, 22 November — planned:** The player should be able to choose a coherent body/skin/hair/clothing appearance, keep it while using authoritative equipment and retain it after save/reload. Use the [custom-character design](CUSTOM_CHARACTERS.md) for the staged scope, fit/layer model, default, creator Apply/Cancel and acceptance. The [first source proof](../../../assets/embervale/custom-character-pilot/README.md) is reference art with improvements open; no game character creator, appearance persistence, cosmetic item economy or new gameplay equipment is implemented by that proof.
+**Living design · 10 December 2026** · [Current implementation](../01-current-state/CURRENT_STATUS.md) · [Playtest findings](../06-development/playtest-research-2026-12-10/README.md)
 
-**Current implementation/evidence:** See [current status](../01-current-state/CURRENT_STATUS.md) and the [20 November review](../06-development/PROJECT_REVIEW_2026-11-20.md). Current starter replay reaches the prepared return at tick 454, while human timing and full combat/recovery acceptance remain open. Planned design goals below are not claims of measured completion.
+The character branch implements [appearance choices, equipment presentation and saved looks](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) for one human fit family. Broader [character designs](CUSTOM_CHARACTERS.md) remain planned. The prepared replay reaches food purchase at tick 454 and the tutorial return at 741. Actual first-visit pacing remains unmeasured.
 
-
-**Document status:** Living design specification. Existing mechanics are identified explicitly; future designs remain proposals.\
-**Reviewed:** 18 November 2026.\
 **Original source baseline:** `e9d32932e8f9b27e96283313cca320058792a81f`.\
 **Purpose:** Explain the experience the engine and tools are being built to support.
 
