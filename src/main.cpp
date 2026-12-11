@@ -14,11 +14,19 @@
 int main(int argc, char **argv)
 {
     GameLaunchOptions options;
+    std::filesystem::path launcherRoot;
     try
     {
         std::vector<std::string_view> arguments;
         for (int i = 1; i < argc; ++i) arguments.emplace_back(argv[i]);
         options = ParseGameLaunchOptions(arguments);
+        if (argc == 1 || options.launcher)
+        {
+            const auto *base = SDL_GetBasePath();
+            launcherRoot = ResolveLauncher(options,
+                base ? std::filesystem::path{reinterpret_cast<const char8_t *>(base)} : std::filesystem::path{},
+                argc == 1);
+        }
         ValidateGameLaunchPaths(options);
     }
     catch (const std::invalid_argument &error)
@@ -61,7 +69,12 @@ int main(int argc, char **argv)
             (recovered ? std::cout : std::cerr) << message << " Destination " << *options.playerSavePath << '\n';
             return recovered ? EXIT_SUCCESS : EXIT_FAILURE;
         }
-        if (options.customCharacter)
+        if (options.launcher)
+        {
+            configuration.launcherRoot = launcherRoot;
+            configuration.openRecovery = options.openRecovery;
+        }
+        else if (options.customCharacter)
             std::cout << "F4 opens appearance. " << (options.playerSavePath ? "Persistent character.\n" : "Temporary character.\n");
         else if (options.characterPlaytest)
             std::cout << "Character playtest: temporary progress. F7 changes trouser length.\n";

@@ -11,99 +11,59 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 WORLD = Path('content/worlds/river-crossing.blockout.json')
 GUIDE = """Embervale  /  River Crossing
-Character playtest for Windows
+Windows playtest
 
-Extract the entire folder before starting.
+Extract the entire ZIP into a new writable folder. Upgrading? Close both
+games and copy the entire old saves folder into the new folder first.
+Keep your original folder until you have checked your character.
 
-Play Embervale.cmd
-    Start or resume a fresh River Crossing character. On first launch,
-    select a look or press Escape to start with the default. Press F4 to
-    change it later. Use H for help and your current objective.
+GameEngine.exe or Play Embervale.cmd
+    Choose a local slot. Slot 01 uses saves/river-crossing.save, including
+    characters from earlier playtests. Slots 02 and 03 have separate files.
+    Select New character in an empty slot or Continue to play a saved one.
+    Creating a character saves it immediately. Esc in appearance keeps
+    its current outfit. F4 opens appearance again while you play.
+    Click the buttons, or use 1-3 for slots, arrows to move and Enter to
+    choose. R opens recovery. F5 refreshes the list. Esc goes back or exits.
 
-Try without saving.cmd
-    Start a temporary character with the test shield. Press F4 to try
-    different looks and F7 to switch trouser length. This mode never
-    reads or writes your saved character.
+Temporary play
+    Try without saving in the menu starts a fresh temporary character.
+    Try without saving.cmd is the separate equipment test with a shield.
+    F7 switches trouser length in that test. Neither mode saves progress.
+
+Getting started
+    Right-click Mara and talk. Accept Gathering Basics and Mining Basics
+    before gathering for quest credit. H opens your current plan. One
+    normal Log covers the sword, ten gathered for Mara earn her reward.
+    Keep two bag slots free for the first Mossling's loot.
 
 Appearance
-    Arrow keys or the on-screen controls select a look. Q and E turn
-    the character. Space cycles through standing, walking, chopping,
-    mining and melee. These previews cannot grant equipment.
-    Home restores defaults in the preview. Enter applies. Esc cancels.
-    The game keeps running, so change your look in a safe place.
+    Use the arrows or on-screen controls. Q and E turn the character.
+    Space cycles through previews. Home restores preview defaults.
+    Enter applies. Esc cancels. The game continues while you edit.
 
 Keeping your character
-    Apply writes your look immediately in saved mode. Gameplay progress
-    saves periodically and on normal exit. Close the game before copying
-    the entire saves folder to another installation. Keep the .save and
-    .save.look files together. A missing look uses the original outfit.
-    If an existing look cannot be read, it stays protected. Keep a backup
-    before moving a damaged file or investigating an interrupted write.
+    Applying a saved look writes it immediately. Progress saves periodically
+    and on normal exit. Keep each .save and .save.look together. A missing
+    look uses the default outfit. An unreadable look stays protected.
+    Close the other window if a slot is busy. A .lock file can stay on disk.
+    If progress changed outside the game, choose Save a copy and exit.
+    That action saves gameplay separately. Appearance stays in the original.
 
-If saving or loading fails
-    A second saved session is blocked. Close the other window and retry.
-    A small .lock file is normal. Leave it in place.
-    If progress changed outside the game, close the window and choose
-    Save a copy and exit. This saves gameplay separately. Appearance
-    stays with your original character.
-    Back up the entire saves folder with the game closed before recovery.
-    Keep all .bak, .tmp, .retained, .look and .look.pending files.
-
-Recover Embervale.cmd
-    Open the recovered character, or choose a backup or interrupted file
-    to copy without overwriting the original. A temporary file may contain
-    an unfinished checkpoint. Check your location, items and quests.
-    A verified copy uses saves/river-crossing.save.recovered.save.
-    Use Recover Embervale.cmd again to keep playing that character.
-    Play Embervale.cmd always uses the original slot.
-"""
-
-RECOVERY = r"""@echo off
-setlocal
-cd /d "%~dp0" || exit /b 1
-set "slot=saves\river-crossing.save"
-set "copy=%slot%.recovered.save"
-set "world=content\worlds\river-crossing.blockout.json"
-if exist "%copy%" goto existing
-echo Close the game and back up the entire saves folder before continuing.
-echo Create a separate character from one of the following files.
-echo A temporary file may contain an unfinished checkpoint.
-echo Your current saved appearance will be copied if safe.
-echo.
-echo Q  Quit without changes
-if exist "%slot%.bak" echo B  Committed backup
-if exist "%slot%.tmp" echo T  Interrupted temporary save
-if exist "%slot%.bak.retained" echo R  Retained backup
-if exist "%slot%.tmp.retained" echo I  Retained interrupted save
-choice /c QBTRI /n /m "Select an available letter: "
-if errorlevel 6 goto failed
-if errorlevel 5 (set "source=%slot%.tmp.retained") else if errorlevel 4 (set "source=%slot%.bak.retained") else if errorlevel 3 (set "source=%slot%.tmp") else if errorlevel 2 (set "source=%slot%.bak") else exit /b 0
-if not exist "%source%" goto failed
-GameEngine.exe --world "%world%" --custom-character --recover-copy "%source%" --save "%copy%"
-if errorlevel 1 goto failed
-echo Run Recover Embervale.cmd again to play the verified copy.
-pause
-exit /b 0
-
-:existing
-echo Recovered progress already exists. Your original character stays separate.
-choice /c QP /n /m "Q to quit or P to play the recovered character: "
-if errorlevel 3 goto failed
-if not errorlevel 2 exit /b 0
-GameEngine.exe --world "%world%" --custom-character --save "%copy%"
-if errorlevel 1 goto failed
-exit /b 0
-
-:failed
-echo Could not open or verify the selected file. Preserve the whole saves folder.
-pause
-exit /b 1
+Recover or Recover Embervale.cmd
+    First back up the entire saves folder with the game closed. Keep all
+    .bak, .tmp, .retained, .look and .look.pending files. Restore and
+    continue uses a validated backup in the original slot. For a separate
+    copy, open Recover, select the slot and choose a readable source.
+    An interrupted write may be incomplete. Check your items and quests.
+    Select Recovered slot to play the verified copy. Return to Recover
+    to resume it later. The original slot remains separate.
 """
 
 
 def launcher(options):
     return ('@echo off\nsetlocal\ncd /d "%~dp0" || exit /b 1\n'
-            f'"%~dp0GameEngine.exe" --world "{WORLD.as_posix()}" {options}\n'
+            f'"%~dp0GameEngine.exe" {options}\n'
             'if errorlevel 1 (\n  echo Could not start or save Embervale. See the message above.\n'
             '  pause\n  exit /b 1\n)\n').replace('\n', '\r\n').encode('ascii')
 
@@ -129,9 +89,10 @@ def package(build, prefix, output):
             shutil.copy2(source, target)
         (stage / WORLD.parent).mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / WORLD, stage / WORLD)
-        (stage / 'Play Embervale.cmd').write_bytes(launcher('--custom-character --save "saves/river-crossing.save"'))
-        (stage / 'Try without saving.cmd').write_bytes(launcher('--character-playtest'))
-        (stage / 'Recover Embervale.cmd').write_bytes(RECOVERY.replace('\n', '\r\n').encode('ascii'))
+        (stage / 'Embervale.playtest').write_bytes(b'River Crossing\r\n')
+        (stage / 'Play Embervale.cmd').write_bytes(launcher('--launcher'))
+        (stage / 'Try without saving.cmd').write_bytes(launcher(f'--world "{WORLD.as_posix()}" --character-playtest'))
+        (stage / 'Recover Embervale.cmd').write_bytes(launcher('--launcher-recovery'))
         (stage / 'READ ME.txt').write_bytes(GUIDE.replace('\n', '\r\n').encode('ascii'))
         pending = [stage / 'GameEngine.exe']
         seen = set()

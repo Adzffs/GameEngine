@@ -69,6 +69,35 @@ int main(int argc, char **argv)
     test.Expect(Probe("seed", seed) == 0, "seed a canonical character");
     const auto original = Bytes(seed);
     const Lifecycle::TimePoint start{};
+    {
+        World world;
+        const PlayerSaveRevision blank{};
+        Lifecycle occupied(seed);
+        test.Expect(occupied.Start(world, start, &blank).Contains(Issue::SAVE_CONFLICT) &&
+            Bytes(seed) == original, "A slot filled after preview cannot be treated as new");
+        const PlayerSaveRevision selected{original};
+        const auto deleted = root / "deleted-since-preview.save";
+        Lifecycle vanished(deleted);
+        test.Expect(vanished.Start(world, start, &selected).Contains(Issue::SAVE_CONFLICT) &&
+            !fs::exists(deleted), "A missing Continue target cannot create a fresh character");
+        const auto replacement = root / "different.save";
+        auto other = original;
+        const auto pos = other.find("position_x=0");
+        if (pos == std::string::npos) return 13;
+        other[pos + 11] = '1';
+        std::ofstream(replacement, std::ios::binary) << other;
+        Lifecycle changed(replacement);
+        test.Expect(changed.Start(world, start, &selected).Contains(Issue::SAVE_CONFLICT) &&
+            Bytes(replacement) == other, "Continue rechecks the previewed contents under the slot lock");
+        const auto copy = root / "stale-recovery.save";
+        std::string message;
+        test.Expect(!PlayerSaveSlot::RecoverCopy(world, replacement, copy, false, message, &original) &&
+            message.find("changed") != std::string::npos && !fs::exists(copy),
+            "A replaced recovery candidate must be inspected again");
+        Lifecycle stable(seed);
+        test.Expect(stable.Start(world, start, &selected).WasLoadedFromFile(),
+            "Unchanged selection opens normally after refused starts");
+    }
     for (const std::string change : {"created", "deleted", "edited"})
     {
         const auto path = root / (change + ".save");

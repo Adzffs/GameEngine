@@ -46,6 +46,7 @@ class NPC;
 struct ActiveDialogueSession;
 class World;
 struct GraphicsTestAccess;
+struct PlayerRecoveryPile;
 namespace StarterJourney { struct Guidance; }
 
 class Graphics
@@ -82,7 +83,7 @@ public:
     void SetCompiledMapLabelsVisible(bool visible) { compiledMapLabelsVisible = visible; }
     // Authoring inspection only; normal play uses each building's stable profile.
     void SetBuildingConditionPreview(int condition) { forestSprites.SetBuildingConditionPreview(condition); }
-    void EnableCharacterPlaytest(const std::optional<std::filesystem::path> &save = std::nullopt, bool custom = false);
+    void EnableCharacterPlaytest(const std::optional<std::filesystem::path> &save = std::nullopt, bool custom = false, bool justCreated = false);
 #ifdef EMBERVALE_CHARACTER_FIT_PREVIEW
     void EnableCharacterFitPreview(const std::filesystem::path &pilotRoot, bool kneePants, bool nativeSize)
     { characterFit.emplace(renderer, pilotRoot, kneePants, nativeSize); }
@@ -228,7 +229,8 @@ public:
         int deathY = 0,
         int recoveryPileX = -1,
         int recoveryPileY = -1,
-        const std::map<int, MeleeAttackPresentation> *attackPresentations = nullptr);
+        const std::map<int, MeleeAttackPresentation> *attackPresentations = nullptr,
+        const PlayerRecoveryPile *recoveryPile = nullptr);
 
     enum class WorldHoverTargetType
     {
@@ -430,7 +432,8 @@ public:
     SDL_FRect GetShopSellButtonRectangle(std::size_t index) const;
     SDL_FRect GetShopCloseButtonRectangle() const;
     std::string GetShopItemDetail(ItemType itemType) const;
-    void DrawShopPanel();
+    unsigned displayedToolNotice = 0;
+    void DrawShopPanel(const Player &player);
     void DrawQuestPanel(const Player &player);
     void DrawQuestRows(const std::vector<QuestPresentation> &quests);
     void DrawDialoguePanel();
@@ -534,12 +537,14 @@ private:
 #endif
     AudioSettings audioSettings;
     friend struct GraphicsTestAccess;
+    friend class RiverCrossingLauncher;
 
     ForestSprites forestSprites;
 #ifdef EMBERVALE_CHARACTER_FIT
     std::optional<CharacterFitPreview> characterFit;
     std::optional<AppearancePanel> appearancePanel;
     bool customMode = false;
+    bool temporaryCharacter = false;
     bool recovering = false;
 #endif
 #ifdef EMBERVALE_CHARACTER_FIT_PREVIEW

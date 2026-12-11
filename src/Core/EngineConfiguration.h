@@ -14,4 +14,6 @@ struct EngineConfiguration
     PlayerInitializationMode newPlayerMode = PlayerInitializationMode::DEVELOPMENT_DEFAULTS;
     bool characterPlaytest = false;
     bool customCharacter = false;
+    std::filesystem::path launcherRoot;
+    bool openRecovery = false;
 };

@@ -39,7 +39,8 @@ public:
     explicit WorldPlayerPersistenceLifecycle(std::filesystem::path savePath,
         PlayerInitializationMode newPlayerMode = PlayerInitializationMode::DEVELOPMENT_DEFAULTS);
 
-    WorldPlayerPersistenceStartupResult Start(World &world, TimePoint now = Clock::now());
+    WorldPlayerPersistenceStartupResult Start(World &world, TimePoint now = Clock::now(),
+        const PlayerSaveRevision *selection = nullptr);
     WorldPlayerPersistenceOperationResult SaveNow(const World &world, TimePoint now = Clock::now());
     WorldPlayerPersistenceOperationResult Shutdown(const World &world, TimePoint now = Clock::now());
     // Call after a committed World tick; never mutates live gameplay state.

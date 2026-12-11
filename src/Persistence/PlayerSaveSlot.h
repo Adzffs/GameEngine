@@ -24,7 +24,7 @@ public:
     // Stage in a throwaway world. Do not run normal startup on either path.
     static bool RecoverCopy(World &staging, const std::filesystem::path &candidate,
                             const std::filesystem::path &destination, bool copyLook,
-                            std::string &message);
+                            std::string &message, const std::string *expected = nullptr);
 
 private:
     std::filesystem::path path;

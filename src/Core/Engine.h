@@ -43,6 +43,9 @@ private:
     bool customCharacter = false;
     bool initializationSucceeded = false;
     bool autosaveWarningActive = false;
+    std::filesystem::path launcherRoot;
+    bool openRecovery = false;
+    std::optional<PlayerSaveRevision> selectedRevision;
     std::string startupSaveError;
     std::unique_ptr<WorldPlayerPersistenceLifecycle> playerPersistenceLifecycle;
 

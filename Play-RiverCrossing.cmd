@@ -3,8 +3,6 @@ setlocal
 
 if not "%~2"=="" goto usage
 if not "%~1"=="" if /i not "%~1"=="--build-only" if /i not "%~1"=="--character-playtest" if /i not "%~1"=="--custom-character" goto usage
-set "playtestOption="
-if /i "%~1"=="--character-playtest" set "playtestOption=--character-playtest"
 
 set "repoRoot=%~dp0."
 set "buildRoot=%~dp0build-river-crossing"
@@ -26,12 +24,12 @@ if /i "%~1"=="--build-only" exit /b 0
 
 pushd "%repoRoot%"
 if errorlevel 1 goto failed
-if /i "%~1"=="--custom-character" (
-    echo Starting River Crossing with a saved character. Press F4 to change your look.
-    "%buildRoot%\GameEngine.exe" --world "%worldFile%" --custom-character --save "saves\river-crossing.save"
+if /i "%~1"=="--character-playtest" (
+    echo Starting the temporary equipment test.
+    "%buildRoot%\GameEngine.exe" --world "%worldFile%" --character-playtest
 ) else (
-    echo Starting a fresh River Crossing character with temporary progress.
-    "%buildRoot%\GameEngine.exe" --world "%worldFile%" --profile fresh --no-save %playtestOption%
+    echo Opening River Crossing character selection.
+    "%buildRoot%\GameEngine.exe" --launcher
 )
 set "gameExit=%ERRORLEVEL%"
 popd

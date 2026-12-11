@@ -11,7 +11,8 @@ WorldPlayerPersistenceLifecycle::WorldPlayerPersistenceLifecycle(
 {
 }
 
-WorldPlayerPersistenceStartupResult WorldPlayerPersistenceLifecycle::Start(World &world, TimePoint now)
+WorldPlayerPersistenceStartupResult WorldPlayerPersistenceLifecycle::Start(World &world, TimePoint now,
+    const PlayerSaveRevision *selection)
 {
     WorldPlayerPersistenceStartupResult result;
     if (state != WorldPlayerPersistenceLifecycleState::NOT_STARTED)
@@ -44,6 +45,22 @@ WorldPlayerPersistenceStartupResult WorldPlayerPersistenceLifecycle::Start(World
         return result;
     }
     savePath = owner->Path();
+    // The menu is a read-only preview. Repeat the decision under ownership.
+    if (selection)
+    {
+        const auto current = PlayerSaveFileStore::Select(savePath);
+        const bool matches = selection->bytes ?
+            current.IsSuccess() && current.SourceBytes() == *selection->bytes :
+            current.IsNotFound() && owner->IsUnused();
+        if (!matches)
+        {
+            state = WorldPlayerPersistenceLifecycleState::FAILED;
+            result.AddIssue(WorldPlayerPersistenceLifecycleIssueSeverity::ERROR,
+                            WorldPlayerPersistenceLifecycleIssueCode::SAVE_CONFLICT,
+                            "The selected slot changed. Return to character selection and check its contents.");
+            return result;
+        }
+    }
     WorldPlayerLoadResult worldResult = world.LoadOrCreatePlayerFromFile(savePath, newPlayerMode);
     const bool loaded = worldResult.WasLoadedFromFile();
     const bool created = worldResult.WasCreatedNew();

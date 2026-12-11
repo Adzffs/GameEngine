@@ -131,7 +131,7 @@ fs::path PlayerSaveSlot::SourceSlot(fs::path candidate)
 }
 
 bool PlayerSaveSlot::RecoverCopy(World &staging, const fs::path &candidate, const fs::path &destination,
-                                 bool copyLook, std::string &message)
+                                 bool copyLook, std::string &message, const std::string *expected)
 {
     PlayerSaveSlot source, copy;
     std::error_code error;
@@ -140,6 +140,11 @@ bool PlayerSaveSlot::RecoverCopy(World &staging, const fs::path &candidate, cons
         source.Acquire(SourceSlot(candidate)) != Claim::ACQUIRED) return false;
 
     const auto selected = PlayerSaveFileStore::Inspect(candidate);
+    if (expected && (!selected.IsSuccess() || selected.SourceBytes() != *expected))
+    {
+        message = "Recovery file changed. Refresh the list and select it again.";
+        return false;
+    }
     message = "The selected file cannot restore a character in this world. The original files are unchanged.";
     if (!selected.IsSuccess() || !staging.StagePlayerCopy(selected).IsSuccess()) return false;
     message = "Choose a different, unused destination with no existing progress, appearance or recovery files.";

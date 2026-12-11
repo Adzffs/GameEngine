@@ -1058,6 +1058,17 @@ bool World::QueueMeleeEngagementRequest(
         return false;
     }
 
+    // Decline a voluntary lesson fight before cancelling any session or
+    // movement. Retaliation and the eventual reward commit remain independent.
+    if (attacker->GetTutorialState().GetStep() == TutorialStep::SAFE_COMBAT)
+    {
+        if (const auto *monster = dynamic_cast<const Monster *>(defenderEntity))
+        {
+            const auto *table = RewardTableRegistry::TryGetRewardTable(monster->GetRewardTableType());
+            if (table && !StarterJourney::CanCarryRewards(*attacker, *table)) return false;
+        }
+    }
+
     int attackerX = attackerEntity->GetPosition().GetX();
     int attackerY = attackerEntity->GetPosition().GetY();
     int defenderX = defenderEntity->GetPosition().GetX();
@@ -2410,7 +2421,9 @@ void World::ProcessQueuedCommands()
                             const ItemType itemType = slot.GetItemType();
                             const int x = actor->GetPosition().GetX();
                             const int y = actor->GetPosition().GetY();
-                            if (actor->GetInventory().RemoveItemFromSlot(
+                            if (StarterJourney::ProtectsLastTool(*actor, itemType, data.amount))
+                                actor->GetTutorialState().RecordProtectedTool();
+                            else if (actor->GetInventory().RemoveItemFromSlot(
                                     data.inventorySlotIndex, data.amount))
                             {
                                 auto existing = std::find_if(
@@ -3533,6 +3546,13 @@ bool World::TryProcessShopTransaction(int actorEntityID, ShopSessionId sessionId
     Player *actor = dynamic_cast<Player *>(entityManager.GetEntityByID(actorEntityID));
     if (actor == nullptr)
         return false;
+    if (transactionType == ShopTransactionType::SELL &&
+        actor->GetInventory().GetItemAmount(itemType) >= quantity &&
+        StarterJourney::ProtectsLastTool(*actor, itemType, quantity))
+    {
+        actor->GetTutorialState().RecordProtectedTool();
+        return false;
+    }
     const std::vector<ItemAmount> removals = transactionType == ShopTransactionType::BUY
         ? std::vector<ItemAmount>{{shop->currencyItemType, totalPrice}}
         : std::vector<ItemAmount>{{itemType, quantity}};
@@ -5482,6 +5502,7 @@ void World::ProcessEntityDeathRewards()
             killer->GetInventory()
                 .TryAddItemsAtomically(
                     itemAmounts);
+        killer->GetTutorialState().RecordLessonLoot(granted);
 
         if (!granted)
         {

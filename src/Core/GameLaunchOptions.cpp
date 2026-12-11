@@ -12,6 +12,12 @@ GameLaunchOptions ParseGameLaunchOptions(std::span<const std::string_view> argum
     bool compiledWorld = false;
     bool noSave = false;
     bool profileSelected = false;
+    if (arguments.size() == 1 && (arguments.front() == "--launcher" || arguments.front() == "--launcher-recovery"))
+    {
+        options.launcher = true;
+        options.openRecovery = arguments.front() == "--launcher-recovery";
+        return options;
+    }
     if (arguments.size() == 1 && arguments.front() == "--help")
     {
         options.showHelp = true;
@@ -106,6 +112,25 @@ GameLaunchOptions ParseGameLaunchOptions(std::span<const std::string_view> argum
     return options;
 }
 
+std::filesystem::path ResolveLauncher(GameLaunchOptions &options,
+    const std::filesystem::path &executableDirectory, bool noArguments)
+{
+    namespace fs = std::filesystem;
+    if (!options.launcher && !noArguments) return {};
+    if (executableDirectory.empty()) throw std::invalid_argument("Cannot locate the game folder");
+    const auto world = fs::path{"content"} / "worlds" / "river-crossing.blockout.json";
+    const bool packaged = fs::exists(executableDirectory / "Embervale.playtest") ||
+                          fs::exists(executableDirectory / world);
+    if (!options.launcher && !packaged) return {};
+    const auto root = packaged ? executableDirectory : fs::current_path();
+    options.launcher = true;
+    options.customCharacter = true;
+    options.newPlayerMode = PlayerInitializationMode::FRESH_START;
+    options.playerSavePath.reset();
+    options.worldSnapshotPath = root / world;
+    return root;
+}
+
 void ValidateGameLaunchPaths(const GameLaunchOptions &options)
 {
     if (!options.playerSavePath) return;
@@ -184,9 +209,12 @@ std::string_view GameLaunchUsage()
     return "Usage: GameEngine [--world <snapshot.json> | --world-version <manifest.json> | --compiled-world] "
         "[--save <player.save> | --no-save] [--profile fresh|development] [--character-playtest | --custom-character]\n"
         "       GameEngine --recover-copy <candidate> --save <unused.save> [--custom-character] [world selection]\n"
+        "       GameEngine [--launcher | --launcher-recovery]\n"
         "       GameEngine --help\n"
         "\n"
-        "No arguments: use the compiled starter world and normal development save.\n"
+        "No arguments: installed playtests open River Crossing. Ordinary builds use the development save.\n"
+        "--launcher: River Crossing character selection. --launcher-recovery opens its recovery page.\n"
+        "--compiled-world --profile development: explicitly run the development character.\n"
         "--world: validate and load the selected starter snapshot; a bad file fails startup.\n"
         "--world-version: verify and revalidate an immutable published version manifest before startup.\n"
         "Published-version play keeps progress temporary unless --save outside the version library is supplied.\n"

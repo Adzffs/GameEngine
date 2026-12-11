@@ -1,4 +1,7 @@
 #include "Engine.h"
+#ifdef EMBERVALE_CHARACTER_FIT
+#include "../Tools/RiverCrossingLauncher.h"
+#endif
 #include <chrono>
 #include <memory>
 #include <string>
@@ -46,6 +49,8 @@ Engine::Engine(EngineConfiguration configuration)
     : world(configuration.starterWorldSnapshot), playerID(-1), newPlayerMode(configuration.newPlayerMode),
       characterPlaytest(configuration.characterPlaytest), customCharacter(configuration.customCharacter)
 {
+    launcherRoot = std::move(configuration.launcherRoot);
+    openRecovery = configuration.openRecovery;
     // The old area's fixed pixel labels do not describe an imported map.
     graphics.SetCompiledMapLabelsVisible(!configuration.starterWorldSnapshot.has_value());
     if (configuration.developmentPlayerSavePath.has_value())
@@ -65,7 +70,7 @@ bool Engine::InitializeWorldForRun(Clock::TimePoint now)
     if (playerPersistenceLifecycle != nullptr)
     {
         WorldPlayerPersistenceStartupResult result =
-            playerPersistenceLifecycle->Start(world, now);
+            playerPersistenceLifecycle->Start(world, now, selectedRevision ? &*selectedRevision : nullptr);
         if (!result.IsSuccess())
         {
             const auto &fileIssues = result.GetWorldLoadResult().GetFileLoadResult().GetIssues();
@@ -142,8 +147,33 @@ void Engine::AddDevelopmentEquipment()
 bool Engine::Run()
 {
     if (!graphics.Initialize()) return false;
-    while (!InitializeWorldForRun())
+    for (;;)
     {
+        if (!launcherRoot.empty())
+        {
+#ifdef EMBERVALE_CHARACTER_FIT
+            const auto retrySlot = playerPersistenceLifecycle ?
+                playerPersistenceLifecycle->GetSavePath() : std::filesystem::path{};
+            auto selection = RiverCrossingLauncher::Choose(graphics, launcherRoot, openRecovery,
+                startupSaveError, retrySlot);
+            if (selection.cancelled) return true;
+            playerPersistenceLifecycle.reset();
+            selectedRevision.reset();
+            if (!selection.slot.empty())
+            {
+                playerPersistenceLifecycle = std::make_unique<WorldPlayerPersistenceLifecycle>(
+                    selection.slot, newPlayerMode);
+                selectedRevision = std::move(selection.revision);
+            }
+            openRecovery = false;
+            startupSaveError.clear();
+#else
+            Logger::Error("The River Crossing launcher requires SDL 3.4 or newer.");
+            return false;
+#endif
+        }
+        if (InitializeWorldForRun()) break;
+        if (!launcherRoot.empty() && !startupSaveError.empty()) continue;
         if (!playerPersistenceLifecycle || startupSaveError.empty()) return false;
         const auto choice = graphics.ChooseSaveStartup(startupSaveError);
         if (choice == Graphics::StartupChoice::EXIT) return false;
@@ -159,7 +189,13 @@ bool Engine::Run()
         std::optional<std::filesystem::path> profile;
         if (customCharacter && playerPersistenceLifecycle)
             profile = playerPersistenceLifecycle->GetSavePath();
-        graphics.EnableCharacterPlaytest(profile, customCharacter);
+        const bool created = selectedRevision && !selectedRevision->bytes;
+        if (created && !playerPersistenceLifecycle->SaveNow(world).IsSuccess())
+        {
+            graphics.ShowSaveProblem("Could not create this character. Check the save folder and try again.");
+            return false;
+        }
+        graphics.EnableCharacterPlaytest(profile, customCharacter, created);
     }
     else graphics.ShowGameGuide();
     audioFeedback.Reset(playerID);
@@ -443,7 +479,7 @@ bool Engine::Run()
                 recoveryPile == nullptr
                     ? -1
                     : recoveryPile->position.GetY(),
-                &world.GetMeleeAttackPresentations());
+                &world.GetMeleeAttackPresentations(), recoveryPile);
             SkillType contactSkill = SkillType::NONE;
             if (graphics.ConsumeGatheringContact(contactSkill))
                 audio.Play(contactSkill == SkillType::MINING

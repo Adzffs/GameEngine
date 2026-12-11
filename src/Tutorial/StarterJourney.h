@@ -10,9 +10,18 @@
 #include <vector>
 
 class Player;
+class RewardTable;
+struct PlayerRecoveryPile;
+struct GroundItem;
 
 namespace StarterJourney
 {
+    struct RecoverySources
+    {
+        const PlayerRecoveryPile *pile = nullptr;
+        const std::vector<GroundItem> *ground = nullptr;
+    };
+
     struct MaterialPlan
     {
         int normalLogs = 0;
@@ -39,6 +48,8 @@ namespace StarterJourney
         QuestId questId = QuestId::NONE;
         NpcType alternateNpcTarget = NpcType::NONE;
         std::vector<std::string> questDetails;
+        std::string basicQuests;
+        std::string shieldAdvice;
     };
 
     // Derived from the current single-output starter recipes. Includes whole
@@ -51,8 +62,10 @@ namespace StarterJourney
         const CraftingSessionSnapshot *crafting = nullptr);
     bool MaterialsReady(const Player &player, TutorialStep step,
         const CraftingSessionSnapshot *crafting = nullptr);
+    bool ProtectsLastTool(const Player &player, ItemType item, int removing);
+    bool CanCarryRewards(const Player &player, const RewardTable &table);
     Guidance Describe(const Player &player,
-        const CraftingSessionSnapshot *crafting = nullptr);
+        const CraftingSessionSnapshot *crafting = nullptr, RecoverySources sources = {});
     Guidance DescribeNextQuest(const Player &player,
-        const CraftingSessionSnapshot *crafting = nullptr);
+        const CraftingSessionSnapshot *crafting = nullptr, RecoverySources sources = {});
 }

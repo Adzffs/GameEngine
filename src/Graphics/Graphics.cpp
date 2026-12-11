@@ -3241,7 +3241,7 @@ int Graphics::MovementFacing(const SDL_FPoint &next, int targetX, int targetY) c
     return dy > 0.0f ? (dx < 0.0f ? 4 : 5) : (dx < 0.0f ? 6 : 7);
 }
 
-void Graphics::EnableCharacterPlaytest(const std::optional<std::filesystem::path> &save, bool custom)
+void Graphics::EnableCharacterPlaytest(const std::optional<std::filesystem::path> &save, bool custom, bool justCreated)
 {
 #ifdef EMBERVALE_CHARACTER_FIT
     try
@@ -3254,7 +3254,8 @@ void Graphics::EnableCharacterPlaytest(const std::optional<std::filesystem::path
         appearancePanel.emplace(save);
         characterFit->Dress(appearancePanel->Profile().Current());
         customMode = custom;
-        if (custom && (!save || !std::filesystem::exists(*save) || appearancePanel->Profile().ReadOnly()))
+        temporaryCharacter = !save;
+        if (custom && (justCreated || !save || !std::filesystem::exists(*save) || appearancePanel->Profile().ReadOnly()))
             appearancePanel->Open(*characterFit);
         UpdateCharacterPlaytestTitle();
     }
@@ -3273,7 +3274,8 @@ void Graphics::EnableCharacterPlaytest(const std::optional<std::filesystem::path
 #ifdef EMBERVALE_CHARACTER_FIT
 void Graphics::UpdateCharacterPlaytestTitle()
 {
-    SDL_SetWindowTitle(window, customMode ? "Embervale - River Crossing | F4 Appearance" :
+    SDL_SetWindowTitle(window, temporaryCharacter ? "Embervale - Temporary play | Not saving | F4 Appearance" :
+        customMode ? "Embervale - River Crossing | F4 Appearance" :
         characterFit->WearsKneePants()
         ? "Embervale - River Crossing | Knee-length trousers | F4 Appearance | F7 Length"
         : "Embervale - River Crossing | Full-length trousers | F4 Appearance | F7 Length");
@@ -5365,6 +5367,11 @@ void Graphics::DrawWorldHud(const Player &player,
         const std::string heading = player.GetTutorialState().IsCompleted() ? "NEXT QUEST  [H / CLICK: DETAILS]" :
             "NEXT STEP " + std::to_string(step + 1) + "/10  [H / CLICK: PLAN]";
         SDL_RenderDebugText(renderer, 30.0f, 90.0f, heading.c_str());
+        if (!player.GetTutorialState().IsCompleted())
+        {
+            SDL_SetRenderDrawColor(renderer, 151, 223, 195, 255);
+            SDL_RenderDebugText(renderer, 321.0f, 90.0f, guidance.basicQuests.c_str());
+        }
         SDL_SetRenderDrawColor(renderer, 235, 225, 202, 255);
         SDL_RenderDebugText(renderer, 30.0f, 108.0f, guidance.objective.c_str());
         SDL_RenderDebugText(renderer, 30.0f, 126.0f, guidance.progress.c_str());
@@ -5444,15 +5451,11 @@ void Graphics::DrawGameGuide(const StarterJourney::Guidance &guidance, const std
         SDL_SetRenderDrawColor(renderer, 250, 226, 170, 255);
         SDL_RenderDebugText(renderer, 350.0f, 424.0f, budget.c_str());
         SDL_SetRenderDrawColor(renderer, 225, 225, 215, 255);
-        const auto *gathering = QuestDefinitionDatabase::TryGet(QuestId::GATHERING_BASICS);
-        const auto *mining = QuestDefinitionDatabase::TryGet(QuestId::MINING_BASICS);
-        const std::string questTargets = gathering != nullptr && mining != nullptr ?
-            "Quest targets: " + std::to_string(gathering->requiredAmount) + " normal Logs / " +
-                std::to_string(mining->requiredAmount) + " Copper. Accept first!" :
-            "Accept quests first; only newly gathered items count.";
+        const std::string questTargets = "Mara: " + guidance.basicQuests + "   |   Accept before gathering.";
         SDL_RenderDebugText(renderer, 350.0f, 446.0f, questTargets.c_str());
-        SDL_RenderDebugText(renderer, 350.0f, 468.0f,
-            questLead.empty() ? "Click to move. Carry food. Keep tools; bank spare materials." : questLead.c_str());
+        SDL_RenderDebugText(renderer, 350.0f, 468.0f, guidance.shieldAdvice.empty() ?
+            (questLead.empty() ? "Keep tools and bank spare materials." : questLead.c_str()) :
+            guidance.shieldAdvice.c_str());
     }
 
     const SDL_FRect button{470.0f, 514.0f, 340.0f, 42.0f};
@@ -6568,7 +6571,7 @@ void Graphics::DrawDialoguePanel()
     }
 }
 
-void Graphics::DrawShopPanel()
+void Graphics::DrawShopPanel(const Player &player)
 {
     const ShopOpenedEvent *event = shopPresentationState.GetEvent();
     if (event == nullptr) return;
@@ -6582,6 +6585,8 @@ void Graphics::DrawShopPanel()
     const std::string currency = "Coins: " + std::to_string(displayedCurrency) +
         "    Prices are for one item";
     SDL_RenderDebugText(renderer, 160, 115, currency.c_str());
+    if (!player.GetTutorialState().IsCompleted())
+        SDL_RenderDebugText(renderer, 535, 115, "KEEP: your last usable axe and pickaxe are protected during training.");
     if (shopPresentationState.HasRejection())
         SDL_RenderDebugText(renderer, 160, 135,
             "Transaction rejected by server");
@@ -6615,8 +6620,8 @@ void Graphics::DrawShopPanel()
                 available ? 220 : 125, available ? 200 : 125,
                 available ? 160 : 125, 255);
             SDL_RenderRect(renderer, &button);
-            const std::string caption = std::string(label) + " " +
-                std::to_string(price);
+            const std::string caption = price > 0 ? std::string(label) + " " +
+                std::to_string(price) : std::string(label);
             SDL_RenderDebugText(renderer, button.x + 18.0f,
                 button.y + 11.0f, caption.c_str());
         };
@@ -6624,8 +6629,11 @@ void Graphics::DrawShopPanel()
             drawButton(GetShopBuyButtonRectangle(index), "BUY", *row.buyPrice,
                 displayedCurrency >= *row.buyPrice);
         if (row.sellPrice)
-            drawButton(GetShopSellButtonRectangle(index), "SELL", *row.sellPrice,
-                owned > 0);
+        {
+            const bool protect = owned > 0 && StarterJourney::ProtectsLastTool(player, row.itemType, 1);
+            drawButton(GetShopSellButtonRectangle(index), protect ? "KEEP" : "SELL", protect ? 0 : *row.sellPrice,
+                owned > 0 && !protect);
+        }
     }
 
     const SDL_FRect closeButton = GetShopCloseButtonRectangle();
@@ -6823,7 +6831,8 @@ void Graphics::Render(
     int deathY,
     int recoveryPileX,
     int recoveryPileY,
-    const std::map<int, MeleeAttackPresentation> *attackPresentations)
+    const std::map<int, MeleeAttackPresentation> *attackPresentations,
+    const PlayerRecoveryPile *recoveryPile)
 {
 #ifdef EMBERVALE_CHARACTER_FIT_PREVIEW
     const Uint64 presentationTick = captureTick.value_or(SDL_GetTicks());
@@ -6844,6 +6853,12 @@ void Graphics::Render(
     UpdateCamera(nextPosition, map);
     UpdateSpritePicking(resources, stations, groundItems);
     UpdateProgressionFeedback(player, inventory);
+    if (displayedToolNotice != player.GetTutorialState().ProtectedToolNotice())
+    {
+        displayedToolNotice = player.GetTutorialState().ProtectedToolNotice();
+        progressionNotices.push_back({ProgressionEventType::ITEM_ACQUIRED,
+            "Training: keep your last usable axe and pickaxe.", 4.0f});
+    }
     woodcuttingPresentation.Update(player, activeAction, resources, presentationDeltaSeconds,
         std::hypot(nextPosition.x - playerX, nextPosition.y - playerY) <= 0.04f);
     miningPresentation.Update(player, activeAction, resources, presentationDeltaSeconds,
@@ -6887,7 +6902,7 @@ void Graphics::Render(
     recipeKnowledgeInitialized = true;
     displayedInventorySlots = inventory.GetSlots();
     const auto tutorialGuidance = StarterJourney::Describe(player,
-        craftingSessionSnapshot ? &*craftingSessionSnapshot : nullptr);
+        craftingSessionSnapshot ? &*craftingSessionSnapshot : nullptr, {recoveryPile, &groundItems});
     displayedJourneyActive = !player.GetTutorialState().IsCompleted() || tutorialGuidance.questId != QuestId::NONE;
     recipeActionActive =
         activeAction != nullptr &&
@@ -6990,7 +7005,7 @@ void Graphics::Render(
         activeAction);
 
     DrawStationMenu();
-    if (shopPresentationState.IsOpen()) DrawShopPanel(); else DrawDialoguePanel();
+    if (shopPresentationState.IsOpen()) DrawShopPanel(player); else DrawDialoguePanel();
 
     DrawWorldContextMenu();
 
@@ -7019,6 +7034,16 @@ void Graphics::Render(
     }
 #endif
     DrawPlayerSaveNotice(presentationTick);
+#ifdef EMBERVALE_CHARACTER_FIT
+    if (temporaryCharacter)
+    {
+        const SDL_FRect label{12, 667, 252, 22};
+        SDL_SetRenderDrawColor(renderer, 39, 31, 23, 248);
+        SDL_RenderFillRect(renderer, &label);
+        SDL_SetRenderDrawColor(renderer, 255, 207, 128, 255);
+        SDL_RenderDebugText(renderer, 22, 674, "TEMPORARY PLAY  /  NO SAVING");
+    }
+#endif
 
     // Offscreen previews render into a target texture and read it before any
     // window presentation. The normal game continues to present every frame.

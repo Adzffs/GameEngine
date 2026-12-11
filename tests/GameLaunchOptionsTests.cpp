@@ -86,6 +86,35 @@ int main()
         ("embervale-launch-paths-" + std::to_string(
             std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory / "nested");
+    {
+        auto ordinary = Parse({});
+        test.Expect(ResolveLauncher(ordinary, directory, true).empty() && !ordinary.launcher &&
+            ordinary.playerSavePath == normal.playerSavePath, "Unpackaged builds keep the development default");
+        auto requested = Parse({"--launcher"});
+        test.Expect(ResolveLauncher(requested, directory, false) == std::filesystem::current_path() &&
+            requested.launcher && !requested.openRecovery, "Checkout launcher uses the project working directory");
+        std::ofstream(directory / "Embervale.playtest") << "River Crossing";
+        auto installed = Parse({});
+        const auto snapshot = directory / "content/worlds/river-crossing.blockout.json";
+        test.Expect(ResolveLauncher(installed, directory, true) == directory &&
+            installed.launcher && installed.customCharacter && !installed.playerSavePath &&
+            installed.newPlayerMode == PlayerInitializationMode::FRESH_START &&
+            installed.worldSnapshotPath == snapshot, "Missing world in a package must never open a developer save");
+        auto developer = Parse({"--compiled-world", "--profile", "development"});
+        test.Expect(ResolveLauncher(developer, directory, false).empty() &&
+            developer.playerSavePath == normal.playerSavePath, "Explicit development launch bypasses an installed menu");
+        auto recover = Parse({"--launcher-recovery"});
+        test.Expect(ResolveLauncher(recover, directory, false) == directory && recover.openRecovery &&
+            recover.worldSnapshotPath == snapshot, "Recovery shortcut opens the same installed world");
+        std::filesystem::remove(directory / "Embervale.playtest");
+        std::filesystem::create_directories(snapshot.parent_path());
+        std::ofstream(snapshot) << "{}";
+        auto legacy = Parse({});
+        test.Expect(ResolveLauncher(legacy, directory, true) == directory && legacy.launcher,
+            "Recognise earlier package layouts with the snapshot next to the executable");
+        Reject(test, {"--launcher", "--save", "override"}, "No launcher slot override");
+        Reject(test, {"--launcher-recovery", "--launcher"}, "Only one launcher page");
+    }
     const auto world = directory / "world.json";
     { std::ofstream file(world); file << "world-input-must-survive"; }
     const auto rejectPaths = [&](const std::filesystem::path &input,
