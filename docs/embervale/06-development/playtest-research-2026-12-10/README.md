@@ -2,7 +2,7 @@
 
 **10 December 2026** · [Windows character build source, e468b28](https://github.com/Adzffs/GameEngine/commit/e468b288e95141caab94473de2c78086591af01b) · [Character guide](../CHARACTER_APPEARANCE_2026-12-10.md) · [Handbook](../../README.md)
 
-**11 December follow-up** — The [new Windows candidate](../PLAYER_SAVE_SAFETY_2026-12-11.md) addresses S1 and S2. The evidence below describes the earlier build. S3 launcher consistency remains open.
+**11 December follow-up** — The [new Windows candidate](../PLAYER_SAVE_SAFETY_2026-12-11.md) addresses S1 and S2. The evidence below describes the earlier build. The later [launcher and starter candidate](../RIVER_CROSSING_LAUNCHER_2026-12-11.md) implements S3 and adds J1–J3 checks. Final Windows verification remains open.
 
 **Protect the saved character first.** An idle window can undo another window’s progress. A separate recovery failure can discard the only readable copy. Both reproduced in disposable profiles. Resolve these before asking anyone to invest hours in a saved character.
 

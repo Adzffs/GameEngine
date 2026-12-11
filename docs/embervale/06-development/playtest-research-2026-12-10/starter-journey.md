@@ -2,6 +2,8 @@
 
 [Research index](README.md) · [Starter journey rules](../../../../src/Tutorial/StarterJourney.cpp) · [Quest definitions](../../../../src/Quest/QuestDefinitionDatabase.cpp) · [Shop prices](../../../../src/Shop/ShopDefinitionDatabase.cpp)
 
+**11 December follow-up** — The [launcher and starter candidate](../RIVER_CROSSING_LAUNCHER_2026-12-11.md) implements the first J1–J3 changes. The reproductions below describe the earlier build. Repeat the short and prepared routes on the new package before closing these findings.
+
 ## J1. One log or ten
 
 **Reproduced.** Talk to Mara, accept both basic quests and gather one normal log. The main prompt directs the player to make planks. Follow it, craft the first sword, defeat the Mossling and make a new bank deposit. The guide sends the player back to gathering at **1/10**. The help panel opened with **H** lists the totals, but the decision to leave the trees happens on the main view.

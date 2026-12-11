@@ -2,7 +2,7 @@
 
 **10 December 2026** · GAME-001 · [Launch matrix](../06-development/GETTING_STARTED.md#5-understand-saves-and-development-boosts) · [First visit](CONTROLS_AND_RECOVERY.md)
 
-The table below describes an ordinary new fresh character. The temporary equipment test adds a wooden shield. The saved character launcher explicitly supplies a save path and resumes existing progress when present. Keep a single session open for that path.
+The table below describes an ordinary new fresh character. The temporary equipment test adds a wooden shield. The [character menu](CONTROLS_AND_RECOVERY.md#start-a-session) starts a fresh player only in a confirmed empty slot. Continue resumes the selected character. Keep a single session open for that path.
 Human pacing and a full independent visit still need review.
 
 ## Starting state
@@ -56,10 +56,7 @@ load path instead of being replaced with a fresh character.
 
 ## Development and compatibility
 
-No-argument game startup retains the development profile and normal development
-save. `--profile development` explicitly selects those new-character defaults:
-the configured Woodcutting/Mining/Smithing XP grants and the client engine's
-developer godsword. `--no-save` can make that development run temporary too.
+An ordinary unpackaged build retains the development profile and save when started without arguments. A packaged playtest opens character selection. Use `--compiled-world --profile development` to select the configured skill XP grants and developer equipment for a new development player. `--no-save` can make that development run temporary too.
 
 Fresh initialization is a distinct `PlayerInitializationMode::FRESH_START`.
 The existing `EMPTY` mode remains dedicated to reconstructing saves. The selected

@@ -6,9 +6,9 @@ Embervale is a playable local C++20 and SDL3 RPG with a map editor. River Crossi
 
 | Snapshot reviewed | What it means |
 |---|---|
-| [Character branch · 5d1c914](https://github.com/Adzffs/GameEngine/commit/5d1c91417c7b9b708a4fd59cf9ced03454b4d783) | `feature/character-workshop` includes fitted actions, equipment testing, the F4 editor, saved appearance profiles, playtest research and [save protection](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md). |
-| [Default branch · 756d207](https://github.com/Adzffs/GameEngine/commit/756d207d2715360289841c0b59c1b92e35f62670) | `master` was 13 commits behind the [tested code snapshot](https://github.com/Adzffs/GameEngine/compare/756d207d2715360289841c0b59c1b92e35f62670...5d1c91417c7b9b708a4fd59cf9ced03454b4d783). Integration remains subject to review. |
-| Windows packages | [11 December build and checksum](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) includes the recovery launcher. [10 December character build](../06-development/CHARACTER_APPEARANCE_2026-12-10.md#verification-and-scope) predates the save fixes. |
+| [Character branch · 64e0319](https://github.com/Adzffs/GameEngine/commit/64e03194397671b1d7b6b78d057caa3042d9b631) | `feature/character-workshop` adds [character selection and starter fixes](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) to the fitted character, F4 appearance profiles and [save protection](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md). Final build verification is pending. |
+| [Default branch · 756d207](https://github.com/Adzffs/GameEngine/commit/756d207d2715360289841c0b59c1b92e35f62670) | The [source candidate](https://github.com/Adzffs/GameEngine/compare/756d207d2715360289841c0b59c1b92e35f62670...64e03194397671b1d7b6b78d057caa3042d9b631) is 15 commits ahead of this snapshot. [Pull request 50](https://github.com/Adzffs/GameEngine/pull/50) tracks integration. |
+| Windows packages | The [save safety ZIP](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) predates the unified menu. Its checksum applies only to that build. |
 
 **Before saved play** — Close the game and back up the whole save folder. Never share a live slot with an old build. See [first visit and recovery](../05-game/CONTROLS_AND_RECOVERY.md).
 
@@ -41,7 +41,9 @@ The [November Windows checks](../06-development/WINDOWS_USABILITY_2026-11-20.md)
 
 ## Executed checks
 
-The [save safety run](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) used two Windows Release configurations. The SDL-free run repeats the headless set.
+An interim Windows build passed all 104 headless checks, a focused launcher test and the save and lesson regressions. Python ran 81 checks with two skips. The [launcher report](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md#verification) distinguishes those observations from the final source, which still needs a complete Windows run.
+
+The following table records the **previous** [save safety run](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification). The SDL-free run repeats the headless set.
 
 | Configuration | Outcome | Limits |
 |---|---|---|
@@ -55,4 +57,4 @@ The [extended scripted route](../06-development/STARTER_COMBAT_RECOVERY_2026-11-
 
 ## Current work order
 
-The [roadmap](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) puts consistent launcher and slot selection next. See the [backlog](../02-roadmap/BACKLOG.md) for task status and the [risk register](../07-decisions/RISKS_AND_QUESTIONS.md) for outstanding verification.
+The [roadmap](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) starts with a clean build and relaunch of the selected character, then checks the short and prepared starter routes. See the [backlog](../02-roadmap/BACKLOG.md) for task status and the [risk register](../07-decisions/RISKS_AND_QUESTIONS.md) for outstanding verification.

@@ -4,6 +4,12 @@ This log records changes on the branch where they appear. See [development histo
 
 ## Unreleased
 
+### 11 December 2026 · River Crossing launcher candidate
+
+- Add three local slots, character previews, a temporary session and recovery in one menu. Slot 01 retains the original filename.
+- Show Mara’s quest credit alongside crafting progress, protect the last usable gathering tools during training and check room for introductory loot.
+- Keep save formats, shop prices and combat tuning unchanged. [Implementation and outstanding Windows checks](docs/embervale/06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md).
+
 ### 11 December 2026 · Save safety and recovery
 
 - Reserve one saved session per slot and compare the loaded bytes before replacing progress. Offer a new copy on conflict.

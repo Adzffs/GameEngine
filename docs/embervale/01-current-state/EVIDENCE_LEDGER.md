@@ -2,7 +2,7 @@
 
 **11 December 2026** · [Current branch, Windows test results and limitations](CURRENT_STATUS.md) · [Dated reports](../06-development/REPORTS.md)
 
-The [December package record](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) identifies the distributed test build. [Playtest findings](../06-development/playtest-research-2026-12-10/README.md) separate reproduced behaviour from proposals. The [documentation audit](../06-development/DOCUMENTATION_REVIEW_2026-12-10.md) describes what was checked again. The November figures below remain attached to their individual sources.
+The [launcher candidate](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) records interim Windows results and the remaining build and extraction checks. The [10 December package record](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) identifies the earlier character playtest. [Playtest findings](../06-development/playtest-research-2026-12-10/README.md) separate reproduced behaviour from proposals. The [documentation audit](../06-development/DOCUMENTATION_REVIEW_2026-12-10.md) describes what was checked again. The November figures below remain attached to their individual sources.
 
 The [11 December follow-up](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) records the save changes, Windows results, separate recovery package, archive review and remaining limits. Use its source pin when repeating those checks.
 

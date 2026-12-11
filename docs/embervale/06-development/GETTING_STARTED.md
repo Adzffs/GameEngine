@@ -2,14 +2,14 @@
 
 **Windows character branch · 11 December 2026** · [Play and save safely](../05-game/CONTROLS_AND_RECOVERY.md) · [Verified configurations](../01-current-state/CURRENT_STATUS.md#executed-checks)
 
-The character features in this guide are on `feature/character-workshop`. A default clone of `master` at the time of review does not include them. For an extracted Windows package, skip compilation and choose `Play Embervale.cmd`. Keep a single saved session open. Use `Try without saving.cmd` for experiments.
+The character features in this guide are on `feature/character-workshop`. A default clone of `master` at the time of review does not include them. The [launcher candidate](./RIVER_CROSSING_LAUNCHER_2026-12-11.md) requires SDL 3.4 or newer. For the previous save safety ZIP, use `Play Embervale.cmd`. Keep only one saved session open per slot.
 
 ## 1. Choose what you want to run
 
 | Goal | Configuration | SDL3 required? |
 |---|---|---|
 | Work on simulation and headless tests | Client OFF, graphics tests OFF | No |
-| Play the River Crossing character with saved progress and appearance | Windows checkout with UCRT64 dependencies, `Play-RiverCrossing.cmd --custom-character` | Yes |
+| Play the River Crossing character with saved progress and appearance | Windows checkout with UCRT64 dependencies, `Play-RiverCrossing.cmd` | Yes |
 | Try the fitted character and sample gear temporarily | `Play-RiverCrossing.cmd --character-playtest` | Yes |
 | Play the development game and run all test groups | Client ON, graphics tests ON | Yes |
 | Validate a starter snapshot | `EmbervaleWorldValidate`, content tools ON | No in headless configuration |
@@ -86,7 +86,7 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ctest --test-dir build-client --outp
 These examples use MSYS2 Bash. The dummy drivers are for tests only. If you want the compiled development world with a separate development save, launch the executable from the repository root.
 
 ```bash
-./build-client/GameEngine.exe
+./build-client/GameEngine.exe --compiled-world --profile development
 ```
 
 If SDL3 cannot be found, verify the selected toolchain and the package installation before adding arbitrary include/library paths. CMake requests SDL3 through its config package. The [verification record](BASELINE_VERIFICATION_2026-11-18.md) supplies a tested Linux dummy-driver client setup using a local SDL prefix. A visible desktop/GPU playtest and macOS onboarding remain separate work.
@@ -98,13 +98,15 @@ The [Windows launcher](../../../Play-RiverCrossing.cmd) uses the UCRT64 toolchai
 | Command from the repository root in PowerShell | Result |
 |---|---|
 | `.\Play-RiverCrossing.cmd --build-only` | Build the launcher’s client without starting play |
-| `.\Play-RiverCrossing.cmd` | Fresh temporary River Crossing session |
+| `.\Play-RiverCrossing.cmd` | Character menu with three local slots and temporary play |
 | `.\Play-RiverCrossing.cmd --character-playtest` | Temporary fitted equipment test with shield and F7 |
-| `.\Play-RiverCrossing.cmd --custom-character` | F4 character editor with explicit `saves/river-crossing.save` and its `.look` companion |
+| `.\Play-RiverCrossing.cmd --custom-character` | Compatibility alias for the same menu. Slot 01 uses `saves/river-crossing.save`. |
 
-The raw engine flag `--custom-character` starts fresh by default and requires `--save` for persistence. The saved launcher supplies it. The [11 December build](./PLAYER_SAVE_SAFETY_2026-12-11.md) adds a separate recovery route. See [engine options](../../../src/Core/GameLaunchOptions.cpp) and [recover a character](../05-game/CONTROLS_AND_RECOVERY.md#recover-a-character).
+The raw engine flag `--custom-character` starts fresh by default and requires `--save` for persistence. To select a slot interactively, use `GameEngine --launcher` from the checkout root. Use `GameEngine --launcher-recovery` for the recovery page. Both flags stand alone. See [engine options](../../../src/Core/GameLaunchOptions.cpp) and [recover a character](../05-game/CONTROLS_AND_RECOVERY.md#recover-a-character).
 
-No-argument startup uses the compiled world and `saves/development-player.save`, relative to the process working directory. `--world <snapshot.json>` explicitly validates and loads a supported starter snapshot and defaults to temporary progress with no player save. Add `--save saves/map-playtest.save` to select an isolated persistent playtest, or use `--no-save` for temporary compiled-world play. `--compiled-world` explicitly selects the original content; `--help` lists current options. See [runtime import and launch examples](../04-studio/STARTER_WORLD_IMPORT.md).
+In the new package layout, no arguments and `Play Embervale.cmd` both open character selection relative to the executable. The package marker `Embervale.playtest` keeps a missing world from silently starting a developer session. The snapshot next to the executable also identifies a playtest layout.
+
+In an ordinary unpackaged build, no-argument startup uses the compiled world and `saves/development-player.save`, relative to the process working directory. `--world <snapshot.json>` explicitly validates and loads a supported starter snapshot and defaults to temporary progress with no player save. Add `--save saves/map-playtest.save` to select an isolated persistent playtest, or use `--no-save` for temporary compiled-world play. `--compiled-world` explicitly selects the original content; `--help` lists current options. See [runtime import and launch examples](../04-studio/STARTER_WORLD_IMPORT.md).
 
 Keep development saves separate from test fixtures. Close the game before backing up the entire save directory. Saved sessions acquire a lock before loading, checkpoint after completed ticks every 60 seconds and save on controlled shutdown. Transient failures retry after ten seconds. An external change pauses saving and offers a separate copy at exit. Due saves wait through death. Forced exit can lose changes since the last checkpoint. See [persistence](../../DevelopmentPlayerPersistence.md).
 
@@ -124,8 +126,8 @@ The unchanged baseline’s 81 tests now have a fresh local Linux pass. The expor
 
 ## 8. Follow the starter equipment journey
 
-Use the fresh River Crossing launcher, then talk to Mara. The next-step card
-shows material progress and a destination from the selected map. Press **H** or
+Choose New character in an empty slot or Try without saving, then talk to Mara. The next-step card
+shows quest credit, material progress and a destination from the selected map. Press **H** or
 left-click the card for the complete sword/shield material plan and quest choices.
 Left-click an axe or pickaxe in your bag to equip the appropriate gathering tool.
 The sword needs three Bronze bars and one Wooden plank; keep its plank when

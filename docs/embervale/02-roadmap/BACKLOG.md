@@ -12,8 +12,8 @@ P0 protects integrity or a prerequisite. P1 is required for the named milestone.
 
 | Work | Current bounded result | Remaining acceptance |
 |---|---|---|
-| Player integrity | ENG-003, ENG-004 and GAME-009 cover failed-primary preservation, inventory overflow and crafting escrow. [S1–S2 fixes](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) add exclusive local sessions and recovery copies on the character branch. | S3 launcher consistency, native prompts and broader filesystem verification remain open. |
-| Windows verification | [11 December candidate](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) passed 132 Windows CTest checks including 103 headless. Python ran 81 with two skips. | [Earlier builds](../01-current-state/EVIDENCE_LEDGER.md) retain their own results. Real hardware and fresh-player checks remain open. |
+| Player integrity | ENG-003, ENG-004 and GAME-009 cover failed-primary preservation, inventory overflow and crafting escrow. [S1–S2 fixes](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) add exclusive local sessions and recovery copies on the character branch. | [S3 and J1–J3](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) need final package checks, a full starter replay and device review. |
+| Windows verification | [Previous save safety build](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) passed 132 Windows CTest checks including 103 headless. Python ran 81 with two skips. | [Earlier builds](../01-current-state/EVIDENCE_LEDGER.md) retain their own results. Real hardware and fresh-player checks remain open. |
 | Player actions | REL-004 complete: original melee/equipment plus current Mining/audio are combined | ART-005 quality remains deferred; human/device acceptance stays open |
 | Ownership/architecture/export | Published bounded foundation and deterministic export | General regions/catalogue authoring remain separate |
 | Runtime content | Schema-1-4 input, geography/position checks and selected fixed publication manifests | General region/asset packages and content/save migrations |

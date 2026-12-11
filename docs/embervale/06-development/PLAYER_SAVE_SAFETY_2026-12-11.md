@@ -2,6 +2,8 @@
 
 **11 December 2026** · [Source and tests](https://github.com/Adzffs/GameEngine/commit/5d1c91417c7b9b708a4fd59cf9ced03454b4d783) · [Player instructions](../05-game/CONTROLS_AND_RECOVERY.md#recover-a-character) · [Original reproductions](playtest-research-2026-12-10/saves-and-launch.md) · [Current status](../01-current-state/CURRENT_STATUS.md)
 
+**Version note** — This report describes the save safety ZIP. The later [character launcher candidate](./RIVER_CROSSING_LAUNCHER_2026-12-11.md) changes the launch and recovery menus. Its verification is tracked separately.
+
 The 10 December Windows build could lose a character’s newer progress in two ways. An idle session could save over a later session’s work. A damaged backup could displace the only readable temporary file. The new Windows candidate blocks a second saved session, checks the original bytes before saving and can recover a separate character while preserving the source files.
 
 ## What changed for players

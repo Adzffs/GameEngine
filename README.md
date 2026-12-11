@@ -6,13 +6,13 @@ Embervale is a local, tile-based RPG built in C++20 and SDL3. River Crossing is 
 
 ## Start here
 
-**Back up the entire `saves` folder with the game closed.** The [11 December Windows build](docs/embervale/06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) protects a character against a second saved session and offers recovery into a new slot. Use a fresh extraction. The older character package lacks these safeguards.
+**Close the game and back up the entire `saves` folder.** The [new launcher and starter fixes](docs/embervale/06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) are in source review. The [last verified Windows ZIP](docs/embervale/06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) still uses the earlier launch scripts.
 
 | Goal | Start here |
 |---|---|
-| Play the Windows character build | Extract the package and run `Play Embervale.cmd`. Use `Try without saving.cmd` for a temporary equipment test. [First visit and controls](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md) |
+| Play River Crossing | In the existing Windows ZIP run `Play Embervale.cmd`. With the new launcher choose **Slot 01** to resume an existing save. [First visit and controls](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md) |
 | Recover an interrupted save | In the new package, use `Recover Embervale.cmd`. [Recovery instructions](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md#recover-a-character) |
-| Build from this branch | [Setup and launch modes](docs/embervale/06-development/GETTING_STARTED.md). In a configured Windows checkout, `Play-RiverCrossing.cmd --custom-character` starts saved play. |
+| Build from this branch | [Setup and launch modes](docs/embervale/06-development/GETTING_STARTED.md). In a configured Windows checkout, `Play-RiverCrossing.cmd` opens character selection. |
 | Edit your appearance | Press **F4** in character mode. [Appearance, equipment and saves](docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md) |
 | Understand the game | [Overview](docs/embervale/00-overview/PROJECT_OVERVIEW.md) · [River Crossing](docs/embervale/05-game/RIVER_CROSSING.md) · [Playable map](content/worlds/river-crossing.overview.svg) |
 | Edit a world | [Studio walkthrough](docs/embervale/04-studio/VISUAL_WORLD_EDITOR.md) · [World files](content/worlds/README.md) |
@@ -20,11 +20,11 @@ Embervale is a local, tile-based RPG built in C++20 and SDL3. River Crossing is 
 
 ## Project status
 
-The saved character and F4 editor described here are on `feature/character-workshop`. The [branch comparison](https://github.com/Adzffs/GameEngine/compare/756d207d2715360289841c0b59c1b92e35f62670...8cae72d38ad367ea88ae27d985b9cc79bd4b8859) records the difference from `master` at the start of the documentation review. Opening `GameEngine.exe` directly selects a separate development character.
+The saved character and F4 editor described here are on `feature/character-workshop`. The [branch comparison](https://github.com/Adzffs/GameEngine/compare/756d207d2715360289841c0b59c1b92e35f62670...8cae72d38ad367ea88ae27d985b9cc79bd4b8859) records the difference from `master` at the start of the documentation review. The new package layout opens the same menu from `GameEngine.exe` and `Play Embervale.cmd`. An ordinary unpackaged build keeps its development default.
 
 ## Development direction
 
-The [roadmap](docs/embervale/02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) puts consistent character selection next. [Playtest research](docs/embervale/06-development/playtest-research-2026-12-10/README.md) explains the original issues. See the [backlog](docs/embervale/02-roadmap/BACKLOG.md) for task status and acceptance criteria.
+The [roadmap](docs/embervale/02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) prioritises verification of the new launcher and starter route before work on input and encounter pacing. [Playtest research](docs/embervale/06-development/playtest-research-2026-12-10/README.md) explains the original issues. See the [backlog](docs/embervale/02-roadmap/BACKLOG.md) for task status and acceptance criteria.
 
 ## Quick headless build
 

@@ -8,6 +8,7 @@ Each report describes a particular build or experiment. Follow its source pin fo
 
 | Record | What to look for |
 |---|---|
+| [Character launcher and starter journey](./RIVER_CROSSING_LAUNCHER_2026-12-11.md) | Slot selection, recovery, Mara’s quest counters, tool protection, reward capacity and pending Windows checks |
 | [Player save safety and integration review](./PLAYER_SAVE_SAFETY_2026-12-11.md) | Single-session ownership, interruption tests, Windows recovery launcher and the archive of the earlier art draft |
 | [Documentation audit](DOCUMENTATION_REVIEW_2026-12-10.md) | Corrections, consolidation, checks and work still missing |
 | [River Crossing playtest](playtest-research-2026-12-10/README.md) | [Saves](playtest-research-2026-12-10/saves-and-launch.md) · [Quest and inventory issues](playtest-research-2026-12-10/starter-journey.md) · [Combat study](playtest-research-2026-12-10/combat.md) · [Raw results](playtest-research-2026-12-10/mossling-runs.csv) · [UI and world](playtest-research-2026-12-10/interface-and-world.md) · [Test plan](playtest-research-2026-12-10/validation.md) |

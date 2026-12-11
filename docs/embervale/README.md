@@ -16,7 +16,7 @@
 
 ## Suggested reading paths
 
-**First visit** — Use `Play Embervale.cmd` for the original slot. The 11 December package adds `Recover Embervale.cmd` for a separate character. Back up the whole folder with the game closed. [Recover a character](05-game/CONTROLS_AND_RECOVERY.md#recover-a-character) · [Save tests and integration review](06-development/PLAYER_SAVE_SAFETY_2026-12-11.md)
+**First visit** — The [new launcher](06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) is under review. Choose Slot 01 for an earlier River Crossing save. The previous Windows ZIP still uses `Play Embervale.cmd` and `Recover Embervale.cmd`. Back up the whole saves folder with the game closed. [Controls and recovery](05-game/CONTROLS_AND_RECOVERY.md) · [Earlier package checks](06-development/PLAYER_SAVE_SAFETY_2026-12-11.md)
 
 **Returning to development** — Check the branch and current status, pick a backlog item and read its acceptance criterion. Consult dated evidence for the exact build in question. The roadmap owns work order. Tutorial research and design proposals do not mark tasks complete.
 

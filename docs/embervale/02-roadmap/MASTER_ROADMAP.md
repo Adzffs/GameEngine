@@ -14,7 +14,7 @@ Longer-term work includes richer assets and content, multiple regions, elevation
 
 The [character build](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) supports saved looks, a separate temporary equipment test and an approved eight-way walk. The map editor, integrated actions, autosave, fixed world publication and first sound pass have working implementations. The [current status page](../01-current-state/CURRENT_STATUS.md) lists the limits of each.
 
-**Make the chosen character clear before extending the region.** The [save update](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) addresses two failures from the [December review](../06-development/playtest-research-2026-12-10/README.md). The [work order](#16-current-executable-work-order) keeps launcher consistency ahead of quest guidance, missing rewards and experimental encounter tuning.
+**Verify the first visit before extending the region.** The [launcher candidate](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) brings character selection, starter guidance and inventory checks together. The [work order](#16-current-executable-work-order) keeps a clean Windows package and two complete starter routes ahead of input and encounter experiments.
 
 ## 3. Roadmap at a glance
 
@@ -256,11 +256,11 @@ These are aspirations, not promised release dates. Keep features that reinforce 
 
 ## 16. Current executable work order
 
-The [research IDs](../06-development/playtest-research-2026-12-10/README.md) track playtest findings. The [11 December build](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) addresses S1 and S2 for local sessions. The next implementation step is S3.
+The [research IDs](../06-development/playtest-research-2026-12-10/README.md) track playtest findings. The [save safety build](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) addresses S1 and S2 for local sessions. S3 and J1–J3 now have [source changes and focused tests](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md). Rebuild the pinned source, verify the ZIP and repeat both routes before judging pacing.
 
 | Order | Work | Evidence needed to proceed |
 |---|---|---|
-| 1 · Protect progress | S1–S3 · QA-002, REL-002, GAME-011 | Keep [ownership and recovery checks](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) green. Align direct launch with the playtest entry point, keep intentional developer access, show the chosen slot and verify relaunch from a clean extraction. |
+| 1 · Protect progress | S1–S3 · QA-002, REL-002, GAME-011 | Keep [ownership and recovery checks](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) green. Verify both launchers from a fresh extraction, saved appearance after relaunch, recovery to a separate slot and an unchanged developer save. |
 | 2 · Make the first visit recoverable | J1–J3 · GAME-004, GAME-005, GAME-007 | [Quest acceptance, missing tools and capacity tests](../06-development/playtest-research-2026-12-10/starter-journey.md) agree with the journal, bag, bank and committed rewards on both routes. |
 | 3 · Test pacing and input | C1, U1–U4 · GAME-004, QA-003, ART-003, GAME-012 | [Compare the first fight](../06-development/playtest-research-2026-12-10/combat.md) with a control, including XP, food and repeat rewards. Reproduce and retest clicks, text scale and interrupted drafts. |
 | 4 · Observe a complete journey | W1–W2 · GAME-005, ART-002, ART-004, QA-005 | [Observe the route](../06-development/playtest-research-2026-12-10/validation.md) from a new character through reload. Record landmark recognition, appearance, remaining quests, GPU rendering and sound on a real device. |
