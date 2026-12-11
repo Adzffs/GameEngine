@@ -1,7 +1,7 @@
 # Security, reliability and data protection
 
 **Status:** Existing boundaries are source verified; the additional controls are implementation requirements or proposals, not a completed security audit.  
-**Updated:** 18 November 2026  
+**Save safety update · 11 December 2026** · Earlier review dated 18 November 2026
 **Scope:** Local game development, content import, Studio automation and future distribution.
 
 ## 1. Protect the things that matter
@@ -43,7 +43,7 @@ See [CLI contract](../04-studio/CLI_AND_AI_CONTRACT.md) for the complete propose
 
 Player saves, editor drafts and published content have different owners. Studio isolates playtests with `--no-save`. A no-argument game launch uses the development save. The character launcher explicitly selects a persistent slot. Verify mode and working directory before testing. Never use a personal slot to test recovery.
 
-The [persistence guide](../../DevelopmentPlayerPersistence.md) explains checkpoint and exit behaviour. The [two open save failures](playtest-research-2026-12-10/saves-and-launch.md) concern simultaneous writers and interrupted replacement. The Studio draft lock and cosmetic conflict check do not implement gameplay slot ownership. A completed autosave limits ordinary rollback. Power-loss durability remains unverified.
+The [persistence guide](../../DevelopmentPlayerPersistence.md) describes checkpoints and controlled exit. [December save protection](./PLAYER_SAVE_SAFETY_2026-12-11.md) adds OS ownership, exact-byte checks and recovery into a new slot. An unrelated writer can race the final replacement if it ignores the lock. Cloud sync, remote filesystems and physical durability remain unverified.
 
 Before a content migration, review every location-bearing state: player position, safe spawn, recovery pile, monster home/respawn and future region/surface references. Preserve items, XP, quest progress and ownership when relocating state. Unknown definitions need an explicit compatibility result, not silent deletion of the player's possessions.
 

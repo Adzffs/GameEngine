@@ -2,6 +2,8 @@
 
 [Research index](README.md) · [Current autosave contract](../PLAYER_AUTOSAVE_2026-11-20.md) · [Save compatibility](../../03-engine/SAVE_COMPATIBILITY.md)
 
+**11 December follow-up** — The [new Windows candidate](../PLAYER_SAVE_SAFETY_2026-12-11.md) addresses S1 and S2. The evidence below describes the earlier build. S3 launcher consistency remains open.
+
 The two failures below have different causes. A complete, valid file can contain stale progress. A crash recovery routine can destroy good evidence before it knows which file can load. Fixing either alone leaves the other risk.
 
 ## S1. Two windows, one slot

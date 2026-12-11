@@ -1,8 +1,10 @@
 # Evidence ledger and review limits
 
-**10 December 2026** · [Current branch, Windows test results and limitations](CURRENT_STATUS.md) · [Dated reports](../06-development/REPORTS.md)
+**11 December 2026** · [Current branch, Windows test results and limitations](CURRENT_STATUS.md) · [Dated reports](../06-development/REPORTS.md)
 
 The [December package record](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) identifies the distributed test build. [Playtest findings](../06-development/playtest-research-2026-12-10/README.md) separate reproduced behaviour from proposals. The [documentation audit](../06-development/DOCUMENTATION_REVIEW_2026-12-10.md) describes what was checked again. The November figures below remain attached to their individual sources.
+
+The [11 December follow-up](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) records the save changes, Windows results, separate recovery package, archive review and remaining limits. Use its source pin when repeating those checks.
 
 **Custom-character evidence, 22 November:** The [pilot review](../06-development/CUSTOM_CHARACTER_REVIEW_2026-11-22.md) records eight standing body views, twelve south idle/walk source-exact cells, independent tunic/trouser layers, binary alpha, zero off-body clothing pixels for this close-fitting proof and exact dressed composition. The [retained source](../../../assets/embervale/custom-character-pilot/README.md) includes original hashes and decision files. Browser interaction checking was blocked by unverified active Windows browser URL; preview syntax passed. This is authoring/reference evidence, not a game-renderer, save/creator, full eight-way animation or owner-acceptance result. Default runtime f2b5c6b and separate art candidate 2c7b915 are distinguished in the [plan](../05-game/CUSTOM_CHARACTERS.md).
 

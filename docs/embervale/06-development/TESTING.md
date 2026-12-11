@@ -1,8 +1,8 @@
 # Testing, validation and evidence
 
-**10 December 2026** · [Current Windows configurations](../01-current-state/CURRENT_STATUS.md#executed-checks) · [Earlier build comparisons](../01-current-state/EVIDENCE_LEDGER.md#earlier-build-comparisons)
+**11 December 2026** · [Current Windows configurations](../01-current-state/CURRENT_STATUS.md#executed-checks) · [Earlier build comparisons](../01-current-state/EVIDENCE_LEDGER.md#earlier-build-comparisons)
 
-[The current playtest checklist](playtest-research-2026-12-10/validation.md) covers the additional save, inventory, input and acceptance cases. Green automation alone does not close those findings. The [original Linux asset checks](ASSET_RESOURCE_VALIDATION_2026-11-20.md) remain dated to their build.
+[December save checks](./PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) cover local ownership, interrupted transactions, explicit recovery and retained files. The [playtest checklist](playtest-research-2026-12-10/validation.md) also covers inventory, input and player acceptance. The [original Linux asset checks](ASSET_RESOURCE_VALIDATION_2026-11-20.md) remain dated to their build.
 
 Select an actual installed interpreter with `-DPython3_EXECUTABLE=...` when needed. Windows Store shortcuts were inaccessible during this review; the executable enabled a previously omitted bridge entry. Confirm `ctest -N` contains `StarterWorldVisualBridgeIntegration`, and run `python -m unittest discover -s tests -p "test_*.py"` separately. A configuration omitting Python does not establish a full editor pass.
 

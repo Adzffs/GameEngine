@@ -1,6 +1,6 @@
 # Controls and save recovery
 
-**River Crossing · Windows character branch · 10 December 2026** · [Build from source](../06-development/GETTING_STARTED.md) · [F4 and appearance](../06-development/CHARACTER_APPEARANCE_2026-12-10.md)
+**River Crossing · Windows character branch · 11 December 2026** · [Build from source](../06-development/GETTING_STARTED.md) · [F4 and appearance](../06-development/CHARACTER_APPEARANCE_2026-12-10.md)
 
 ## Start a session
 
@@ -14,7 +14,18 @@ Choose **one** way to start. Close any saved session before starting another for
 
 **If your character looks missing**, check the launcher first. Running `GameEngine.exe` alone starts the development world and a different save. The saved River Crossing launcher selects `saves/river-crossing.save` under the package or checkout. Different extracted folders can hold different characters. Avoid moving individual files between them.
 
-**If loading fails**, stop and preserve the entire folder before another attempt. Keep temporary, backup and pending files. Do not delete or rename them as a troubleshooting step. The game can discard a readable temporary file when the main save is missing and a backup is damaged. [Known failures and safe test cases](../06-development/playtest-research-2026-12-10/saves-and-launch.md) describe the problem. A slot picker and a recovery screen are proposals.
+**If the character is already open**, close the other game and choose **Retry**. **Try without saving** starts a separate temporary character. A zero-byte `.lock` file can remain after exit. Leave it in place.
+
+## Recover a character
+
+These instructions apply to [the 11 December Windows package](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay). Extract it into a fresh folder. The 10 December build lacks these protections.
+
+1. Close every copy of the game. Back up the entire original `saves` folder, including `.tmp`, `.bak`, `.retained`, `.look` and `.look.pending` files. Work on a copy inside the new installation.
+2. Start **Play Embervale.cmd**. It checks a committed backup if the main save is missing. If a character cannot load, exit and keep every file.
+3. Run **Recover Embervale.cmd**. Choose a listed backup or interrupted file. Prefer a usable committed backup. A temporary file can contain an unfinished checkpoint. The launcher checks your choice and writes only to a new character slot.
+4. Run **Recover Embervale.cmd** again and press **P**. Check your position, inventory, quests and appearance. Keep using this launcher for the recovered character. **Play Embervale.cmd** continues to use the original slot.
+
+If the recovered slot already exists, the launcher offers to play it. To preserve multiple alternatives use the [command-line instructions](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#recovery-from-the-command-line) with distinct destinations. A damaged or pending appearance can leave a recovered player in the default outfit. Keep the original files.
 
 ## First visit
 
@@ -58,11 +69,13 @@ A queued conversation or another higher-priority interaction can interrupt the e
 ## Saving and closing
 
 Fresh/imported-world persistent play requires an explicit save. Autosave normally
-checkpoints every 60 seconds and retries failures every ten seconds. Failure text
+checkpoints every 60 seconds and retries transient failures every ten seconds. Failure text
 stays visible until success, positioned above open bank/station/shop/help panels.
+
+If the file changes outside the game, automatic saves pause. Close the game and choose **Save a copy and exit** to keep your live progress in `saves/river-crossing.save.recovered.save`. The original appearance stays with the original slot. Use **Recover Embervale.cmd** to play the separate copy. An occupied destination blocks the copy and returns you to the game.
 
 If shutdown cannot save, **Return to game** is the Enter/Escape default. Restore
 the writable save location or finish crafting/free bag space, then retry.
-**Exit without saving** discards changes since the last successful checkpoint;
-the process still reports unsuccessful final saving. Temporary no-save playtests
+**Exit without saving** discards changes since the last successful checkpoint.
+The process reports unsuccessful final saving. Temporary no-save playtests
 do not create player saves.

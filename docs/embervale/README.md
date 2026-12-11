@@ -1,6 +1,6 @@
 # Embervale handbook
 
-**10 December 2026** · [Repository](../../README.md) · [Current status](01-current-state/CURRENT_STATUS.md) · [Changelog](../../CHANGELOG.md) · [Documentation review](06-development/DOCUMENTATION_REVIEW_2026-12-10.md)
+**11 December 2026** · [Repository](../../README.md) · [Current status](01-current-state/CURRENT_STATUS.md) · [Changelog](../../CHANGELOG.md) · [Documentation review](06-development/DOCUMENTATION_REVIEW_2026-12-10.md)
 
 ## Start with the question you have
 
@@ -16,7 +16,7 @@
 
 ## Suggested reading paths
 
-**First visit** — Use the character launcher for this branch. Keep a single saved window open and close the game before backing up the whole saves folder. Read the [known risks](06-development/playtest-research-2026-12-10/saves-and-launch.md) before testing recovery.
+**First visit** — Use `Play Embervale.cmd` for the original slot. The 11 December package adds `Recover Embervale.cmd` for a separate character. Back up the whole folder with the game closed. [Recover a character](05-game/CONTROLS_AND_RECOVERY.md#recover-a-character) · [Save tests and integration review](06-development/PLAYER_SAVE_SAFETY_2026-12-11.md)
 
 **Returning to development** — Check the branch and current status, pick a backlog item and read its acceptance criterion. Consult dated evidence for the exact build in question. The roadmap owns work order. Tutorial research and design proposals do not mark tasks complete.
 

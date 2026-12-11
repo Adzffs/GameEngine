@@ -1,6 +1,6 @@
 # Embervale master roadmap
 
-**10 December 2026** · [Current build](../01-current-state/CURRENT_STATUS.md) · [Work order](#16-current-executable-work-order) · [Backlog by milestone](BACKLOG.md) · [Release gates](RELEASE_GATES.md)
+**11 December 2026** · [Current build](../01-current-state/CURRENT_STATUS.md) · [Work order](#16-current-executable-work-order) · [Backlog by milestone](BACKLOG.md) · [Release gates](RELEASE_GATES.md)
 
 Use this roadmap for sequencing. The backlog records the status and acceptance criterion of each task. The [reports](../06-development/REPORTS.md) record what was tested at a particular revision. The original Studio plan IDs remain traceable in the backlog.
 
@@ -14,7 +14,7 @@ Longer-term work includes richer assets and content, multiple regions, elevation
 
 The [character build](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) supports saved looks, a separate temporary equipment test and an approved eight-way walk. The map editor, integrated actions, autosave, fixed world publication and first sound pass have working implementations. The [current status page](../01-current-state/CURRENT_STATUS.md) lists the limits of each.
 
-**Preserve existing progress before extending the region.** The [December review](../06-development/playtest-research-2026-12-10/README.md) reproduced two save failures, misleading guidance and a missing reward. Follow [section 16](#16-current-executable-work-order) for the order of work. Proposed encounter tuning is still experimental. No task was reclassified because a recommendation was written.
+**Make the chosen character clear before extending the region.** The [save update](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) addresses two failures from the [December review](../06-development/playtest-research-2026-12-10/README.md). The [work order](#16-current-executable-work-order) keeps launcher consistency ahead of quest guidance, missing rewards and experimental encounter tuning.
 
 ## 3. Roadmap at a glance
 
@@ -256,11 +256,11 @@ These are aspirations, not promised release dates. Keep features that reinforce 
 
 ## 16. Current executable work order
 
-This is the priority order for the next saved character candidate. The [issue IDs](../06-development/playtest-research-2026-12-10/README.md) refer to the research report. Existing task IDs identify related work. The recommendations add no implementation or completion claims.
+The [research IDs](../06-development/playtest-research-2026-12-10/README.md) track playtest findings. The [11 December build](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) addresses S1 and S2 for local sessions. The next implementation step is S3.
 
 | Order | Work | Evidence needed to proceed |
 |---|---|---|
-| 1 · Protect progress | S1–S3 · QA-002, REL-002, GAME-011 | [Two processes and damaged backup fixtures](../06-development/playtest-research-2026-12-10/saves-and-launch.md) preserve usable data. Launcher and relaunch select the intended slot. Separate the new cases from the completed scope of ENG-003 and GAME-010. |
+| 1 · Protect progress | S1–S3 · QA-002, REL-002, GAME-011 | Keep [ownership and recovery checks](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) green. Align direct launch with the playtest entry point, keep intentional developer access, show the chosen slot and verify relaunch from a clean extraction. |
 | 2 · Make the first visit recoverable | J1–J3 · GAME-004, GAME-005, GAME-007 | [Quest acceptance, missing tools and capacity tests](../06-development/playtest-research-2026-12-10/starter-journey.md) agree with the journal, bag, bank and committed rewards on both routes. |
 | 3 · Test pacing and input | C1, U1–U4 · GAME-004, QA-003, ART-003, GAME-012 | [Compare the first fight](../06-development/playtest-research-2026-12-10/combat.md) with a control, including XP, food and repeat rewards. Reproduce and retest clicks, text scale and interrupted drafts. |
 | 4 · Observe a complete journey | W1–W2 · GAME-005, ART-002, ART-004, QA-005 | [Observe the route](../06-development/playtest-research-2026-12-10/validation.md) from a new character through reload. Record landmark recognition, appearance, remaining quests, GPU rendering and sound on a real device. |

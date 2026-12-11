@@ -1,6 +1,6 @@
 # Implementation backlog
 
-**10 December 2026** · [Work order](MASTER_ROADMAP.md#16-current-executable-work-order) · [Current evidence](../01-current-state/CURRENT_STATUS.md) · [Machine-readable records](BACKLOG.json)
+**11 December 2026** · [Work order](MASTER_ROADMAP.md#16-current-executable-work-order) · [Current evidence](../01-current-state/CURRENT_STATUS.md) · [Machine-readable records](BACKLOG.json)
 
 ## How to use this backlog
 
@@ -12,8 +12,8 @@ P0 protects integrity or a prerequisite. P1 is required for the named milestone.
 
 | Work | Current bounded result | Remaining acceptance |
 |---|---|---|
-| Player integrity | ENG-003, ENG-004 and GAME-009 cover failed-primary preservation, inventory overflow and crafting escrow | [Two remaining save failures](../06-development/playtest-research-2026-12-10/saves-and-launch.md) involve concurrent writers and a missing primary with a bad backup |
-| Windows verification | [Character Release build](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) passed 128 CTest checks including 100 headless. Python ran 81 with two skips. | [Prior build results](../01-current-state/EVIDENCE_LEDGER.md) remain specific to each configuration. Real hardware and fresh-player checks remain open. |
+| Player integrity | ENG-003, ENG-004 and GAME-009 cover failed-primary preservation, inventory overflow and crafting escrow. [S1–S2 fixes](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) add exclusive local sessions and recovery copies on the character branch. | S3 launcher consistency, native prompts and broader filesystem verification remain open. |
+| Windows verification | [11 December candidate](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) passed 132 Windows CTest checks including 103 headless. Python ran 81 with two skips. | [Earlier builds](../01-current-state/EVIDENCE_LEDGER.md) retain their own results. Real hardware and fresh-player checks remain open. |
 | Player actions | REL-004 complete: original melee/equipment plus current Mining/audio are combined | ART-005 quality remains deferred; human/device acceptance stays open |
 | Ownership/architecture/export | Published bounded foundation and deterministic export | General regions/catalogue authoring remain separate |
 | Runtime content | Schema-1-4 input, geography/position checks and selected fixed publication manifests | General region/asset packages and content/save migrations |
@@ -28,7 +28,7 @@ P0 protects integrity or a prerequisite. P1 is required for the named milestone.
 
 ## Next work
 
-Follow [the current work order](MASTER_ROADMAP.md#16-current-executable-work-order). First protect the save slot, then verify the journey including quest credit, missing tools and full bags. [Reproduction steps and acceptance cases](../06-development/playtest-research-2026-12-10/README.md) identify each open problem. No completed item below claims to resolve those additional cases.
+Follow [the current work order](MASTER_ROADMAP.md#16-current-executable-work-order). Make the active slot obvious on launch and verify relaunch before moving on to quest credit, missing tools and full bags. The [original cases](../06-development/playtest-research-2026-12-10/README.md) remain available for comparison.
 
 View [R0](#r0) · [R1](#r1) · [R2](#r2) · [R3](#r3) · [R4](#r4) · [R5](#r5) · [R6](#r6) · [R7](#r7) · [R8](#r8) · [R9](#r9) · [R10](#r10)
 

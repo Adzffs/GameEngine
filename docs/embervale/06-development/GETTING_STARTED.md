@@ -1,6 +1,6 @@
 # Getting started with GameEngine and Embervale
 
-**Windows character branch · 10 December 2026** · [Play and save safely](../05-game/CONTROLS_AND_RECOVERY.md) · [Verified configurations](../01-current-state/CURRENT_STATUS.md#executed-checks)
+**Windows character branch · 11 December 2026** · [Play and save safely](../05-game/CONTROLS_AND_RECOVERY.md) · [Verified configurations](../01-current-state/CURRENT_STATUS.md#executed-checks)
 
 The character features in this guide are on `feature/character-workshop`. A default clone of `master` at the time of review does not include them. For an extracted Windows package, skip compilation and choose `Play Embervale.cmd`. Keep a single saved session open. Use `Try without saving.cmd` for experiments.
 
@@ -102,11 +102,11 @@ The [Windows launcher](../../../Play-RiverCrossing.cmd) uses the UCRT64 toolchai
 | `.\Play-RiverCrossing.cmd --character-playtest` | Temporary fitted equipment test with shield and F7 |
 | `.\Play-RiverCrossing.cmd --custom-character` | F4 character editor with explicit `saves/river-crossing.save` and its `.look` companion |
 
-The raw engine flag `--custom-character` selects a fresh character by default and still requires `--save` to persist. The Windows launcher supplies that argument. See [engine options](../../../src/Core/GameLaunchOptions.cpp) and [package reproduction](CHARACTER_APPEARANCE_2026-12-10.md#reproduce). Before a save experiment, check the [two remaining failure cases](playtest-research-2026-12-10/saves-and-launch.md).
+The raw engine flag `--custom-character` starts fresh by default and requires `--save` for persistence. The saved launcher supplies it. The [11 December build](./PLAYER_SAVE_SAFETY_2026-12-11.md) adds a separate recovery route. See [engine options](../../../src/Core/GameLaunchOptions.cpp) and [recover a character](../05-game/CONTROLS_AND_RECOVERY.md#recover-a-character).
 
 No-argument startup uses the compiled world and `saves/development-player.save`, relative to the process working directory. `--world <snapshot.json>` explicitly validates and loads a supported starter snapshot and defaults to temporary progress with no player save. Add `--save saves/map-playtest.save` to select an isolated persistent playtest, or use `--no-save` for temporary compiled-world play. `--compiled-world` explicitly selects the original content; `--help` lists current options. See [runtime import and launch examples](../04-studio/STARTER_WORLD_IMPORT.md).
 
-Keep ordinary development saves separate from test fixtures. Before a save-related experiment, preserve a copy and record the launch directory. Do not delete your save as a routine troubleshooting step. Persistent sessions now checkpoint after completed ticks every 60 seconds and on controlled shutdown. Failed periodic saves show a nonmodal warning and retry after 10 seconds; due saves wait through death. Fresh/imported playtests stay unsaved unless explicitly opted in; --no-save always selects temporary play. A forced exit can lose progress after the last checkpoint; death or storage failure can extend that gap. See the [current policy and verification](PLAYER_AUTOSAVE_2026-11-20.md) and [persistence guide](../../DevelopmentPlayerPersistence.md).
+Keep development saves separate from test fixtures. Close the game before backing up the entire save directory. Saved sessions acquire a lock before loading, checkpoint after completed ticks every 60 seconds and save on controlled shutdown. Transient failures retry after ten seconds. An external change pauses saving and offers a separate copy at exit. Due saves wait through death. Forced exit can lose changes since the last checkpoint. See [persistence](../../DevelopmentPlayerPersistence.md).
 
 [DevelopmentConfig](../../../src/Core/DevelopmentConfig.h) enables boosted new development players with 2,000 Woodcutting XP, 5,000 Mining XP and 5,000 Smithing XP. Use `GameEngine --profile fresh` for a level-1 start without development gear. An existing selected save resumes its own progress. See [fresh profile rules](../05-game/FRESH_PLAYER_PROFILE.md) and [player initialisation](../../../src/Player/Player.cpp).
 

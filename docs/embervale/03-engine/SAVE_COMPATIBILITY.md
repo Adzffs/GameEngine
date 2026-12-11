@@ -2,10 +2,10 @@
 
 **Appearance persistence, 10 December 2026.** [Local character profiles](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) use a bounded version 1 file named by appending `.look` to the selected save. Gameplay format 13 and its migration rules are unchanged. Back up the whole saves directory. A missing look has a deterministic default. Failed writes keep both the selected look and the previous file. A temporary launch has no cosmetic path.
 
-**Recovery boundary.** The [November correction](../06-development/PROJECT_REVIEW_2026-11-20.md) protects recovery files when an **existing primary** fails validation. A missing primary follows another path. [December reproductions](../06-development/playtest-research-2026-12-10/saves-and-launch.md) show loss with a damaged backup and a stale second writer. Neither case is resolved by the appearance conflict check. Retain crafting cursor/grid projection, capacity rejection and controlled shutdown options.
+**Local recovery.** The [11 December changes](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) extend failed-primary protection to concurrent sessions and missing-primary recovery. Only a verified committed backup can restore a missing primary automatically. Uncommitted writes require an explicit recovery copy. The empty `.lock` sibling carries no player data. The lifecycle also compares exact bytes before replacement. Crafting projection, capacity rejection and controlled exit remain in effect.
 
 **Status:** Current starter import and selected fixed world versions preserve save version 13 and use the same selected-map position handling. Publication metadata is independently versioned at 1. Broader content/save migrations below remain proposed.\
-**Updated 10 December 2026**
+**Updated 11 December 2026**
 
 **Primary rule:** A geography edit must not silently discard a player's earned state.
 
@@ -15,7 +15,7 @@ The current source declares `CURRENT_PLAYER_SAVE_VERSION = 13`. Saved data inclu
 
 The [persistence guide](../../DevelopmentPlayerPersistence.md) describes opt-in sessions, normal locations, 60-second checkpoints and shutdown retries. Runtime IDs are assigned afresh. Loading a valid primary does not automatically migrate it on disk. Startup can modify recovery files during reconciliation. Use disposable copies for all recovery and migration tests.
 
-The file store already performs bounded reads and structured path/error handling. Reuse its relevant patterns, but do not assume a player-save transaction automatically solves concurrent Studio edits or multi-file content publication. [Source: PlayerSaveFileStore.cpp](https://github.com/Adzffs/GameEngine/blob/e9d32932e8f9b27e96283313cca320058792a81f/src/Persistence/PlayerSaveFileStore.cpp).
+The file store already performs bounded reads and structured path/error handling. Reuse its relevant patterns, but do not assume a player-save transaction automatically solves concurrent Studio edits or multi-file content publication. [Source: PlayerSaveFileStore.cpp](../../../src/Persistence/PlayerSaveFileStore.cpp).
 
 ## 2. Three independent version domains
 

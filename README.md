@@ -2,15 +2,16 @@
 
 Embervale is a local, tile-based RPG built in C++20 and SDL3. River Crossing is the first playable region. Gather materials, craft equipment, meet villagers, complete quests and return to the bank. Embervale Studio is the companion map editor. Multiplayer is a future milestone.
 
-**Character playtest · 10 December 2026** · [Handbook](docs/embervale/README.md) · [Current status](docs/embervale/01-current-state/CURRENT_STATUS.md) · [Changelog](CHANGELOG.md)
+**Save safety update · 11 December 2026** · [Handbook](docs/embervale/README.md) · [Current status](docs/embervale/01-current-state/CURRENT_STATUS.md) · [Changelog](CHANGELOG.md)
 
 ## Start here
 
-**Use one saved session at a time.** Close the game before backing up the entire `saves` folder. [Two reproduced save failures](docs/embervale/06-development/playtest-research-2026-12-10/saves-and-launch.md) remain open. For experiments, choose temporary play.
+**Back up the entire `saves` folder with the game closed.** The [11 December Windows build](docs/embervale/06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) protects a character against a second saved session and offers recovery into a new slot. Use a fresh extraction. The older character package lacks these safeguards.
 
 | Goal | Start here |
 |---|---|
 | Play the Windows character build | Extract the package and run `Play Embervale.cmd`. Use `Try without saving.cmd` for a temporary equipment test. [First visit and controls](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md) |
+| Recover an interrupted save | In the new package, use `Recover Embervale.cmd`. [Recovery instructions](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md#recover-a-character) |
 | Build from this branch | [Setup and launch modes](docs/embervale/06-development/GETTING_STARTED.md). In a configured Windows checkout, `Play-RiverCrossing.cmd --custom-character` starts saved play. |
 | Edit your appearance | Press **F4** in character mode. [Appearance, equipment and saves](docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md) |
 | Understand the game | [Overview](docs/embervale/00-overview/PROJECT_OVERVIEW.md) · [River Crossing](docs/embervale/05-game/RIVER_CROSSING.md) · [Playable map](content/worlds/river-crossing.overview.svg) |
@@ -23,7 +24,7 @@ The saved character and F4 editor described here are on `feature/character-works
 
 ## Development direction
 
-The [roadmap work order](docs/embervale/02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) starts with save integrity. The [playtest report](docs/embervale/06-development/playtest-research-2026-12-10/README.md) describes what to reproduce. Use the [backlog](docs/embervale/02-roadmap/BACKLOG.md) for task status and acceptance criteria.
+The [roadmap](docs/embervale/02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) puts consistent character selection next. [Playtest research](docs/embervale/06-development/playtest-research-2026-12-10/README.md) explains the original issues. See the [backlog](docs/embervale/02-roadmap/BACKLOG.md) for task status and acceptance criteria.
 
 ## Quick headless build
 

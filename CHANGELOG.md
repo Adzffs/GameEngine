@@ -4,6 +4,13 @@ This log records changes on the branch where they appear. See [development histo
 
 ## Unreleased
 
+### 11 December 2026 · Save safety and recovery
+
+- Reserve one saved session per slot and compare the loaded bytes before replacing progress. Offer a new copy on conflict.
+- Validate recovery before retiring candidates. Keep unresolved files and protect separate appearance data.
+- Add `--recover-copy` and the packaged `Recover Embervale.cmd` launcher. Player version 13 and appearance version 1 remain unchanged.
+- Record [process tests, the Windows replay and the archive review](docs/embervale/06-development/PLAYER_SAVE_SAFETY_2026-12-11.md).
+
 ### 10 December 2026 · Character playtest and documentation
 
 - The [character branch](docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md) adds saved looks, F4 editing and shared action poses. The eight-way walk and modular items build on the [November fitted character work](docs/embervale/06-development/CHARACTER_HELD_ITEMS_2026-11-26.md).

@@ -1,6 +1,6 @@
 # Risk register and open questions
 
-**10 December 2026** · [Current status](../01-current-state/CURRENT_STATUS.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order)
+**11 December 2026** · [Current status](../01-current-state/CURRENT_STATUS.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order)
 
 ## Open playtest findings
 
@@ -8,7 +8,7 @@ These are review references, independent of the numbered backlog. “Open” mea
 
 | Finding | Risk and evidence | Retest before closure |
 |---|---|---|
-| [S1–S2 · Player data](../06-development/playtest-research-2026-12-10/saves-and-launch.md) | A stale second writer and a missing primary with a corrupt backup can each lose progress. | Independent saved processes, conflicting files and interrupted recovery preserve the only usable copy. |
+| [S1–S2 · Player data](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) | The Windows candidate blocks competing owners and preserves a usable interrupted copy. Older builds can still bypass the lock. | Retain process and interrupt tests. Verify native dialogs, storage exhaustion, POSIX ownership and recovery on target filesystems. |
 | [S3 · Launch selection](../05-game/CONTROLS_AND_RECOVERY.md) | A direct executable launch opens a different world and save. | Clean extraction, saved and temporary modes, deliberate relaunch with the expected character. |
 | [J1–J3 · Starter journey](../06-development/playtest-research-2026-12-10/starter-journey.md) | Quest counts diverge from recipe needs. The guide can point to a missing tool and claim undelivered loot. | Short and prepared routes, skipped acceptance, spent side reward, zero to two free slots, reload. |
 | [C1 · First fight](../06-development/playtest-research-2026-12-10/combat.md) | Prolonged zero-damage streaks. Faster alternatives can change food use, XP and reward frequency. | Compare candidate and control with players and measure repeat cycles. |

@@ -1,16 +1,16 @@
 # Current project status
 
-**10 December 2026** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)
+**11 December 2026** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)
 
 Embervale is a playable local C++20 and SDL3 RPG with a map editor. River Crossing is the starter candidate. A complete uncoached visit, hardware review and wider release still need evidence.
 
 | Snapshot reviewed | What it means |
 |---|---|
-| [Character branch · 8cae72d](https://github.com/Adzffs/GameEngine/commit/8cae72d38ad367ea88ae27d985b9cc79bd4b8859) | This page describes `feature/character-workshop`. It includes fitted actions, temporary equipment testing, saved appearance profiles, the F4 editor and playtest research. |
-| [Default branch · 756d207](https://github.com/Adzffs/GameEngine/commit/756d207d2715360289841c0b59c1b92e35f62670) | `master` was 11 commits behind that snapshot. The [difference](https://github.com/Adzffs/GameEngine/compare/756d207d2715360289841c0b59c1b92e35f62670...8cae72d38ad367ea88ae27d985b9cc79bd4b8859) includes code, artwork and documentation. |
-| [Playtest build source · e468b28](https://github.com/Adzffs/GameEngine/commit/e468b288e95141caab94473de2c78086591af01b) | [Package instructions and SHA-256](../06-development/CHARACTER_APPEARANCE_2026-12-10.md#verification-and-scope) identify the Windows candidate. The following research commit changed documentation and evidence only. |
+| [Character branch · 5d1c914](https://github.com/Adzffs/GameEngine/commit/5d1c91417c7b9b708a4fd59cf9ced03454b4d783) | `feature/character-workshop` includes fitted actions, equipment testing, the F4 editor, saved appearance profiles, playtest research and [save protection](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md). |
+| [Default branch · 756d207](https://github.com/Adzffs/GameEngine/commit/756d207d2715360289841c0b59c1b92e35f62670) | `master` was 13 commits behind the [tested code snapshot](https://github.com/Adzffs/GameEngine/compare/756d207d2715360289841c0b59c1b92e35f62670...5d1c91417c7b9b708a4fd59cf9ced03454b4d783). Integration remains subject to review. |
+| Windows packages | [11 December build and checksum](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) includes the recovery launcher. [10 December character build](../06-development/CHARACTER_APPEARANCE_2026-12-10.md#verification-and-scope) predates the save fixes. |
 
-**Before saved play** — Use a single session and back up the whole saves folder with the game closed. A stale window can roll back newer progress. A damaged backup can also displace a valid temporary file when the main file is absent. [First visit and recovery limits](../05-game/CONTROLS_AND_RECOVERY.md).
+**Before saved play** — Close the game and back up the whole save folder. Never share a live slot with an old build. See [first visit and recovery](../05-game/CONTROLS_AND_RECOVERY.md).
 
 ## What is implemented
 
@@ -20,7 +20,7 @@ Embervale is a playable local C++20 and SDL3 RPG with a map editor. River Crossi
 | Movement | Eight-direction pathfinding, corner safety, queued destinations, walking/running and camera presentation | Uncoached route quality and map pacing |
 | Gameplay | Gathering, processing/crafting, inventory/equipment, shops, banking, melee, monster AI/leash/respawn, loot, food and recovery | Visible/full story journey, combat/food feel and economy balance acceptance |
 | Progression | Five persisted skills, six starter quests, tutorial guidance, dialogue choices and recipe discovery | Observe first-time players completing the whole chain without coaching |
-| Persistence | Version 13 player files, historical migration, bounded reads, 60-second autosaves and controlled shutdown. Cosmetic profiles are independently versioned. | Concurrent writers and missing-primary recovery remain open. See [save tests](../06-development/playtest-research-2026-12-10/saves-and-launch.md). |
+| Persistence | Player v13, migration, periodic saves, per-slot ownership, external change detection, verified backup selection and explicit recovery copies. Appearance v1 remains separate. | [Failure matrix and limits](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md). Native dialogs, POSIX verification, cloud sync and power-loss durability remain open. |
 | Earlier corrections | Invalid existing primaries retain recovery files. Saves include crafting escrow. Overflowing additions are rejected. Failed shutdown offers a choice. | These checks do not cover every interrupted write. Native failure dialogue still needs hands-on review. |
 | Authored world | Flat 100 × 100 candidate with a workshop and 31 placements including 18 resources, six villagers, four creatures and three stations | Human navigation, encounter readability and return paths |
 | World format | Schemas 1-4, bounded runtime validation, stable placements/allocation IDs, staged spawns and fixed version manifests | General region/definition authoring, content/save migrations and asset packages |
@@ -41,12 +41,12 @@ The [November Windows checks](../06-development/WINDOWS_USABILITY_2026-11-20.md)
 
 ## Executed checks
 
-The documentation review reran the existing Windows Release builds for the character code. The separate SDL-free run repeats the headless checks in a different configuration. Do not add the totals together.
+The [save safety run](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) used two Windows Release configurations. The SDL-free run repeats the headless set.
 
 | Configuration | Outcome | Limits |
 |---|---|---|
-| Windows Release, SDL dummy video and audio | 128 of 128 passed | 100 headless, 10 client, 18 graphics. No native GPU or speaker assessment. |
-| Windows Release, client and graphics disabled | 100 of 100 passed | Independent configuration of the same headless set |
+| Windows Release, SDL dummy video and audio | 132 of 132 passed | 103 headless, 11 client, 18 graphics. No native GPU or speaker assessment. |
+| Windows Release, client and graphics disabled | 103 of 103 passed | Independent configuration of the same headless set |
 | Separate Python discovery | 81 run, 79 passed, 2 skipped | Symbolic link creation unavailable |
 
 See [commands](../06-development/TESTING.md), [previous build results](EVIDENCE_LEDGER.md#earlier-build-comparisons) and [review scope](../06-development/DOCUMENTATION_REVIEW_2026-12-10.md).
@@ -55,4 +55,4 @@ The [extended scripted route](../06-development/STARTER_COMBAT_RECOVERY_2026-11-
 
 ## Current work order
 
-Use the [roadmap sequence](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) for priorities and the [backlog](../02-roadmap/BACKLOG.md) for individual status. The [risk register](../07-decisions/RISKS_AND_QUESTIONS.md) links the outstanding failures to retest criteria. Save integrity comes first.
+The [roadmap](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) puts consistent launcher and slot selection next. See the [backlog](../02-roadmap/BACKLOG.md) for task status and the [risk register](../07-decisions/RISKS_AND_QUESTIONS.md) for outstanding verification.
