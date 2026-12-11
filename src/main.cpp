@@ -52,6 +52,15 @@ int main(int argc, char **argv)
             configuration.starterWorldSnapshot =
                 StarterWorldImport::LoadFile(*options.worldSnapshotPath);
         }
+        if (options.recoverySource)
+        {
+            World staging(configuration.starterWorldSnapshot);
+            std::string message;
+            const bool recovered = PlayerSaveSlot::RecoverCopy(staging, *options.recoverySource,
+                *options.playerSavePath, options.customCharacter, message);
+            (recovered ? std::cout : std::cerr) << message << " Destination " << *options.playerSavePath << '\n';
+            return recovered ? EXIT_SUCCESS : EXIT_FAILURE;
+        }
         if (options.customCharacter)
             std::cout << "F4 opens appearance. " << (options.playerSavePath ? "Persistent character.\n" : "Temporary character.\n");
         else if (options.characterPlaytest)

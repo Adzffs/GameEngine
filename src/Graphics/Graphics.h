@@ -56,7 +56,12 @@ public:
 
     bool Initialize();
     bool ConfirmExitWithoutSaving();
-    enum class PlayerSaveNotice { NONE, SAVED, RETRYING, CRAFTING_BLOCKED };
+    enum class StartupChoice { EXIT, RETRY, TEMPORARY };
+    enum class ConflictChoice { RETURN, DISCARD, COPY };
+    StartupChoice ChooseSaveStartup(const std::string &problem) const;
+    ConflictChoice ChooseSaveConflict(const std::filesystem::path &destination) const;
+    void ShowSaveProblem(const std::string &message) const;
+    enum class PlayerSaveNotice { NONE, SAVED, RETRYING, CRAFTING_BLOCKED, CONFLICT };
     void SetPlayerSaveNotice(PlayerSaveNotice notice);
     const AudioSettings &GetAudioSettings() const { return audioSettings; }
     bool ConsumeGatheringContact(SkillType &skill)

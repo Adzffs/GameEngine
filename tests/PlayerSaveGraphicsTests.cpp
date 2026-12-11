@@ -62,6 +62,11 @@ int main(int argc, char **argv)
     test.Expect(GraphicsTestAccess::Draw(graphics, 2000000) &&
         GraphicsTestAccess::Notice(graphics) == Graphics::PlayerSaveNotice::CRAFTING_BLOCKED,
         "Crafting failure renders actionable feedback without expiration");
+    graphics.SetPlayerSaveNotice(Graphics::PlayerSaveNotice::CONFLICT);
+    test.Expect(GraphicsTestAccess::BankRemainsVisible(graphics) &&
+        GraphicsTestAccess::Draw(graphics, 3000000) &&
+        GraphicsTestAccess::Notice(graphics) == Graphics::PlayerSaveNotice::CONFLICT,
+        "Save conflict keeps the copy instructions visible without covering the bank");
     graphics.SetPlayerSaveNotice(Graphics::PlayerSaveNotice::SAVED);
     const auto until = GraphicsTestAccess::Until(graphics);
     test.Expect(GraphicsTestAccess::Draw(graphics, until - 1) &&

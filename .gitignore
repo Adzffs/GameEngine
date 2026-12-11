@@ -23,6 +23,7 @@ Makefile
 
 # Local development player data (versioned fixtures belong under tests/)
 saves/
+*.save.lock
 
 # Python authoring cache
 __pycache__/

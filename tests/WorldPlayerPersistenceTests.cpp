@@ -268,6 +268,14 @@ int main()
                     "Invalid fallback reports DEVELOPMENT_SPAWN_INVALID");
         test.ExpectEqual(ReadBytes(invalidSavedPath), original,
                          "Invalid fallback leaves existing save unchanged");
+        const auto backup = invalidSavedPath.string() + ".bak";
+        const auto interrupted = invalidSavedPath.string() + ".tmp";
+        std::filesystem::rename(invalidSavedPath, backup);
+        std::ofstream(interrupted, std::ios::binary) << "another candidate";
+        const auto invalidBackup = world.LoadOrCreatePlayerFromFile(invalidSavedPath);
+        test.Expect(!invalidBackup.IsSuccess() && !std::filesystem::exists(invalidSavedPath) &&
+                    ReadBytes(backup) == original && ReadBytes(interrupted) == "another candidate",
+                    "a decodable backup cannot retire a candidate before world validation");
         world.GetMap().SetTileType(0, 0, TileType::GRASS);
         test.ExpectEqual(world.CreatePlayer(), 4, "Invalid fallback consumes no ID");
     }

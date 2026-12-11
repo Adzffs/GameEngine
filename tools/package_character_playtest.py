@@ -39,6 +39,65 @@ Keeping your character
     .save.look files together. A missing look uses the original outfit.
     If an existing look cannot be read, it stays protected. Keep a backup
     before moving a damaged file or investigating an interrupted write.
+
+If saving or loading fails
+    A second saved session is blocked. Close the other window and retry.
+    A small .lock file is normal. Leave it in place.
+    If progress changed outside the game, close the window and choose
+    Save a copy and exit. This saves gameplay separately. Appearance
+    stays with your original character.
+    Back up the entire saves folder with the game closed before recovery.
+    Keep all .bak, .tmp, .retained, .look and .look.pending files.
+
+Recover Embervale.cmd
+    Open the recovered character, or choose a backup or interrupted file
+    to copy without overwriting the original. A temporary file may contain
+    an unfinished checkpoint. Check your location, items and quests.
+    A verified copy uses saves/river-crossing.save.recovered.save.
+    Use Recover Embervale.cmd again to keep playing that character.
+    Play Embervale.cmd always uses the original slot.
+"""
+
+RECOVERY = r"""@echo off
+setlocal
+cd /d "%~dp0" || exit /b 1
+set "slot=saves\river-crossing.save"
+set "copy=%slot%.recovered.save"
+set "world=content\worlds\river-crossing.blockout.json"
+if exist "%copy%" goto existing
+echo Close the game and back up the entire saves folder before continuing.
+echo Create a separate character from one of the following files.
+echo A temporary file may contain an unfinished checkpoint.
+echo Your current saved appearance will be copied if safe.
+echo.
+echo Q  Quit without changes
+if exist "%slot%.bak" echo B  Committed backup
+if exist "%slot%.tmp" echo T  Interrupted temporary save
+if exist "%slot%.bak.retained" echo R  Retained backup
+if exist "%slot%.tmp.retained" echo I  Retained interrupted save
+choice /c QBTRI /n /m "Select an available letter: "
+if errorlevel 6 goto failed
+if errorlevel 5 (set "source=%slot%.tmp.retained") else if errorlevel 4 (set "source=%slot%.bak.retained") else if errorlevel 3 (set "source=%slot%.tmp") else if errorlevel 2 (set "source=%slot%.bak") else exit /b 0
+if not exist "%source%" goto failed
+GameEngine.exe --world "%world%" --custom-character --recover-copy "%source%" --save "%copy%"
+if errorlevel 1 goto failed
+echo Run Recover Embervale.cmd again to play the verified copy.
+pause
+exit /b 0
+
+:existing
+echo Recovered progress already exists. Your original character stays separate.
+choice /c QP /n /m "Q to quit or P to play the recovered character: "
+if errorlevel 3 goto failed
+if not errorlevel 2 exit /b 0
+GameEngine.exe --world "%world%" --custom-character --save "%copy%"
+if errorlevel 1 goto failed
+exit /b 0
+
+:failed
+echo Could not open or verify the selected file. Preserve the whole saves folder.
+pause
+exit /b 1
 """
 
 
@@ -72,6 +131,7 @@ def package(build, prefix, output):
         shutil.copy2(ROOT / WORLD, stage / WORLD)
         (stage / 'Play Embervale.cmd').write_bytes(launcher('--custom-character --save "saves/river-crossing.save"'))
         (stage / 'Try without saving.cmd').write_bytes(launcher('--character-playtest'))
+        (stage / 'Recover Embervale.cmd').write_bytes(RECOVERY.replace('\n', '\r\n').encode('ascii'))
         (stage / 'READ ME.txt').write_bytes(GUIDE.replace('\n', '\r\n').encode('ascii'))
         pending = [stage / 'GameEngine.exe']
         seen = set()

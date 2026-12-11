@@ -81,8 +81,9 @@ int main()
                 startup.GetStatus() == WorldPlayerPersistenceStartupStatus::CREATED_NEW,
                     "Missing save starts by creating the development Player");
         test.ExpectEqual(startup.GetPlayerEntityID(), 4, "Lifecycle tracks runtime Player ID 4");
-        test.Expect(!std::filesystem::exists(path.parent_path()),
-                    "Startup creates no save directory or sidecar");
+        test.Expect(!std::filesystem::exists(path) && std::filesystem::exists(path.string() + ".lock") &&
+                    !std::filesystem::exists(path.string() + ".tmp") && !std::filesystem::exists(path.string() + ".bak"),
+                    "Startup reserves only the lock, leaving the character unwritten");
         auto *player = dynamic_cast<Player *>(firstWorld.GetEntityByID(4));
         player->GetPosition().SetPosition(2, 3);
         player->GetInventory().AddItem(ItemType::BRONZE_PICKAXE, 1);
@@ -233,7 +234,9 @@ int main()
         World world(16U, 17U, 18U);
         WorldPlayerPersistenceLifecycle lifecycle(path);
         test.Expect(lifecycle.Start(world).IsSuccess(), "Retry fixture starts with missing path");
-        std::ofstream(parent, std::ios::binary) << "regular file";
+        auto obstacle = path;
+        obstacle += ".tmp";
+        std::filesystem::create_directory(obstacle);
         auto failed = lifecycle.Shutdown(world);
         test.Expect(!failed.IsSuccess() &&
                         failed.GetStatus() ==
@@ -243,7 +246,11 @@ int main()
                             WorldPlayerPersistenceIssueCode::FILE_SAVE_FAILED) &&
                         lifecycle.GetState() == WorldPlayerPersistenceLifecycleState::ACTIVE,
                     "Failed shutdown remains ACTIVE for retry");
-        std::filesystem::remove(parent);
+        World competingWorld;
+        WorldPlayerPersistenceLifecycle competing(path);
+        test.Expect(competing.Start(competingWorld).Contains(WorldPlayerPersistenceLifecycleIssueCode::SLOT_BUSY),
+                    "a failed shutdown retains ownership until retry");
+        std::filesystem::remove(obstacle);
         auto retried = lifecycle.Shutdown(world);
         test.Expect(retried.IsSuccess() &&
                         retried.GetStatus() == WorldPlayerPersistenceOperationStatus::SAVED &&

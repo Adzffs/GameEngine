@@ -43,6 +43,7 @@ private:
     bool customCharacter = false;
     bool initializationSucceeded = false;
     bool autosaveWarningActive = false;
+    std::string startupSaveError;
     std::unique_ptr<WorldPlayerPersistenceLifecycle> playerPersistenceLifecycle;
 
     static constexpr int MaxCatchUpTicks = 3;

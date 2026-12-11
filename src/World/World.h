@@ -60,6 +60,7 @@ struct NpcSpawnDefinition;
 struct DialogueNodeDefinition;
 enum class NpcType;
 struct WorldTestAccess;
+struct PlayerSaveRevision;
 
 class World
 {
@@ -103,9 +104,13 @@ public:
     WorldPlayerLoadResult LoadOrCreatePlayerFromFile(
         const std::filesystem::path &savePath,
         PlayerInitializationMode newPlayerMode = PlayerInitializationMode::DEVELOPMENT_DEFAULTS);
+    // Validate an explicitly selected file in a disposable World, without
+    // reconciling any of its neighbours or creating a missing character.
+    WorldPlayerLoadResult StagePlayerCopy(const PlayerSaveFileLoadResult &candidate);
     WorldPlayerSaveResult SavePlayerToFile(
         int playerEntityID,
-        const std::filesystem::path &savePath) const;
+        const std::filesystem::path &savePath,
+        PlayerSaveRevision *expected = nullptr) const;
     // Lower-level compatibility seam used by focused tests and ad-hoc
     // runtime fixtures. Built-in content must use the NpcType overload.
     int CreateMonster(
@@ -298,7 +303,8 @@ private:
     WorldPlayerLoadResult TryRegisterLoadedPlayer(
         PlayerSaveFileLoadResult fileLoadResult,
         const PlayerSaveData &saveData,
-        PlayerReconstructionFunction reconstructPlayer);
+        PlayerReconstructionFunction reconstructPlayer,
+        const std::filesystem::path &recoveryTarget = {});
 
     EntityManager entityManager;
 

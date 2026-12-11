@@ -1,4 +1,5 @@
 #include "GameLaunchOptions.h"
+#include "../Persistence/PlayerSaveSlot.h"
 
 #include <stdexcept>
 #include <string>
@@ -58,13 +59,19 @@ GameLaunchOptions ParseGameLaunchOptions(std::span<const std::string_view> argum
                 throw std::invalid_argument("unknown player profile: " + std::string(profile));
             profileSelected = true;
         }
-        else if (argument == "--world" || argument == "--world-version" || argument == "--save")
+        else if (argument == "--world" || argument == "--world-version" || argument == "--save" ||
+                 argument == "--recover-copy")
         {
             if (i + 1 == arguments.size() || arguments[i + 1].empty() ||
                 arguments[i + 1].starts_with("--"))
                 throw std::invalid_argument("missing path after " + std::string(argument));
             const std::filesystem::path path{arguments[++i]};
-            if (argument == "--world" || argument == "--world-version")
+            if (argument == "--recover-copy")
+            {
+                if (options.recoverySource) throw std::invalid_argument("choose one recovery file");
+                options.recoverySource = path;
+            }
+            else if (argument == "--world" || argument == "--world-version")
             {
                 if (compiledWorld || options.worldSnapshotPath || options.worldVersionManifestPath)
                     throw std::invalid_argument("select exactly one world source");
@@ -81,6 +88,8 @@ GameLaunchOptions ParseGameLaunchOptions(std::span<const std::string_view> argum
         else
             throw std::invalid_argument("unknown argument: " + std::string(argument));
     }
+    if (options.recoverySource && (!options.playerSavePath || options.characterPlaytest || profileSelected))
+        throw std::invalid_argument("--recover-copy requires an explicit new --save path and no creation profile");
     if (options.customCharacter && options.characterPlaytest)
         throw std::invalid_argument("select one character mode");
     if (options.customCharacter && !profileSelected)
@@ -100,6 +109,13 @@ GameLaunchOptions ParseGameLaunchOptions(std::span<const std::string_view> argum
 void ValidateGameLaunchPaths(const GameLaunchOptions &options)
 {
     if (!options.playerSavePath) return;
+    if (options.recoverySource)
+    {
+        auto source = options;
+        source.playerSavePath = PlayerSaveSlot::SourceSlot(*options.recoverySource);
+        source.recoverySource.reset();
+        ValidateGameLaunchPaths(source);
+    }
     std::vector<std::filesystem::path> inputs;
     if (options.worldSnapshotPath) inputs.push_back(*options.worldSnapshotPath);
     if (options.worldVersionManifestPath)
@@ -109,7 +125,7 @@ void ValidateGameLaunchPaths(const GameLaunchOptions &options)
     }
     if (inputs.empty()) return;
     std::error_code error;
-    for (const char *suffix : {"", ".tmp", ".bak", ".look", ".look.pending"})
+    for (const char *suffix : {"", ".tmp", ".bak", ".lock", ".tmp.retained", ".bak.retained", ".look", ".look.pending"})
     {
         if (!options.customCharacter && std::string_view(suffix).starts_with(".look")) continue;
         auto destination = *options.playerSavePath;
@@ -167,6 +183,7 @@ std::string_view GameLaunchUsage()
 {
     return "Usage: GameEngine [--world <snapshot.json> | --world-version <manifest.json> | --compiled-world] "
         "[--save <player.save> | --no-save] [--profile fresh|development] [--character-playtest | --custom-character]\n"
+        "       GameEngine --recover-copy <candidate> --save <unused.save> [--custom-character] [world selection]\n"
         "       GameEngine --help\n"
         "\n"
         "No arguments: use the compiled starter world and normal development save.\n"
@@ -181,6 +198,8 @@ std::string_view GameLaunchUsage()
         "Profiles apply only when creating a character; an existing selected save retains its progress.\n"
         "--character-playtest: try the fitted character with the starting axe, pickaxe and shield. F7 changes trousers.\n"
         "--custom-character: F4 opens appearance. Fresh by default. Use --save for persistent progress and looks.\n"
-        "--save: use the selected player save file.\n"
+        "--save: reserve one player slot for this session. Close the other game if the slot is busy.\n"
+        "--recover-copy: verify one player file (.save, .bak or .tmp), copy to a new slot and exit.\n"
+        "With --custom-character, also try to copy the source slot's saved appearance.\n"
         "--no-save: do not read or write a player save.\n";
 }

@@ -243,7 +243,9 @@ void Graphics::DrawPlayerSaveNotice(Uint64 now)
         playerSaveNotice = PlayerSaveNotice::NONE;
     if (playerSaveNotice == PlayerSaveNotice::NONE) return;
     const bool saved = playerSaveNotice == PlayerSaveNotice::SAVED;
+    const bool conflict = playerSaveNotice == PlayerSaveNotice::CONFLICT;
     const char *text = saved ? "Progress saved" :
+        conflict ? "File changed outside the game. Saving paused." :
         playerSaveNotice == PlayerSaveNotice::CRAFTING_BLOCKED ?
         "Progress not saved. Free bag space or finish crafting." :
         "Progress not saved. Check save folder / disk space.";
@@ -256,7 +258,8 @@ void Graphics::DrawPlayerSaveNotice(Uint64 now)
     SDL_SetRenderDrawColor(renderer, saved ? 115 : 245, saved ? 205 : 190, saved ? 130 : 74, 255);
     SDL_RenderRect(renderer, &bounds);
     SDL_RenderDebugText(renderer, bounds.x + 10, bounds.y + 10, text);
-    if (!saved) SDL_RenderDebugText(renderer, bounds.x + 10, bounds.y + 28, "Retrying automatically every 10 seconds.");
+    if (!saved) SDL_RenderDebugText(renderer, bounds.x + 10, bounds.y + 28,
+        conflict ? "Close the game to save a separate copy." : "Retrying automatically every 10 seconds.");
 }
 
 void Graphics::DrawProgressionFeedback()
@@ -1743,6 +1746,40 @@ SDL_MessageBoxData Graphics::GetSaveFailureMessage() const
         "Return to the game to finish crafting or retry saving.\n"
         "Exit without saving discards progress since your last successful save.",
         2, buttons, nullptr};
+}
+
+Graphics::StartupChoice Graphics::ChooseSaveStartup(const std::string &problem) const
+{
+    static const SDL_MessageBoxButtonData buttons[]{
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Exit"},
+        {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Retry"},
+        {0, 2, "Try without saving"}};
+    const SDL_MessageBoxData message{SDL_MESSAGEBOX_ERROR, window, "Cannot open character",
+        problem.c_str(), 3, buttons, nullptr};
+    int selected = 0;
+    if (!SDL_ShowMessageBox(&message, &selected)) return StartupChoice::EXIT;
+    return selected == 1 ? StartupChoice::RETRY : selected == 2 ? StartupChoice::TEMPORARY : StartupChoice::EXIT;
+}
+
+Graphics::ConflictChoice Graphics::ChooseSaveConflict(const std::filesystem::path &destination) const
+{
+    static const SDL_MessageBoxButtonData buttons[]{
+        {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Return to game"},
+        {0, 1, "Exit without saving"}, {0, 2, "Save a copy and exit"}};
+    const std::string text = "The original player file changed. This session cannot overwrite it.\n\n"
+        "Save your current progress to a new file and exit?\n" + destination.string() +
+        "\nAppearance stays with the original slot. An existing copy will never be overwritten.";
+    const SDL_MessageBoxData message{SDL_MESSAGEBOX_WARNING, window, "Progress changed on disk",
+        text.c_str(), 3, buttons, nullptr};
+    int selected = 0;
+    if (!SDL_ShowMessageBox(&message, &selected)) return ConflictChoice::RETURN;
+    return selected == 1 ? ConflictChoice::DISCARD :
+        selected == 2 ? ConflictChoice::COPY : ConflictChoice::RETURN;
+}
+
+void Graphics::ShowSaveProblem(const std::string &message) const
+{
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Copy could not be saved", message.c_str(), window);
 }
 
 bool Graphics::ConfirmExitWithoutSaving()

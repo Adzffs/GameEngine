@@ -180,13 +180,15 @@ int main()
         Engine engine(configuration);
         test.Expect(EngineTestAccess::InitializeWorldForRun(engine),
                     "Shutdown-failure Engine fixture initializes");
-        std::ofstream(parent, std::ios::binary) << "regular file";
+        auto obstacle = path;
+        obstacle += ".tmp";
+        std::filesystem::create_directory(obstacle);
         test.Expect(!EngineTestAccess::FinalizeWorldAfterRun(engine),
                     "Engine finalization surfaces shutdown failure");
         test.Expect(EngineTestAccess::GetLifecycle(engine)->GetState() ==
                         WorldPlayerPersistenceLifecycleState::ACTIVE,
                     "Failed Engine shutdown remains retryable");
-        std::filesystem::remove(parent);
+        std::filesystem::remove(obstacle);
         test.Expect(EngineTestAccess::FinalizeWorldAfterRun(engine),
                     "Engine shutdown succeeds after correcting path failure");
     }
@@ -232,6 +234,12 @@ int main()
         EngineTestAccess::Update(engine, start + 130s);
         test.Expect(EngineTestAccess::Notice(engine) == Graphics::PlayerSaveNotice::SAVED,
                     "Successful retry clears the persistent failure warning");
+
+        std::ofstream(path, std::ios::binary) << "changed elsewhere";
+        EngineTestAccess::Update(engine, start + 190s);
+        test.Expect(EngineTestAccess::Notice(engine) == Graphics::PlayerSaveNotice::CONFLICT &&
+                    !EngineTestAccess::FinalizeWorldAfterRun(engine) && ReadBytes(path) == "changed elsewhere",
+                    "External changes pause autosaving and prevent shutdown from overwriting progress");
 
         Engine temporary;
         test.Expect(EngineTestAccess::InitializeWorldForRun(temporary, start), "Temporary Engine starts");

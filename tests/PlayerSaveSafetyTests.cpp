@@ -1,0 +1,147 @@
+#include "TestSupport.h"
+#include "../src/Persistence/WorldPlayerPersistenceLifecycle.h"
+#include "../src/Player/Player.h"
+#include "../src/World/World.h"
+
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <string>
+
+namespace fs = std::filesystem;
+using namespace std::chrono_literals;
+using Lifecycle = WorldPlayerPersistenceLifecycle;
+using Issue = WorldPlayerPersistenceLifecycleIssueCode;
+
+namespace
+{
+    struct Fixture
+    {
+        fs::path path = fs::temp_directory_path() /
+            ("embervale slots " + std::to_string(Lifecycle::Clock::now().time_since_epoch().count()));
+        Fixture() { fs::create_directories(path); }
+        ~Fixture() { std::error_code error; fs::remove_all(path, error); }
+    };
+
+    std::string Bytes(const fs::path &path)
+    {
+        std::ifstream in(path, std::ios::binary);
+        return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    }
+
+    int Probe(const std::string &command, const fs::path &path)
+    {
+        World world;
+        Lifecycle owner(path, PlayerInitializationMode::EMPTY);
+        const Lifecycle::TimePoint start{};
+        const auto opened = owner.Start(world, start);
+        if (command == "busy")
+            return opened.Contains(Issue::SLOT_BUSY) && world.GetEntityByID(4) == nullptr &&
+                owner.PollAutosave(world, start + 1h).status == PlayerAutosaveStatus::INACTIVE &&
+                !owner.Shutdown(world).IsSuccess() ? 0 : 2;
+        if (!opened.IsSuccess()) return 3;
+        auto *player = dynamic_cast<Player *>(world.GetEntityByID(opened.GetPlayerEntityID()));
+        if (!player) return 4;
+        if (command == "verify")
+            return opened.WasLoadedFromFile() && player->GetInventory().GetItemAmount(ItemType::COINS) == 71 ? 0 : 5;
+        player->GetInventory().AddItem(ItemType::COINS, 71);
+        if (command == "seed") return owner.Shutdown(world).IsSuccess() ? 0 : 6;
+        if (command != "hold") return 7;
+        std::cout << "reserved" << std::endl;
+        if (std::cin.get() != 's') return 8;
+        world.Update();
+        if (owner.PollAutosave(world, start + 60s).status != PlayerAutosaveStatus::SAVED) return 9;
+        std::cout << "checkpoint" << std::endl;
+        if (std::cin.get() != 'q') return 10;
+        return owner.Shutdown(world).IsSuccess() ? 0 : 11;
+    }
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3) return Probe(argv[1], argv[2]);
+    TestContext test;
+    Fixture fixture;
+    const auto root = fixture.path;
+    const auto seed = root / "original.save";
+    test.Expect(Probe("seed", seed) == 0, "seed a canonical character");
+    const auto original = Bytes(seed);
+    const Lifecycle::TimePoint start{};
+    for (const std::string change : {"created", "deleted", "edited"})
+    {
+        const auto path = root / (change + ".save");
+        if (change != "created") fs::copy_file(seed, path);
+        World world;
+        Lifecycle owner(path, PlayerInitializationMode::EMPTY);
+        const auto opened = owner.Start(world, start);
+        test.Expect(opened.IsSuccess(), "start owner for " + change);
+        if (!opened.IsSuccess()) continue;
+        if (change == "deleted") fs::remove(path);
+        else if (change == "created") fs::copy_file(seed, path);
+        else
+        {
+            auto changed = original;
+            const auto at = changed.find("position_x=0");
+            if (at == std::string::npos) return 12;
+            changed[at + 11] = '1';
+            std::ofstream(path, std::ios::binary) << changed;
+            test.Expect(PlayerSaveFileStore::Inspect(path).IsSuccess(), "external change is another valid save");
+        }
+        const auto before = Bytes(path);
+        std::ofstream(path.string() + ".tmp", std::ios::binary) << "unknown";
+        const auto result = owner.PollAutosave(world, start + 60s);
+        test.Expect(result.status == PlayerAutosaveStatus::FAILED && result.operation &&
+                    result.operation->Contains(Issue::SAVE_CONFLICT) && owner.HasConflict(),
+                    "detect external file " + change + " before touching sidecars");
+        test.Expect(owner.PollAutosave(world, start + 1h).status == PlayerAutosaveStatus::INACTIVE &&
+                    !owner.SaveNow(world).IsSuccess() && !owner.Shutdown(world).IsSuccess() &&
+                    Bytes(path) == before && fs::exists(path) == (change != "deleted") &&
+                    Bytes(path.string() + ".tmp") == "unknown", "no stale retry or shutdown write");
+        test.Expect(Probe("busy", path) == 0, "conflicted session still owns the slot");
+        test.Expect(!owner.SaveCopyAndClose(world, seed) && Bytes(seed) == original,
+                    "save a copy refuses existing progress");
+        const auto copy = root / (change + "-new.save");
+        test.Expect(owner.SaveCopyAndClose(world, copy) && PlayerSaveFileStore::Inspect(copy).IsSuccess() &&
+                    Bytes(path) == before && fs::exists(path) == (change != "deleted"),
+                    "copy current progress without touching the changed path");
+        PlayerSaveSlot released;
+        test.Expect(released.Acquire(path) == PlayerSaveSlot::Claim::ACQUIRED,
+                    "verified live copy releases original session");
+    }
+
+    for (auto suffix : {".look", ".look.pending", ".tmp.retained", ".bak.retained"})
+    {
+        const auto path = root / (std::string("orphan") + suffix + ".save");
+        std::ofstream(path.string() + suffix) << "orphan evidence";
+        World world;
+        Lifecycle owner(path);
+        test.Expect(!owner.Start(world).IsSuccess() && !fs::exists(path) &&
+                    Bytes(path.string() + suffix) == "orphan evidence", "orphan cannot start unrelated character");
+        PlayerSaveSlot retry;
+        test.Expect(retry.Acquire(path) == PlayerSaveSlot::Claim::ACQUIRED, "failed startup releases lock");
+    }
+
+    for (auto suffix : {".tmp", ".BAK", ".look", ".look.pending", ".lock", ".tmp.retained"})
+    {
+        PlayerSaveSlot alias;
+        test.Expect(alias.Acquire(seed.string() + suffix) == PlayerSaveSlot::Claim::UNAVAILABLE,
+                    "cannot play directly on a reserved sidecar path");
+    }
+    const auto unknown = root / "unrecognised.save";
+    std::ofstream(unknown.string() + ".lock") << "unrelated lock";
+    World world;
+    Lifecycle refused(unknown);
+    test.Expect(refused.Start(world).Contains(Issue::SLOT_UNAVAILABLE) &&
+                Bytes(unknown.string() + ".lock") == "unrelated lock", "do not truncate an unknown lock");
+    const auto linked = root / "linked.save";
+    std::error_code error;
+    fs::create_hard_link(seed, linked, error);
+    if (!error)
+    {
+        Lifecycle link(linked);
+        test.Expect(!link.Start(world).IsSuccess() && Bytes(linked) == original, "reject a hardlinked player");
+    }
+    return test.Finish();
+}

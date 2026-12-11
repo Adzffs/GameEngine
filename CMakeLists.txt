@@ -71,6 +71,7 @@ set(GAMEENGINE_CORE_SOURCES
     src/Persistence/PersistenceTokenCodec.cpp
     src/Persistence/PlayerSaveTextCodec.cpp
     src/Persistence/PlayerSaveFileStore.cpp
+    src/Persistence/PlayerSaveSlot.cpp
     src/Persistence/WorldPlayerPersistenceLifecycle.cpp
     src/NPC/NPC.cpp
     src/NPC/NpcDefinitionDatabase.cpp
@@ -599,7 +600,25 @@ if(BUILD_TESTING)
     add_gameengine_headless_test(WorldPlayerPersistenceTests tests/WorldPlayerPersistenceTests.cpp)
     add_gameengine_headless_test(WorldPlayerPersistenceLifecycleTests tests/WorldPlayerPersistenceLifecycleTests.cpp)
     add_gameengine_headless_test(PlayerAutosaveTests tests/PlayerAutosaveTests.cpp)
+    add_gameengine_headless_test(PlayerSaveSafetyTests tests/PlayerSaveSafetyTests.cpp)
     if(Python3_Interpreter_FOUND)
+        add_executable(PlayerSaveCrashProbe tests/PlayerSaveCrashProbe.cpp src/Persistence/PlayerSaveFileStore.cpp)
+        target_compile_definitions(PlayerSaveCrashProbe PRIVATE GAMEENGINE_PLAYER_SAVE_CRASH_TEST)
+        target_link_libraries(PlayerSaveCrashProbe PRIVATE GameEngineCore)
+        add_test(NAME PlayerSaveCrashTests COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/PlayerSaveCrashTests.py"
+            "$<TARGET_FILE:PlayerSaveCrashProbe>")
+        set_tests_properties(PlayerSaveCrashTests PROPERTIES LABELS "headless" TIMEOUT 60)
+        add_test(NAME PlayerSaveOwnershipTests COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/PlayerSaveOwnershipTests.py"
+            "$<TARGET_FILE:PlayerSaveSafetyTests>")
+        set_tests_properties(PlayerSaveOwnershipTests PROPERTIES LABELS "headless" TIMEOUT 45)
+        if(GAMEENGINE_BUILD_CLIENT)
+            add_test(NAME PlayerSaveRecoveryCliTests COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/PlayerSaveRecoveryCliTests.py"
+                "$<TARGET_FILE:GameEngine>" "$<TARGET_FILE:PlayerSaveSafetyTests>")
+            set_tests_properties(PlayerSaveRecoveryCliTests PROPERTIES LABELS "client" TIMEOUT 45)
+        endif()
         add_test(NAME PlayerAutosaveInterruptionTests COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/PlayerAutosaveInterruptionTests.py"
             "$<TARGET_FILE:PlayerAutosaveTests>")

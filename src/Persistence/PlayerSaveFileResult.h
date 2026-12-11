@@ -21,8 +21,8 @@ enum class PlayerSaveFileIssueCode
     TEMP_CLOSE_FAILED, TEMP_VERIFY_OPEN_FAILED, TEMP_VERIFY_READ_FAILED, TEMP_VERIFY_MISMATCH,
     BACKUP_REMOVE_FAILED, TARGET_TO_BACKUP_FAILED, TEMP_TO_TARGET_FAILED, ROLLBACK_FAILED,
     FILE_NOT_FOUND, FILE_OPEN_FAILED, FILE_TOO_LARGE, FILE_READ_FAILED, DECODE_FAILED,
-    RECOVERY_BACKUP_RESTORE_FAILED, RECOVERY_TEMP_PROMOTION_FAILED,
-    RECOVERY_INVALID_TEMP_DISCARDED, STALE_TEMP_CLEANUP_FAILED, STALE_BACKUP_CLEANUP_FAILED
+    RECOVERY_BACKUP_RESTORE_FAILED, RECOVERY_REQUIRED, RECOVERY_RETAINED,
+    STALE_TEMP_CLEANUP_FAILED, STALE_BACKUP_CLEANUP_FAILED, SAVE_CONFLICT
 };
 
 struct PlayerSaveFileIssue
@@ -72,11 +72,16 @@ public:
     void SetNotFound();
     void SetFailure();
     void SetDecodeFailure(PlayerSaveTextDecodeResult decodeResult);
-    void SetLoaded(PlayerSaveData saveData, PlayerSaveTextDecodeResult decodeResult);
+    void SetLoaded(PlayerSaveData saveData, PlayerSaveTextDecodeResult decodeResult, std::string bytes);
+    const std::string &SourceBytes() const { return sourceBytes; }
+    bool FromBackup() const { return fromBackup; }
+    void SelectBackup() { fromBackup = true; }
 
 private:
     PlayerSaveFileLoadStatus status = PlayerSaveFileLoadStatus::FAILURE;
     std::optional<PlayerSaveData> saveData;
     std::vector<PlayerSaveFileIssue> issues;
     std::optional<PlayerSaveTextDecodeResult> decodeResult;
+    std::string sourceBytes;
+    bool fromBackup = false;
 };

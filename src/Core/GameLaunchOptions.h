@@ -14,6 +14,7 @@ struct GameLaunchOptions
     std::optional<std::filesystem::path> worldSnapshotPath;
     std::optional<std::filesystem::path> worldVersionManifestPath;
     std::optional<std::filesystem::path> playerSavePath;
+    std::optional<std::filesystem::path> recoverySource;
     PlayerInitializationMode newPlayerMode = PlayerInitializationMode::DEVELOPMENT_DEFAULTS;
 };
 

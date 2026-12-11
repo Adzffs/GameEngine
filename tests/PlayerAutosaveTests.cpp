@@ -85,8 +85,8 @@ int main(int argc, char **argv)
         auto &player = Actor(world, loaded.GetPlayerEntityID());
         player.GetInventory().AddItem(ItemType::COINS, 10);
         test.Expect(lifecycle.PollAutosave(world, start + 59999ms).status == Status::NOT_DUE &&
-                    !std::filesystem::exists(path.parent_path()),
-            "First minute creates no directory, sidecar or save");
+                    !std::filesystem::exists(path) && std::filesystem::exists(path.string() + ".lock"),
+            "First minute reserves the slot without writing progress");
         world.Update();
         test.Expect(lifecycle.PollAutosave(world, start + 60s).status == Status::SAVED &&
                     SavedCoins(path) == 10,

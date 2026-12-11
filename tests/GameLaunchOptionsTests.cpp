@@ -26,6 +26,13 @@ namespace
 int main()
 {
     TestContext test;
+    const auto recovery = Parse({"--recover-copy", "old.save.tmp", "--save", "new.save", "--custom-character"});
+    test.Expect(recovery.recoverySource == "old.save.tmp" && recovery.playerSavePath == "new.save",
+                "explicit recovery source and destination");
+    Reject(test, {"--recover-copy", "p.save"}, "no default destination for recovery");
+    Reject(test, {"--recover-copy", "p.save", "--no-save"}, "temporary launch cannot recover");
+    Reject(test, {"--recover-copy", "a", "--recover-copy", "b", "--save", "c"}, "one recovery source");
+    Reject(test, {"--recover-copy", "a", "--save", "b", "--profile", "fresh"}, "no implicit creation");
     const auto normal = Parse({});
     test.Expect(!normal.worldSnapshotPath, "normal startup uses compiled world");
     test.Expect(normal.playerSavePath == std::filesystem::path{"saves/development-player.save"},
@@ -97,6 +104,9 @@ int main()
     test.Expect(blocked, "Appearance file cannot overwrite the selected world");
     rejectPaths(world, world, "save cannot overwrite selected content");
     rejectPaths(world, directory / "nested/../world.json", "normalized alias is rejected");
+    for (auto suffix : {".lock", ".tmp.retained", ".bak.retained"})
+        rejectPaths(directory / (std::string("player.save") + suffix), directory / "player.save",
+                    "save reservation and retained files cannot alias world content");
     rejectPaths(directory / "player.save.tmp", directory / "player.save",
         "save temporary sidecar cannot alias content even before it exists");
     rejectPaths(directory / "player.save.bak", directory / "player.save",

@@ -68,14 +68,22 @@ bool Engine::InitializeWorldForRun(Clock::TimePoint now)
             playerPersistenceLifecycle->Start(world, now);
         if (!result.IsSuccess())
         {
+            const auto &fileIssues = result.GetWorldLoadResult().GetFileLoadResult().GetIssues();
+            startupSaveError = fileIssues.empty() ? result.GetIssues().front().message : fileIssues.back().message;
+            startupSaveError += "\n\n" + playerPersistenceLifecycle->GetSavePath().string();
             Logger::Error(
-                "Development Player persistence startup failed"
+                startupSaveError + " | Player persistence startup failed"
                 " | path=" + playerPersistenceLifecycle->GetSavePath().string() +
                 " | lifecycleIssues=" + std::to_string(result.GetIssues().size()) +
                 " | worldIssues=" +
                 std::to_string(result.GetWorldLoadResult().GetIssues().size()));
             return false;
         }
+        const auto &file = result.GetWorldLoadResult().GetFileLoadResult();
+        if (file.FromBackup()) Logger::Info("Verified and restored the committed player backup");
+        for (const auto &issue : file.GetIssues())
+            if (issue.code != PlayerSaveFileIssueCode::FILE_NOT_FOUND)
+                Logger::Warn(issue.message + " | " + issue.path.string());
         playerID = result.GetPlayerEntityID();
         createdNew = result.WasCreatedNew();
         Logger::Info(
@@ -134,7 +142,18 @@ void Engine::AddDevelopmentEquipment()
 bool Engine::Run()
 {
     if (!graphics.Initialize()) return false;
-    if (!InitializeWorldForRun()) return false;
+    while (!InitializeWorldForRun())
+    {
+        if (!playerPersistenceLifecycle || startupSaveError.empty()) return false;
+        const auto choice = graphics.ChooseSaveStartup(startupSaveError);
+        if (choice == Graphics::StartupChoice::EXIT) return false;
+        if (choice == Graphics::StartupChoice::TEMPORARY)
+            playerPersistenceLifecycle.reset();
+        else
+            playerPersistenceLifecycle = std::make_unique<WorldPlayerPersistenceLifecycle>(
+                playerPersistenceLifecycle->GetSavePath(), newPlayerMode);
+        startupSaveError.clear();
+    }
     if (characterPlaytest || customCharacter)
     {
         std::optional<std::filesystem::path> profile;
@@ -154,7 +173,25 @@ bool Engine::Run()
         if (!running)
         {
             const bool finalized = FinalizeWorldAfterRun();
-            if (finalized || graphics.ConfirmExitWithoutSaving())
+            if (!finalized && playerPersistenceLifecycle && playerPersistenceLifecycle->HasConflict())
+            {
+                auto copy = playerPersistenceLifecycle->GetSavePath();
+                copy += ".recovered.save";
+                const auto choice = graphics.ChooseSaveConflict(copy);
+                if (choice == Graphics::ConflictChoice::DISCARD) return false;
+                if (choice == Graphics::ConflictChoice::COPY)
+                {
+                    if (playerPersistenceLifecycle->SaveCopyAndClose(world, copy))
+                    {
+                        Logger::Info("Verified a separate player copy | " + copy.string());
+                        return true;
+                    }
+                    graphics.ShowSaveProblem("Check free space, crafting items and the destination. "
+                        "Move any previous copy to safety before retrying.\n" + copy.string());
+                }
+                graphics.SetPlayerSaveNotice(Graphics::PlayerSaveNotice::CONFLICT);
+            }
+            else if (finalized || graphics.ConfirmExitWithoutSaving())
             {
                 Logger::Info("Server stopped");
                 return finalized;
@@ -782,6 +819,11 @@ void Engine::Update(Clock::TimePoint now)
             graphics.SetPlayerSaveNotice(Graphics::PlayerSaveNotice::SAVED);
             if (autosaveWarningActive) Logger::Info("Player autosave recovered; progress saved");
             autosaveWarningActive = false;
+        }
+        else if (checkpoint.status == PlayerAutosaveStatus::FAILED && playerPersistenceLifecycle->HasConflict())
+        {
+            graphics.SetPlayerSaveNotice(Graphics::PlayerSaveNotice::CONFLICT);
+            Logger::Warn("Player save changed on disk. Autosave paused. Close to save a separate copy.");
         }
         else if (checkpoint.status == PlayerAutosaveStatus::FAILED)
         {
