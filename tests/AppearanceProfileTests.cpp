@@ -3,6 +3,7 @@
 #include <chrono>
 #include <fstream>
 #include <string>
+#include <system_error>
 
 namespace fs = std::filesystem;
 
@@ -51,6 +52,70 @@ int main()
         t.Expect(invalid.ReadOnly() && invalid.Current() == CharacterAppearance{} &&
                  !invalid.Apply(chosen) && read(look) == bad, "Preserve corrupt and future profiles");
     }
+    // Presence is part of the observed revision, even when the look is all zeros.
+    fs::remove(look);
+    AppearanceProfile missing(save), creator(save);
+    t.Expect(creator.Apply({}), "Create a valid default look externally");
+    const auto defaultBytes = read(look);
+    t.Expect(!missing.Apply(chosen) && missing.Current() == CharacterAppearance{} &&
+             read(look) == defaultBytes && !fs::exists(staging), "Absent snapshot rejects external creation");
+    AppearanceProfile deleted(save);
+    fs::remove(look);
+    t.Expect(!deleted.Apply(chosen) && deleted.Current() == CharacterAppearance{} &&
+             !fs::exists(look) && !fs::exists(staging), "Present snapshot rejects external deletion");
+
+    AppearanceProfile beforeDirectory(save);
+    fs::create_directory(look);
+    const auto marker = look / "keep";
+    std::ofstream(marker) << "not a cosmetic profile";
+    AppearanceProfile directory(save);
+    t.Expect(directory.ReadOnly() && !directory.Apply(chosen) && !beforeDirectory.Apply(chosen) &&
+             read(marker) == "not a cosmetic profile" && !fs::exists(staging), "Reject directory replacement without cleanup of foreign files");
+    fs::remove(marker);
+    fs::remove(look);
+
+    const auto foreign = root / "foreign.look";
+    std::ofstream(foreign, std::ios::binary) << defaultBytes;
+    std::error_code linkError;
+    AppearanceProfile beforeHardLink(save);
+    fs::create_hard_link(foreign, look, linkError);
+    if (!linkError)
+    {
+        AppearanceProfile linked(save);
+        t.Expect(linked.ReadOnly() && !linked.Apply(chosen) && !beforeHardLink.Apply(chosen) &&
+                 fs::equivalent(foreign, look) && read(foreign) == defaultBytes && !fs::exists(staging),
+                 "Reject hard-linked cosmetic targets without changing either name");
+        fs::remove(look);
+    }
+    else std::cout << "[SKIP] Hard-link fixture unavailable: " << linkError.message() << '\n';
+
+    linkError.clear();
+    AppearanceProfile beforeSymlink(save);
+    fs::create_symlink(foreign, look, linkError);
+    if (!linkError)
+    {
+        AppearanceProfile linked(save);
+        t.Expect(linked.ReadOnly() && !linked.Apply(chosen) && !beforeSymlink.Apply(chosen) &&
+                 fs::is_symlink(look) && read(foreign) == defaultBytes && !fs::exists(staging),
+                 "Reject symbolic cosmetic targets without changing the target");
+        fs::remove(look);
+        const auto absent = root / "absent.look";
+        AppearanceProfile beforeDangling(save);
+        fs::create_symlink(absent, look, linkError);
+        if (!linkError)
+        {
+            AppearanceProfile dangling(save);
+            t.Expect(dangling.ReadOnly() && !dangling.Apply(chosen) && !beforeDangling.Apply(chosen) &&
+                     fs::is_symlink(look) && !fs::exists(absent) && !fs::exists(staging), "Reject dangling symbolic targets");
+            fs::remove(look);
+        }
+        else std::cout << "[SKIP] Dangling-link fixture unavailable: " << linkError.message() << '\n';
+    }
+    else std::cout << "[SKIP] Symbolic-link fixture unavailable: " << linkError.message() << '\n';
+    fs::remove(foreign);
+    AppearanceProfile reopened(save);
+    t.Expect(reopened.Apply(other) && AppearanceProfile(save).Current() == other &&
+             !fs::exists(staging), "Fresh profile can save after external conflicts are resolved");
     t.Expect(read(save) == "unchanged gameplay bytes", "Never write player save");
     fs::remove(look);
     fs::remove(save);
