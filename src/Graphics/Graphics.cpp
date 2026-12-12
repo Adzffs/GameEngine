@@ -2852,7 +2852,7 @@ void Graphics::DrawMinimap(
     SDL_RenderRect(renderer, &panel);
     SDL_SetRenderDrawColor(renderer, 235, 225, 202, 255);
     SDL_RenderDebugText(renderer, panel.x + 10.0f, panel.y + 10.0f,
-        "AREA MAP — CLICK TO WALK");
+        "AREA MAP - CLICK TO WALK");
 
     for (int localY = 0; localY < rows; ++localY)
     {
@@ -4905,7 +4905,8 @@ Graphics::SidePanelLayout Graphics::GetSidePanelLayout() const
     {
         layout.tabBounds[index] = SDL_FRect{
             layout.panelBounds.x + static_cast<float>(index) * (tabWidth + tabGap),
-            layout.panelBounds.y - tabHeight - tabOffset,
+            sidePanelOpen ? layout.panelBounds.y - tabHeight - tabOffset
+                          : static_cast<float>(WindowHeight) - panelMargin - tabHeight - tabOffset,
             tabWidth,
             tabHeight};
     }
@@ -5324,7 +5325,11 @@ void Graphics::DrawWorldHud(const Player &player,
 {
     const float healthRatio = CalculateHealthRatio(
         player.GetCurrentHealth(), player.GetMaximumHealth());
-    const SDL_FRect panel{18.0f, 18.0f, 190.0f, 52.0f};
+    const std::string hp = "HP " + std::to_string(player.GetCurrentHealth()) +
+        "/" + std::to_string(player.GetMaximumHealth());
+    // SDL debug text uses eight-pixel cells at the default render scale.
+    const float panelWidth = std::max(190.0f, 125.0f + 8.0f * static_cast<float>(hp.size()) + 12.0f);
+    const SDL_FRect panel{18.0f, 18.0f, panelWidth, 52.0f};
     SDL_SetRenderDrawColor(renderer, 20, 24, 28, 225);
     SDL_RenderFillRect(renderer, &panel);
     SDL_SetRenderDrawColor(renderer, 164, 139, 87, 255);
@@ -5342,8 +5347,6 @@ void Graphics::DrawWorldHud(const Player &player,
         healthRatio < 0.30f ? 45 : 63, 255);
     SDL_RenderFillRect(renderer, &barFill);
     SDL_SetRenderDrawColor(renderer, 235, 225, 202, 255);
-    const std::string hp = "HP " + std::to_string(player.GetCurrentHealth()) +
-        "/" + std::to_string(player.GetMaximumHealth());
     SDL_RenderDebugText(renderer, 143.0f, 30.0f, hp.c_str());
 
     const std::string run = std::string(player.IsRunningEnabled() ? "RUN " : "WALK ") +
