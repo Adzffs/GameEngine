@@ -1,5 +1,7 @@
 """Package the Windows UCRT64 River Crossing client in a fresh directory."""
 import argparse
+import json
+import os
 from hashlib import sha256
 from pathlib import Path
 import re
@@ -68,6 +70,78 @@ def launcher(options):
             '  pause\n  exit /b 1\n)\n').replace('\n', '\r\n').encode('ascii')
 
 
+# Match the named CMake runtime batches; never sweep up historical art.
+WORLD_BATCHES = ('forest', 'cast', 'environment', 'service', 'building',
+                 'variation', 'woodcutting', 'mining', 'melee')
+AUDIO_NAMES = ('wood-1', 'wood-2', 'stone-1', 'stone-2', 'swing-1',
+               'heavy-swing-1', 'hit-1', 'hit-2', 'block-1', 'miss-1',
+               'gather-1', 'craft-1', 'equip-1', 'inventory-1', 'eat-1')
+FACINGS = ('south', 'west', 'east', 'north', 'south-west', 'south-east',
+           'north-west', 'north-east')
+
+
+def expected_runtime_assets(root):
+    """Resolve the selected manifests, including the south layer's shared files."""
+    root = root.resolve()
+    assets = root / 'assets/embervale'
+    expected = set()
+
+    def add(folder, name, boundary, suffix):
+        path = Path(os.path.normpath(folder / name))
+        if (not path.is_relative_to(boundary) or path.suffix != suffix
+                or not path.resolve().is_relative_to(boundary.resolve())
+                or path.is_symlink() or not path.is_file()):
+            raise RuntimeError(f'Invalid runtime asset: {path}')
+        relative = path.relative_to(root)
+        if relative in expected:
+            raise RuntimeError(f'Duplicate runtime asset: {relative}')
+        expected.add(relative)
+
+    for batch in WORLD_BATCHES:
+        folder = assets / (batch + '-pilot')
+        manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+        for image in manifest['images'].values():
+            add(folder, image['image'], folder, '.png')
+    for name in AUDIO_NAMES:
+        folder = assets / 'audio-pilot'
+        add(folder, name + '.wav', folder, '.wav')
+    if len(expected) != 47:
+        raise RuntimeError('Expected 47 world/audio assets; review the package contract.')
+    character = assets / 'custom-character-pilot'
+    for facing in FACINGS:
+        folder = character / 'revisions' / (
+            'shoulder-crest-v6' if facing == 'south' else facing + '-walk-v1')
+        manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+        for name in (manifest['body'], manifest['tunic'],
+                     manifest['pants_variants']['full']['layer'],
+                     manifest['pants_variants']['knee']['layer']):
+            add(folder, name, character, '.png')
+    add(character, 'held-items/shapes.png', character, '.png')
+    if len(expected) != 80:
+        raise RuntimeError('Expected 80 runtime assets; review the package contract.')
+    return expected
+
+
+def checked_build_assets(build, root):
+    expected = expected_runtime_assets(root)
+    actual = set()
+    for path in (build / 'assets/embervale').rglob('*'):
+        if path.is_symlink():
+            raise RuntimeError(f'Unexpected symlink in build assets: {path}')
+        if path.is_file():
+            actual.add(path.relative_to(build))
+    missing, extra = expected - actual, actual - expected
+    if missing or extra:
+        raise RuntimeError(
+            'Unexpected runtime asset set; use a clean build. '
+            f'Missing: {sorted(p.as_posix() for p in missing)}; '
+            f'Extra: {sorted(p.as_posix() for p in extra)}')
+    for relative in sorted(expected):
+        if (build / relative).read_bytes() != (root / relative).read_bytes():
+            raise RuntimeError(f'Output differs from source: {relative}')
+    return sorted(expected)
+
+
 def package(build, prefix, output):
     if output.exists():
         raise FileExistsError(output)
@@ -77,16 +151,10 @@ def package(build, prefix, output):
         stage.mkdir()
         shutil.copy2(build / 'GameEngine.exe', stage)
         # Copy compiled art and sound only. No saves, editor drafts or logs.
-        files = [p for p in (build / 'assets/embervale').rglob('*') if p.is_file()]
-        if len(files) != 80 or any(p.suffix not in ('.wav', '.png') or p.is_symlink() for p in files):
-            raise RuntimeError('Expected exactly 47 world/audio files and 33 fitted layers. Use a clean build.')
-        for source in files:
-            relative = source.relative_to(build)
-            if source.read_bytes() != (ROOT / relative).read_bytes():
-                raise RuntimeError(f'Output differs from source: {relative}')
+        for relative in checked_build_assets(build, ROOT):
             target = stage / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
+            shutil.copy2(build / relative, target)
         (stage / WORLD.parent).mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / WORLD, stage / WORLD)
         (stage / 'Embervale.playtest').write_bytes(b'River Crossing\r\n')
@@ -109,7 +177,6 @@ def package(build, prefix, output):
                     shutil.copy2(dlls / name, stage)
                     pending.append(stage / name)
                 elif not name.lower().startswith(('api-ms-', 'ext-ms-')):
-                    import os
                     if not (Path(os.environ['SystemRoot']) / 'System32' / name).is_file():
                         raise RuntimeError(f'Missing dependency: {name}')
         for name in ('SDL3', 'gcc-libs', 'libwinpthread', 'zlib'):
