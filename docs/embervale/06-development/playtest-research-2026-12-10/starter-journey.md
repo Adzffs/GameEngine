@@ -90,4 +90,48 @@ The [reward table](../../../../src/Reward/DevelopmentRewardTables.cpp) guarantee
 
 **Pass conditions.** Repeat the three cases with every ore outcome, stack variations, a bag change during combat and a cancelled attempt. Check UI text, inventory delta, ground count and the next tutorial objective independently. If recovery is added, replay the same claim after a crash, death and reload. Total awarded items must equal the single committed roll.
 
+## 12 December follow-up — story-chain source audit (J4)
+
+**Status:** source candidate against [PR 50's reviewed baseline](https://github.com/Adzffs/GameEngine/commit/aad4cfaa9417199308292e3c44545c8e47769544). Parent milestone: [issue 52](https://github.com/Adzffs/GameEngine/issues/52), roadmap order 2 / GAME-005 and GAME-007. This does not close J1–J3, verify the final Windows package or supersede the separate C1 experiment. No lore from the unapproved worldbuilding proposal is assumed.
+
+### Existing journey after the first equipment upgrade
+
+The following is a source inventory, not an executed story playthrough. Locations are authored homes or station tiles in the [schema-4 map](../../../../content/worlds/river-crossing.blockout.json), not guaranteed live positions or interaction tiles. All quest counts, prerequisites and rewards were checked against the [quest definitions](../../../../src/Quest/QuestDefinitionDatabase.cpp), [quest event rules](../../../../src/Quest/QuestSystem.cpp) and [recipe definitions](../../../../src/Recipe/RecipeDatabase.cpp).
+
+| Stage | Objective and reward | Authored route and design risk |
+|---|---|---|
+| Tutorial return | Gather 10 normal Logs after acceptance and claim 10 coins; a live return conversation is still needed if previously paid. Mining Basics separately gives 10 coins for 5 Copper. | Mara (14,25), normal tree cluster in the southwest, bank (33,27). The short sword route needs just one normal Log and three of each ore, so equipment readiness is not quest completion. |
+| Tracks in the Ash | Accept from Mara, speak to Sera, return to Mara for 15 coins. | Mara (14,25) to Sera (80,24) and back, a west/east return trip. This is a candidate narrative introduction or recovery source, not repeatable funding. |
+| Shield or Shelter | After Tracks is paid, accept from Torren and craft a new shield (6 Wooden planks). Claim either 25 coins from Torren or 3 Cooked meat from Nessa. | Torren (70,51), table (73,50), Nessa (16,51). A shield already made for the prepared tutorial cannot count retroactively. Avoid sending the player across the river for wood they already own. |
+| Fangs at the Gate | After either Shield reward, accept from Sera; defeat 3 Ashfangs; return for 5 Cooked meat. | Sera (80,24), Ashfang home (84,82). There is one authored Ashfang spawn, so the player will need repeat kills in this snapshot. Assess wait time, travel and food demand before adding more spawns. |
+| Heart of the Ash | After Fangs is paid, accept from Mara; defeat the Cinder Warden; choose 75 coins from Mara or 2 Steel bars from Brann. | Mara (14,25), Warden home (93,92), Brann (80,54). The elite is beyond the normal starter services; the source establishes no measured fresh-character readiness threshold. |
+
+The suggested quest selector [prioritises ready rewards and accepted tasks](../../../../src/Quest/QuestPresentationState.h) before new offers. An unaccepted basic task does not hide the story lead, but an accepted Mining Basics task can take priority. Preserve the option to finish that task; check whether players understand how to resume the story.
+
+### Corrected source finding: available timber was ignored
+
+The active Shield or Shelter hint previously counted finished planks and normal Logs only. At Woodcutting 5, one Oak log produces six Wooden planks; at 10, one Willow log produces eight. Both are enough for one shield. A player with either usable log was incorrectly directed to the normal trees. The same issue existed when usable alternate timber was banked. The crafting table discovers recipes through valid patterns; normal gathering also records the corresponding discovery in the world.
+
+The [guidance candidate](../../../../src/Tutorial/StarterJourney.cpp) counts complete batches from the three current plank recipes, checks their skill gates, and distinguishes carried (including the actor's crafting session) from banked quantities. Finished carried planks take precedence; enough carried usable timber points to the table; enough owned but not carried material points to the bank; otherwise the ordinary normal-Log route remains. The instruction when conversion is needed explicitly says to cut usable timber before crafting the new shield. No item, skill, recipe discovery, quest credit or reward is granted by this advice. The first sword tutorial and its normal-Log quest are unchanged.
+
+| Source-level regression case | Expected guide outcome |
+|---|---|
+| One Oak or Willow log below the recipe level | Do not count the locked recipe; normal gathering remains an option. |
+| Same carried log at a sufficient level | Crafting table, with conversion instruction. |
+| Enough usable alternate timber only in bank | Bank withdrawal before crafting. |
+| Six carried planks, alternate timber banked | Crafting table without unnecessary conversion or withdrawal. |
+| One normal Log plus two finished planks | Crafting table: four plus two covers six. |
+| Any of the above before a committed shield craft | Shield quest stays active at zero credit. |
+
+These cases were added to [StarterLessonSafetyTests](../../../../tests/StarterLessonSafetyTests.cpp). They have **not been compiled or executed** against this candidate. Source inspection confirms the existing recipe, skill and bank interfaces; native build and playthrough evidence are still required. Test actual crafting-grid discovery and withdrawal with a fresh profile as well as these presentation fixtures. This is not a general crafting planner: capacity, intermediate material losses, and non-timber recipe extensions remain separate.
+
+### Remaining acceptance and priority
+
+1. Rebuild the pinned PR 50 baseline; repeat save safety and J1–J3 with both starter routes. The pre-existing no-tools/no-funds/side-reward-spent case remains open and must not be described as recovered.
+2. Run the focused starter lesson regression on this stacked candidate and a normal first-sword replay. No change to inventory authority, prices, loot, timing or saves is intended.
+3. Run a full story replay using normal commands, including early shield crafting, both turn-in choices, insufficient reward capacity, restart before payment, repeat kill pacing and a return after death. Verify exact inventory, journal, payout and next target, not just quest completion.
+4. Assess C1 separately via [issue 53](https://github.com/Adzffs/GameEngine/issues/53). Do not widen to global combat tuning, new lore, region expansion or additional enemy spawns without evidence.
+
+No master roadmap or backlog status is advanced by this source candidate. The 30–60 minute complete-visit goal in issue 52 remains a design target, not an observed duration.
+
 [Next chapter · First-fight experiments](combat.md)
