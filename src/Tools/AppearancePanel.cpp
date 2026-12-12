@@ -211,7 +211,7 @@ void AppearancePanel::Draw(SDL_Renderer *r, Uint64 tick, float mouseX, float mou
     centre({282,467,200,43},compass[direction],field==6?gold:ivory,2.0f);
     button(RotateL,"<",field==6); button(RotateR,">",field==6);
     char caption[40];
-    SDL_snprintf(caption,sizeof(caption),"Preview  %s  >",modes[animation]);
+    SDL_snprintf(caption,sizeof(caption),animation >= 2 ? "Sample %s  >" : "Preview %s  >",modes[animation]);
     button(Mode,caption,field==7);
     for (int i=0; i<Look::Count; ++i)
     {
