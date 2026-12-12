@@ -56,6 +56,20 @@ For authored content, package immutable files with a manifest recording schema a
 
 The repository's code licensing policy and asset licensing decisions must be explicit before broad redistribution. Public availability is not a licence selection. Preserve third-party notices and the asset manifest; do not invent an MIT or other licence in a release checklist.
 
+### River Crossing runtime asset contract (12 December 2026)
+
+The [Windows playtest packager](../../../tools/package_character_playtest.py) now proposes an exact runtime path check, not just a count. The old check accepted 80 source-identical PNG/WAV files even if a required file was replaced by an unused historical image. For example, swapping the held-item atlas for an older dressed-character preview could still satisfy that check; this is a source-level failure scenario, not a reported player incident.
+
+The candidate resolves the nine named world-art manifests, 15 named audio cues and eight current fitted-character manifests (including the south layer's shared historical paths), plus the held-item atlas. It requires 47 world/audio and 33 fitted assets, rejects missing/extra files and build symlinks, and retains source-byte equality. The count remains a deliberate review guard: update this contract alongside CMake and the manifests when the runtime asset scope changes.
+
+From the candidate checkout, run:
+
+```powershell
+python -B -m unittest discover -s tests -p 'test_playtest_package_assets.py' -v
+```
+
+Evidence: the 17 manifests at the [reviewed #50 baseline](https://github.com/Adzffs/GameEngine/commit/aad4cfaa9417199308292e3c44545c8e47769544) resolve to 80 unique paths present in its Git tree; the world-art and audio lists were compared with CMake. Six focused Python cases passed on a synthetic Linux fixture reproducing the directory structure and shared south paths (clean, missing, equal-count substitution, extra, changed bytes and symlink). The actual checkout and native Windows package were unavailable because GitHub DNS resolution failed in the execution environment. Run the same tests against real source files, then repeat the [launcher verification](RIVER_CROSSING_LAUNCHER_2026-12-11.md#repeat-on-the-pinned-source). This preflight does not establish executable/source identity, DLL closure, visual acceptance, or successful first launch. Roadmap order 1, QA-002/REL-002 and #52 remain open; no release was built or published.
+
 ## 6. Publish a traceable result
 
 After the candidate meets its chosen gates, publish through the authorised project workflow and record the exact tag/commit and artifact identifiers. Release notes should explain concrete player/developer changes, compatibility implications, important fixes, known issues and upgrade instructions. Separate documentation-only changes from implemented gameplay/tool features.
