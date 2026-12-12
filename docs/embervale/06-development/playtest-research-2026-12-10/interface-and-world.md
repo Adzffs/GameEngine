@@ -94,3 +94,7 @@ The [playable world file](../../../../content/worlds/river-crossing.blockout.jso
 ## 12 December follow-up — bounded U1/U2 source candidate
 
 Commit `5bc311e26710d28027caab941a03fedbfc329581` docks collapsed tabs at y=666–696 on the 1280×720 logical viewport, preserving the bottom hint at y=700 and the expanded layout. The same GetSidePanelLayout continues to supply input and drawing. The original bank click (1080,320) is outside the collapsed tab rectangles. Health panel width now accounts for the actual ASCII cell count plus 12 pixels of right padding (217 pixels for HP 100/100); the minimap separator is ASCII. No gameplay, save, world or combat rules change. Source inspection and exact replacement checks only; native build, screenshots, click replay, edge cases and existing test compatibility remain unverified. U1/U2 remain open pending those checks; larger text and reflow are not implemented. Based on #50, tracked by #52. No owner playtest required to start the next source task.
+
+### U4 partial clarity improvement
+
+Action previews now label Chop, Mine and Melee as Sample rather than Preview, distinguishing demonstration props from actual equipment. Idle and Walk retain Preview. No timing, equipment or gameplay changes. Source-only; visual fit and live/preview timing parity remain open. U3 draft interruption is unchanged.
