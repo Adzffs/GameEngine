@@ -7,6 +7,8 @@ The first workshop and playable routes are present. Navigation, recognition of l
 **Design constraints:** Balanced starter experience; no central service core; flat ground first; preserve the existing development world during migration.  
 **Related:** [Game design](GAME_DESIGN.md), [content catalogue](CONTENT_CATALOGUE.md), [Studio workflows](../04-studio/EDITOR_WORKFLOWS.md).
 
+The [worldbuilding proposal](RIVER_CROSSING_WORLDBUILDING.md) overlays candidate history clues on this map without changing the playable snapshot.
+
 ## Current candidate
 
 The [world pack](../../../content/worlds/README.md) contains the loadable
