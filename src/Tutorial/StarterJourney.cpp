@@ -476,10 +476,36 @@ StarterJourney::Guidance StarterJourney::DescribeNextQuest(const Player &player,
         const int perLog = RecipeDatabase::Get(RecipeType::WOODEN_PLANKS).GetOutputAmount();
         guide.destination = Destination::TABLE;
         const auto carriedPlanks = Carried(player, ItemType::WOODEN_PLANKS, crafting);
-        const auto carriedLogs = Carried(player, ItemType::LOG, crafting);
-        const auto potential = carriedPlanks + carriedLogs * perLog;
-        const auto ownedPotential = CountOwned(player, ItemType::WOODEN_PLANKS, crafting) +
-            CountOwned(player, ItemType::LOG, crafting) * perLog;
+        // The story quest accepts any Wooden planks, not only those from
+        // normal logs. Count only complete batches the player's skill permits.
+        const auto plankPotential = [&](bool includeBank)
+        {
+            const auto quantity = [&](ItemType item)
+            {
+                return includeBank ? CountOwned(player, item, crafting) :
+                    Carried(player, item, crafting);
+            };
+            auto total = quantity(ItemType::WOODEN_PLANKS);
+            for (const auto type : {RecipeType::WOODEN_PLANKS,
+                     RecipeType::OAK_PLANKS, RecipeType::WILLOW_PLANKS})
+            {
+                const auto &recipe = RecipeDatabase::Get(type);
+                if (recipe.GetRequiredSkill() != SkillType::NONE &&
+                    player.GetSkills().GetSkill(recipe.GetRequiredSkill()).GetLevel() <
+                        recipe.GetRequiredLevel())
+                    continue;
+                if (recipe.GetOutputItem() != ItemType::WOODEN_PLANKS ||
+                    recipe.GetRequiredStationType() != StationType::CRAFTING_TABLE ||
+                    recipe.GetIngredients().size() != 1 ||
+                    recipe.GetIngredients().front().amount <= 0)
+                    continue;
+                const auto &input = recipe.GetIngredients().front();
+                total += (quantity(input.itemType) / input.amount) * recipe.GetOutputAmount();
+            }
+            return total;
+        };
+        const auto potential = plankPotential(false);
+        const auto ownedPotential = plankPotential(true);
         if (potential < planks && ownedPotential >= planks)
         {
             guide.destination = Destination::BANK;
@@ -490,6 +516,8 @@ StarterJourney::Guidance StarterJourney::DescribeNextQuest(const Player &player,
             guide.destination = Destination::NORMAL_TREE;
             guide.instruction = "Need " + std::to_string(planks) + " planks; normal Logs make " + std::to_string(perLog) + " each.";
         }
+        else if (carriedPlanks < planks)
+            guide.instruction = "Cut your usable timber into planks, then craft a new shield.";
         break;
     }
     }
