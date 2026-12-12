@@ -98,3 +98,7 @@ Commit `5bc311e26710d28027caab941a03fedbfc329581` docks collapsed tabs at y=666â
 ### U4 partial clarity improvement
 
 Action previews now label Chop, Mine and Melee as Sample rather than Preview, distinguishing demonstration props from actual equipment. Idle and Walk retain Preview. No timing, equipment or gameplay changes. Source-only; visual fit and live/preview timing parity remain open. U3 draft interruption is unchanged.
+
+### U3 interrupted draft source candidate
+
+Higher-priority UI now suspends the private appearance draft rather than cancelling it. F4 explicitly reopens it if the live appearance still matches the captured baseline; otherwise a fresh draft is created. Resume retains selection, facing and animation, resets elapsed preview time, and displays an Apply/Esc notice. Explicit cancellation still discards. Existing per-session panel replacement clears the draft on character changes. No profile writes occur during suspension. Added a bank interruption/resume/apply regression to AppearancePanelTests. This is a source candidate, not a verified fix: native build and test execution, queued Mara interaction, external profile changes and other interruption cases remain unverified. The resume policy is direct F4 resume rather than a separate choice dialog; Esc discards after reopening.
