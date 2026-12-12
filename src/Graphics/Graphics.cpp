@@ -1803,7 +1803,7 @@ void Graphics::ProcessEvents(bool &running, const World *world)
             !dialoguePresentationState.IsOpen() && !gameGuideVisible && !recovering &&
             !craftingDragActive && worldArtEnabled;
     };
-    if (!allowAppearance() && appearancePanel) appearancePanel->Cancel();
+    if (!allowAppearance() && appearancePanel) appearancePanel->Suspend();
 #endif
     while (SDL_PollEvent(&event))
     {
@@ -7032,7 +7032,7 @@ void Graphics::Render(
     if (appearancePanel && appearancePanel->IsOpen())
     {
         if (recovering || stationMenuOpen || shopPresentationState.IsOpen() ||
-            dialoguePresentationState.IsOpen() || gameGuideVisible) appearancePanel->Cancel();
+            dialoguePresentationState.IsOpen() || gameGuideVisible) appearancePanel->Suspend();
         else appearancePanel->Draw(renderer,presentationTick,mouseX,mouseY,displayedWeapon,displayedShield);
     }
 #endif
