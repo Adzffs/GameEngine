@@ -111,4 +111,47 @@ These are paired software experiments with 50 combat seeds reused across routes 
 - **Styles and feedback.** Repeat with Aggressive, Defensive, different equipment, later levels, additional seeds and separate reward/gathering seeds. Test misses, positive damage, fatal events and catch-up ticks. Preserve each actor’s actual outcome and one feedback event per committed action.
 - **Wider route.** The separate [starter journey replay](../../../../src/Tools/StarterJourneyReplay.cpp) passed its existing checks once per variant. Baseline first kill was tick 677 of 2,370 total. The 10 HP minimum variant reached it at 541 of 2,067. These longer runs include food checks, save checkpoints, death and single recovery. Their absolute times measure a different sequence and cannot replace the first-attack interval.
 
+## 12 December follow-up: reproducible balance audit and scope decision
+
+Part of [issue 53](https://github.com/Adzffs/GameEngine/issues/53) and [vertical slice 52](https://github.com/Adzffs/GameEngine/issues/52); roadmap order 3 (C1). Source reviewed at [aad4cfaa](https://github.com/Adzffs/GameEngine/commit/aad4cfaa9417199308292e3c44545c8e47769544), the current character-workshop candidate. This is a tooling increment, **not a new combat build**. It leaves the archived CSV, ordinary Mossling, reward table, player save, map and combat code unchanged.
+
+### Reproduce the audit
+
+From the repository root, with Node.js (no package install or native build needed):
+
+```sh
+node tools/analyze_mossling_runs.js --self-test
+```
+
+The [read-only analyser](../../../../tools/analyze_mossling_runs.js) validates the exact archived schema, all six variants, both routes and every seed, rejects duplicate/missing runs and inconsistent counters, then reports pooled and route-specific summaries and matched comparisons against the corresponding 20 HP control. It also accepts a CSV path as an optional argument. It intentionally rejects other experiment schemas; future style/repeat-encounter datasets need their own documented schema and validation.
+
+The pure JavaScript analyser and its self-test were executed against the repository's 600 archived rows (blob `1c89b074834a1781fda5597aeaed2c60523af6b6`). The published timing reference, CRLF parity and eight invalid-input fixtures passed. The repository could not be cloned in the execution environment (GitHub DNS lookup failed); the Node CLI wrapper and native gameplay/build are not separately verified here.
+
+### Economy implications of the recorded fights
+
+The archive measures Accurate-style solo fights only. The [committed melee XP rule](../../../../src/World/World.cpp) awards 4 Attack XP per actual point applied on Accurate, so the XP below is **inferred**, not a new saved-XP measurement. The fight-only rate divides total inferred XP by total measured fight minutes, not by median duration. Start-to-bank uses the recorded bank-close tick measured from route start, so it includes preparation and travel. Neither is a repeated-kill experiment.
+
+| HP / damage rule | Attack XP per completed kill (inferred) | XP / fight min (inferred) | XP / route-start-to-bank min (inferred) | Kills / fight min (observed intervals) |
+|---|---:|---:|---:|---:|
+| 20 / current | 80 | 37.43 | 12.49 | 0.47 |
+| 20 / minimum 1 | 80 | 77.46 | 15.10 | 0.97 |
+| 10 / current | 40 | 38.20 | 7.53 | 0.95 |
+| 10 / minimum 1 | 40 | 79.37 | 8.39 | 1.98 |
+| 5 / current | 20 | 39.49 | 4.19 | 1.97 |
+| 5 / minimum 1 | 20 | 85.76 | 4.45 | 4.29 |
+
+For the proposed 10 HP/minimum-one lesson, all 100 matched fights are faster; median paired saving 98.4 seconds. The short route fits the 20–40 second target in 43/50 cases, the prepared route in 48/50. The prepared route has 16 unhurt fights; do not require a healing action if health is already full.
+
+At the same time, inferred fight-only XP throughput is about 2.12 times the control and fight-only kill throughput about 4.2 times the control. This does not establish actual farming profit: the sample excludes repeated respawn/travel, reward delivery and selling, and the route-start-to-bank XP rate is lower. It is evidence **against globally replacing** the normal creature with the lesson tuning. A minimum-one rule on its own also changes XP throughput materially.
+
+### Runtime scope review: why the tuning is still a candidate
+
+- [NPC definition](../../../../src/NPC/NpcDefinitionDatabase.cpp) supplies a single 20 HP Mossling rating. [Monster](../../../../src/Entity/Monster/Monster.cpp) owns the actual health pool and restores it to the same cap. Changing the catalogue would change ordinary repeat fights; subtracting ten HP outside the committed attack would falsify damage/XP/feedback.
+- [Tutorial state](../../../../src/Tutorial/TutorialState.h) stores a monotonic step, with skip/restore support; its loot receipt is session-local. [World](../../../../src/World/World.cpp) advances SAFE_COMBAT after a death event credited to the player, after reward processing. A step check alone does not identify a private encounter, bind it to a particular target, or cap boosted partial-fight XP when a player abandons/reloads a fight. It also does not justify changing a shared target's health in response to a player's tutorial status.
+- The current [melee resolver](../../../../src/Combat/MeleeAttackResolver.cpp) rolls accuracy and, on success, damage. If a bounded lesson is later implemented, apply minimum-one only on a successful hit with a positive maximum hit, after the existing RNG draws and before normal committed damage; leave misses, ordinary fights, incoming damage and the applied-damage XP rules alone.
+
+**Recommended next implementation gate:** compare a distinct, owner-scoped practice encounter with the current real Mossling route. Do not create another global respawning target with the normal rewards and boosted damage. Establish eligibility from the authoritative persisted checkpoint, how the lesson target is bound to the eligible player, how HP/partial progress and XP behave across abandon/death/reload, and how completion/rewards remain exactly once without a new save format unless the design requires one. If these invariants cannot be satisfied with the existing state, propose the narrow persistence change rather than bypassing them. Keep the standard target accessible and unchanged for players who skip or finish the lesson.
+
+Before advancing C1, execute the real candidate and control with all combat styles, positive/zero maximum hit, successful zero/miss/fatal/catch-up events, unhurt and injured players, short and prepared routes, interrupted/abandoned fights, save/reload, multiple actors where applicable, and repeated normal encounters with XP/loot/respawn timing. Verify capacity and reward receipts; do not infer persistence correctness or economy balance from the archived 600 rows. No roadmap status changed.
+
 [Next chapter · Interface, art and navigation](interface-and-world.md)
