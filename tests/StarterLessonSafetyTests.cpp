@@ -138,6 +138,58 @@ namespace
             "Show an affordable purchase without creating equipment");
     }
 
+    void CheckShieldTimber(TestContext &test)
+    {
+        for (const auto timber : {ItemType::OAK_LOG, ItemType::WILLOW_LOG})
+        {
+            World world(79U);
+            auto &p = Fresh(world, TutorialStep::COMPLETE);
+            auto &journal = p.GetQuestJournal();
+            auto &bag = p.GetInventory();
+            test.Expect(QuestSystem::Accept(journal, QuestId::TRACKS_IN_THE_ASH),
+                "Accept the first story lead");
+            QuestSystem::RecordTalkedTo(journal, NpcType::SERA_FLINT);
+            test.Expect(QuestSystem::Complete(journal, QuestId::TRACKS_IN_THE_ASH, bag) &&
+                QuestSystem::Accept(journal, QuestId::SHIELD_OR_SHELTER),
+                "Unlock and accept the shield quest");
+            test.Expect(bag.AddItem(timber, 1), "Supply alternate timber");
+            const auto locked = Describe(p);
+            test.Expect(locked.questId == QuestId::SHIELD_OR_SHELTER &&
+                locked.destination != Destination::TABLE && locked.destination != Destination::BANK,
+                "Timber above the player's skill cannot satisfy the crafting hint");
+            p.GetSkills().AddXP(SkillType::WOODCUTTING, 100000);
+            const auto ready = Describe(p);
+            test.Expect(ready.destination == Destination::TABLE &&
+                Has(ready.instruction, "usable timber") && bag.GetItemAmount(timber) == 1,
+                "Usable oak or willow alone covers a shield without gathering more");
+            test.Expect(p.GetBank().TryDeposit(bag, Slot(p, timber), 1),
+                "Store alternate timber");
+            test.Expect(Describe(p).destination == Destination::BANK,
+                "Enough usable banked timber directs the player to withdraw it");
+            test.Expect(bag.AddItem(ItemType::WOODEN_PLANKS, 6),
+                "Supply sufficient finished planks");
+            test.Expect(Describe(p).destination == Destination::TABLE &&
+                !Has(Describe(p).instruction, "usable timber"),
+                "Finished carried planks take priority over banked timber");
+            const auto *record = journal.TryGet(QuestId::SHIELD_OR_SHELTER);
+            test.Expect(record && record->state == QuestState::ACTIVE && record->progress == 0,
+                "Advice and material ownership never grant crafting credit");
+        }
+
+        World world(81U);
+        auto &p = Fresh(world, TutorialStep::COMPLETE);
+        auto &journal = p.GetQuestJournal();
+        auto &bag = p.GetInventory();
+        QuestSystem::Accept(journal, QuestId::TRACKS_IN_THE_ASH);
+        QuestSystem::RecordTalkedTo(journal, NpcType::SERA_FLINT);
+        QuestSystem::Complete(journal, QuestId::TRACKS_IN_THE_ASH, bag);
+        QuestSystem::Accept(journal, QuestId::SHIELD_OR_SHELTER);
+        test.Expect(bag.AddItem(ItemType::LOG, 1) && bag.AddItem(ItemType::WOODEN_PLANKS, 2),
+            "Combine normal timber and finished planks");
+        test.Expect(Describe(p).destination == Destination::TABLE,
+            "Mixed carried materials cover the six-plank recipe");
+    }
+
     struct Rolls final : RandomSource
     {
         int calls = 0;
@@ -196,6 +248,7 @@ int main()
     TestContext test;
     CheckJournal(test);
     CheckTools(test);
+    CheckShieldTimber(test);
     for (int slots : {0, 1, 2}) CheckLoot(test, slots, false);
     CheckLoot(test, 2, true);
     return test.Finish();
