@@ -15,6 +15,8 @@
 #include "../src/World/World.h"
 
 #include <memory>
+#include <cstdint>
+#include <limits>
 #include <filesystem>
 #include <type_traits>
 #include <utility>
@@ -99,9 +101,9 @@ namespace
         world.Update();
     }
 
-    int PileAmount(const World &world, int playerID, ItemType item)
+    std::int64_t PileAmount(const World &world, int playerID, ItemType item)
     {
-        int total = 0;
+        std::int64_t total = 0;
         if (const auto *pile = world.GetPlayerRecoveryPile(playerID))
             for (const auto &entry : pile->items)
                 if (entry.itemType == item) total += entry.quantity;
@@ -186,6 +188,94 @@ namespace
                     player.GetEquipment().IsEquipped(pick),
                     "Death protection never changes bank or equipment");
         }
+    }
+
+    void CheckRecoveryPileQuantityRoundTrip(TestContext &test)
+    {
+        constexpr int maximum = std::numeric_limits<int>::max();
+        constexpr auto coins = ItemType::COINS;
+        constexpr auto axe = ItemType::BRONZE_AXE;
+        constexpr auto pick = ItemType::BRONZE_PICKAXE;
+        World world(71U);
+        const int id = world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+        auto *player = GetPlayer(world, id);
+        test.Expect(player != nullptr, "Create a fresh player for the recovery boundary");
+        if (!player) return;
+        player->GetTutorialState().TryRestore(TutorialStep::GATHER_LOG, false);
+        auto &bag = player->GetInventory();
+        test.Expect(bag.AddItem(coins, maximum - 1), "Prepare a near-limit stack");
+        player->GetPosition().SetPosition(10, 10);
+        player->ApplyDamage(100000);
+        world.Update();
+        AdvanceWorldTicks(world, 4);
+        test.Expect(player->IsAlive() &&
+            PileAmount(world, id, coins) == maximum - 1 &&
+            bag.GetItemAmount(coins) == 0, "First loss creates a near-limit pile");
+        test.Expect(bag.AddItem(coins, 2), "Prepare a second loss before reclaiming");
+        player->GetPosition().SetPosition(10, 10);
+        player->ApplyDamage(100000);
+        world.Update();
+        AdvanceWorldTicks(world, 4);
+        test.Expect(player->IsAlive(), "Second loss respawns");
+        test.ExpectEqual(PileAmount(world, id, coins), maximum,
+            "Repeated death cannot exceed the persisted per-item pile limit");
+        test.ExpectEqual(bag.GetItemAmount(coins), 1,
+            "Unrepresentable excess remains in the bag instead of disappearing");
+        test.Expect(bag.GetItemAmount(axe) == 1 && bag.GetItemAmount(pick) == 1,
+            "Starter protection still applies across repeated losses");
+
+        // Use a newly created directory, never overwrite an unrelated save.
+        std::filesystem::path directory;
+        for (int suffix = 0; suffix < 100; ++suffix)
+        {
+            const auto candidate = std::filesystem::temp_directory_path() /
+                ("gameengine_recovery_limit_" + std::to_string(suffix));
+            if (std::filesystem::create_directory(candidate))
+            {
+                directory = candidate;
+                break;
+            }
+        }
+        test.Expect(!directory.empty(), "Reserve a disposable save directory");
+        if (directory.empty()) return;
+        struct Cleanup
+        {
+            std::filesystem::path path;
+            ~Cleanup() { std::error_code error; std::filesystem::remove_all(path, error); }
+        } cleanup{directory};
+        const auto savePath = directory / "player.save";
+        const bool saved = world.SavePlayerToFile(id, savePath).IsSuccess();
+        test.Expect(saved, "A bounded outstanding pile can be persisted");
+        if (!saved) return;
+        World loadedWorld(71U, 72U, 73U);
+        const auto loaded = loadedWorld.LoadOrCreatePlayerFromFile(savePath);
+        auto *restored = GetPlayer(loadedWorld, loaded.GetPlayerEntityID());
+        test.Expect(loaded.IsSuccess() && restored != nullptr, "Reload the bounded pile");
+        if (!loaded.IsSuccess() || !restored) return;
+        const int restoredID = restored->GetID();
+        auto &restoredBag = restored->GetInventory();
+        test.Expect(restoredBag.GetItemAmount(coins) == 1 &&
+            restoredBag.GetItemAmount(axe) == 1 && restoredBag.GetItemAmount(pick) == 1 &&
+            PileAmount(loadedWorld, restoredID, coins) == maximum &&
+            !restored->GetTutorialState().IsCompleted(),
+            "Reload preserves excess, starter tools, tutorial state and pile separately");
+        const auto *pile = loadedWorld.GetPlayerRecoveryPile(restoredID);
+        if (!pile) return;
+        restored->GetPosition().SetPosition(pile->position.GetX(), pile->position.GetY());
+        loadedWorld.Update();
+        test.Expect(restoredBag.GetItemAmount(coins) == 1 &&
+            PileAmount(loadedWorld, restoredID, coins) == maximum,
+            "Overflowing reclaim is rejected without partial transfer");
+        test.Expect(restoredBag.RemoveItem(coins, 1), "Make room for the full stack");
+        loadedWorld.Update();
+        test.Expect(restoredBag.GetItemAmount(coins) == maximum &&
+            loadedWorld.GetPlayerRecoveryPile(restoredID) == nullptr,
+            "Reclaim succeeds once capacity is available");
+        loadedWorld.Update();
+        test.ExpectEqual(restoredBag.GetItemAmount(coins), maximum,
+            "Another tick cannot duplicate the reclaimed stack");
+        test.Expect(loadedWorld.SavePlayerToFile(restoredID, savePath).IsSuccess(),
+            "Post-claim save remains valid");
     }
 
     CombatRatings MakeRatings(
@@ -750,5 +840,6 @@ int main()
     }
 
     CheckStarterDeathProtection(test);
+    CheckRecoveryPileQuantityRoundTrip(test);
     return test.Finish();
 }
