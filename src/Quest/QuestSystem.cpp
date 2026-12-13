@@ -122,8 +122,10 @@ std::vector<QuestId> QuestSystem::RecordCraftedAgainstDefinitions(
             definition.objectiveItem != itemType)
             continue;
         QuestRecord &record = found->second;
-        record.progress = std::min(definition.requiredAmount,
-            record.progress + quantity);
+        const std::int64_t total =
+            static_cast<std::int64_t>(record.progress) + quantity;
+        record.progress = static_cast<int>(std::min<std::int64_t>(
+            total, definition.requiredAmount));
         if (record.progress == definition.requiredAmount)
             record.state = QuestState::READY_TO_COMPLETE;
         changed.push_back(definition.id);
