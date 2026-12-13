@@ -56,6 +56,30 @@ For authored content, package immutable files with a manifest recording schema a
 
 The repository's code licensing policy and asset licensing decisions must be explicit before broad redistribution. Public availability is not a licence selection. Preserve third-party notices and the asset manifest; do not invent an MIT or other licence in a release checklist.
 
+### River Crossing runtime asset contract (12 December 2026)
+
+The [Windows playtest packager](../../../tools/package_character_playtest.py) now proposes an exact runtime path check, not just a count. The old check accepted 80 source-identical PNG/WAV files even if a required file was replaced by an unused historical image. For example, swapping the held-item atlas for an older dressed-character preview could still satisfy that check; this is a source-level failure scenario, not a reported player incident.
+
+The candidate resolves the nine named world-art manifests, 15 named audio cues and eight current fitted-character manifests (including the south layer's shared historical paths), plus the held-item atlas. It requires 47 world/audio and 33 fitted assets, rejects missing/extra files and build symlinks, and retains source-byte equality. The count remains a deliberate review guard: update this contract alongside CMake and the manifests when the runtime asset scope changes.
+
+From the candidate checkout, run:
+
+```powershell
+python -B -m unittest discover -s tests -p 'test_playtest_package_assets.py' -v
+```
+
+Evidence: the 17 manifests at the [reviewed #50 baseline](https://github.com/Adzffs/GameEngine/commit/aad4cfaa9417199308292e3c44545c8e47769544) resolve to 80 unique paths present in its Git tree; the world-art and audio lists were compared with CMake. Six focused Python cases passed on a synthetic Linux fixture reproducing the directory structure and shared south paths (clean, missing, equal-count substitution, extra, changed bytes and symlink). The actual checkout and native Windows package were unavailable because GitHub DNS resolution failed in the execution environment. Run the same tests against real source files, then repeat the [launcher verification](RIVER_CROSSING_LAUNCHER_2026-12-11.md#repeat-on-the-pinned-source). This preflight does not establish executable/source identity, DLL closure, visual acceptance, or successful first launch. Roadmap order 1, QA-002/REL-002 and #52 remain open; no release was built or published.
+
+
+**13 December follow-up (PR [#57](https://github.com/Adzffs/GameEngine/pull/57)).** The original candidate checked descendants returned by `rglob`, but did not check the two directory components above them. A symlink at either `build/assets` or `build/assets/embervale` could therefore redirect the scan to a matching external collection and still pass the exact-path and byte checks. The revised check inspects both directories and every returned entry with `lstat`, rejects symlinks (including dangling links), and rejects the Windows reparse-point attribute, including junctions. The caller-selected build directory itself may still be resolved normally; this is a preflight for static build outputs, not a defence against concurrent hostile file replacement.
+
+Six isolated Linux fixture checks passed: normal directory, missing assets, linked parent, linked root, nested linked directory and dangling parent link. The two linked-root cases also reproduced acceptance under the previous scan. Three regression methods were added to the real-asset suite; they may skip where directory symlink creation is unavailable. The full real-asset suite, actual Windows junction handling and package extraction/relaunch have not been executed. The fixture substitutes a one-file expected manifest and exercises the revised scanner logic, not the complete packaging pipeline. No release gate or backlog completion status changes.
+
+
+**13 December follow-up — stage verified bytes.** The previous caller verified build assets, then independently reopened them with `copy2`. A rebuild or editor export between those operations could change an asset after the byte comparison; ZIP CRC would still accept the newly copied bytes. The revised scanner optionally writes the exact bytes it compared into the packager's private temporary stage, instead of reopening the build output. Check-only callers still return the same sorted paths. A mismatch aborts packaging; any partially staged files are discarded with the temporary directory. This is a per-file check, not a frozen source-tree snapshot, executable provenance check or defence against a hostile process modifying the private stage. Asset timestamps now reflect staging rather than the build file; no bit-identical ZIP promise is made.
+
+Seven isolated Linux checks passed using the exact scanner with a one-file expected-set substitute: clean stage, check-only, simulated modification immediately after the verification read, corrupt bytes, missing asset, linked root and reproduction of the old separate-copy gap. Two regression methods were added to the real-asset suite (including a comparison of every staged asset to source). DNS still prevents a full checkout; the real-asset suite, native Windows packager and extraction/relaunch remain unexecuted. The stage is not a published package and no gate or roadmap status advances. Roadmap order 1 / REL-002 and #52 remain open.
+
 ## 6. Publish a traceable result
 
 After the candidate meets its chosen gates, publish through the authorised project workflow and record the exact tag/commit and artifact identifiers. Release notes should explain concrete player/developer changes, compatibility implications, important fixes, known issues and upgrade instructions. Separate documentation-only changes from implemented gameplay/tool features.
