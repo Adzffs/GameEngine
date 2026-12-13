@@ -113,3 +113,13 @@ records the naming decision and reconciled current findings; the original
 source-review pack and historical verification records remain separately dated.
 The next implementation area is the small asset identity / sprite import / art
 pilot, with broader release gates retained.
+
+## 13 December follow-up — quest reward and progress boundaries
+
+Part of [River Crossing milestone #52](https://github.com/Adzffs/GameEngine/issues/52), roadmap section 16 order 2. Source base: character workshop candidate `aad4cfaa9417199308292e3c44545c8e47769544`.
+
+The crafting objective path added two signed ints before clamping, unlike the gathering and defeat paths which widen before addition. A positive batch of INT_MAX with progress 2 can overflow before the cap (even though the authored shield currently needs only one craft). A standalone C++20 arithmetic probe using the exact old and new expressions reproduced signed overflow under GCC UBSan (old exit 1); the widened expression passed quantities 1, 2, 5 and INT_MAX (exit 0). This is arithmetic evidence, not a native game test. Align crafting with the existing gathering/defeat policy without altering quest quantities, events or save format.
+
+[QuestSystemTests](../../../tests/QuestSystemTests.cpp) now includes an oversized synthetic crafting batch and all four combinations of the authored shield/heart reward choices. The cases start with a fresh journal, check pre-acceptance credit and prerequisite locks, fail the shield reward with a full bag, restore the ready journal and retry, advance the correct enemy counts, and reject repeat rewards after restoring completed records. The alternate path invokes the existing test-only friend with the authored alternate definition; it does not simulate NPC dialogue authorization. Journal restoration is in-memory, not a disk crash test. Real combat, crafting, NPC interaction, save-file roundtrip and the uncoached route remain separate acceptance checks.
+
+Run `ctest --test-dir build-core --output-on-failure -R '^QuestSystemTests$'` after rebuilding the pinned candidate. Full repository checkout was unavailable (GitHub DNS resolution); the added project tests were not compiled or executed in this session. No GAME-007, QA or release gate status has advanced. No rewards, prices, map, CI or compatibility policy changed. In particular, do not tighten historical quest restoration semantics in this patch: older records and fixtures can contain already-available story quests, and migration needs separate compatibility evidence.
