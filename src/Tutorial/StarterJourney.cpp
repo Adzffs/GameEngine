@@ -94,6 +94,7 @@ namespace
             guide.objective = std::move(title);
             guide.instruction = std::move(action);
             guide.destination = target;
+            if (target != Destination::QUEST_NPC) guide.npcTarget = NpcType::NONE;
             guide.alternateNpcTarget = NpcType::NONE;
             return guide;
         };
@@ -186,16 +187,6 @@ namespace
                     " Tracks in the Ash at Mara for " + std::to_string(task->rewardAmount) + " coins.", Destination::GUIDE);
             }
         }
-        const ToolType other = wood ? ToolType::PICKAXE : ToolType::AXE;
-        for (auto type : ItemDatabase::GetAllItemTypes())
-            if (Usable(player, type, other) && StarterJourney::CountOwned(player, type) > 0)
-            {
-                if (Carried(player, type, nullptr) == 0)
-                    return hint(title, "Withdraw your " + ItemDatabase::Get(type).GetName() +
-                        " to gather items to sell.", Destination::BANK);
-                return hint(title, wood ? "Mine Copper and sell the ore to Mara. Keep your pickaxe." :
-                    "Gather normal Logs and sell them to Mara. Keep your axe.", Destination::GUIDE);
-            }
         // Only suggest goods the shop actually buys and the player actually
         // holds. Keep tools, weapons, armour and food out of this fallback.
         for (const auto type : {ItemType::LOG, ItemType::COPPER_ORE, ItemType::TIN_ORE, ItemType::COAL})
@@ -206,6 +197,33 @@ namespace
             if (trial.TryApplyTransactionAtomically({{type, 1}}, {{ItemType::COINS, *sale->sellPrice}}))
                 return hint(title, "Sell spare " + ItemDatabase::Get(type).GetName() +
                     " to Mara toward your replacement. Keep tools.", Destination::GUIDE);
+        }
+        const ToolType other = wood ? ToolType::PICKAXE : ToolType::AXE;
+        // Direct the player to the next feasible action, not the shop before
+        // they have gathered anything. Prefer equipped/carried tools to storage.
+        const auto otherUsable = [&](ItemType type) { return Usable(player, type, other); };
+        if (otherUsable(player.GetEquipment().GetEquippedItem(EquipmentSlotType::WEAPON)))
+        {
+            if (!bag.CanAddItem(wood ? ItemType::COPPER_ORE : ItemType::LOG, 1))
+                return freeSpace();
+            return hint(title, wood ? "Mine Copper and sell the ore to Mara. Keep your pickaxe." :
+                "Gather normal Logs and sell them to Mara. Keep your axe.",
+                wood ? Destination::COPPER : Destination::NORMAL_TREE);
+        }
+        ItemType otherStored = ItemType::NONE;
+        for (auto type : ItemDatabase::GetAllItemTypes())
+        {
+            if (!otherUsable(type)) continue;
+            if (bag.HasItem(type))
+                return hint(title, "Equip your " + ItemDatabase::Get(type).GetName() +
+                    " to gather items to sell.", Destination::NONE);
+            if (player.GetBank().GetItemAmount(type) > 0) otherStored = type;
+        }
+        if (otherStored != ItemType::NONE)
+        {
+            if (!bag.CanAddItem(otherStored, 1)) return freeSpace();
+            return hint(title, "Withdraw your " + ItemDatabase::Get(otherStored).GetName() +
+                " to gather items to sell.", Destination::BANK);
         }
         for (const auto type : {ItemType::LOG, ItemType::COPPER_ORE, ItemType::TIN_ORE, ItemType::COAL})
         {
