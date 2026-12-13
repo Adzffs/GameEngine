@@ -133,7 +133,8 @@ def is_link_or_reparse_point(path):
             bool(getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT))
 
 
-def checked_build_assets(build, root):
+def checked_build_assets(build, root, stage=None):
+    """Validate the exact asset set; optionally stage the same verified bytes."""
     expected = expected_runtime_assets(root)
     actual = set()
     asset_parent = build / 'assets'
@@ -153,8 +154,14 @@ def checked_build_assets(build, root):
             f'Missing: {sorted(p.as_posix() for p in missing)}; '
             f'Extra: {sorted(p.as_posix() for p in extra)}')
     for relative in sorted(expected):
-        if (build / relative).read_bytes() != (root / relative).read_bytes():
+        data = (build / relative).read_bytes()
+        if data != (root / relative).read_bytes():
             raise RuntimeError(f'Output differs from source: {relative}')
+        if stage is not None:
+            # Stage the verified bytes, not a second read of mutable build output.
+            target = stage / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
     return sorted(expected)
 
 
@@ -167,10 +174,7 @@ def package(build, prefix, output):
         stage.mkdir()
         shutil.copy2(build / 'GameEngine.exe', stage)
         # Copy compiled art and sound only. No saves, editor drafts or logs.
-        for relative in checked_build_assets(build, ROOT):
-            target = stage / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(build / relative, target)
+        checked_build_assets(build, ROOT, stage)
         (stage / WORLD.parent).mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / WORLD, stage / WORLD)
         (stage / 'Embervale.playtest').write_bytes(b'River Crossing\r\n')
