@@ -72,6 +72,40 @@ class PrepareIntegrationTests(unittest.TestCase):
                 prepare(self.repo, self.dest, self.base, [pin])
         self.assertFalse(self.dest.exists())
 
+    def test_replaced_commit_rejected_without_changing_refs(self):
+        first = self.sibling('first.txt', 'reviewed')
+        alternate = self.sibling('first.txt', 'substituted')
+        git(self.repo, 'replace', first, alternate)
+        refs = git(self.repo, 'show-ref')
+        with self.assertRaisesRegex(RuntimeError, 'replacement refs'):
+            prepare(self.repo, self.dest, self.base, [first])
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(refs, git(self.repo, 'show-ref'))
+        git(self.repo, 'replace', '-d', first)
+        prepare(self.repo, self.dest, self.base, [first])
+        self.assertEqual('reviewed', (self.dest / 'first.txt').read_text())
+
+    def test_replaced_blob_rejected_even_without_commit_replacement(self):
+        first = self.sibling('first.txt', 'reviewed')
+        alternate = self.sibling('first.txt', 'substituted')
+        original_blob = git(self.repo, 'rev-parse', first + ':first.txt')
+        other_blob = git(self.repo, 'rev-parse', alternate + ':first.txt')
+        git(self.repo, 'replace', original_blob, other_blob)
+        with self.assertRaisesRegex(RuntimeError, 'replacement refs'):
+            prepare(self.repo, self.dest, self.base, [first])
+        self.assertFalse(self.dest.exists())
+
+    def test_legacy_graft_file_rejected(self):
+        first = self.sibling('first.txt', 'reviewed')
+        graft = Path(git(self.repo, 'rev-parse', '--path-format=absolute',
+                         '--git-path', 'info/grafts'))
+        graft.parent.mkdir(parents=True, exist_ok=True)
+        graft.write_text(first + '\n', encoding='utf-8')
+        with self.assertRaisesRegex(RuntimeError, 'graft file'):
+            prepare(self.repo, self.dest, self.base, [first])
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(first + '\n', graft.read_text())
+
     def test_wrong_base_rejected(self):
         first = self.sibling('first.txt', 'one')
         second = self.sibling('second.txt', 'two')
