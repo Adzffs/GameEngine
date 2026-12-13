@@ -186,6 +186,58 @@ namespace
             "Funding hints are read-only and never grant replacement items");
     }
 
+    void CheckAlternateToolFunding(TestContext &test)
+    {
+        for (const bool missingAxe : {true, false})
+        {
+            World world(78U);
+            auto &p = Fresh(world, missingAxe ? TutorialStep::GATHER_LOG : TutorialStep::MINE_ORES);
+            auto &bag = p.GetInventory();
+            auto &journal = p.GetQuestJournal();
+            bag = Inventory{};
+            QuestSystem::Accept(journal, wood);
+            QuestSystem::Accept(journal, mine);
+            QuestSystem::RecordGathered(journal, ItemType::LOG, 10);
+            QuestSystem::RecordGathered(journal, ItemType::COPPER_ORE, 5);
+            test.Expect(QuestSystem::Complete(journal, wood, bag) &&
+                QuestSystem::Complete(journal, mine, bag), "Spend the two basic rewards");
+            QuestSystem::Accept(journal, QuestId::TRACKS_IN_THE_ASH);
+            QuestSystem::RecordTalkedTo(journal, NpcType::SERA_FLINT);
+            test.Expect(QuestSystem::Complete(journal, QuestId::TRACKS_IN_THE_ASH, bag),
+                "Spend the side-task reward");
+            bag = Inventory{};
+            const auto other = missingAxe ? pick : axe;
+            const auto missing = missingAxe ? axe : pick;
+            const auto output = missingAxe ? ItemType::COPPER_ORE : ItemType::LOG;
+            const auto gather = missingAxe ? Destination::COPPER : Destination::NORMAL_TREE;
+            test.Expect(bag.AddItem(other, 1) &&
+                p.GetBank().TryDeposit(bag, Slot(p, other), 1),
+                "Store the only remaining usable tool");
+            test.Expect(Describe(p).destination == Destination::BANK &&
+                Has(Describe(p).instruction, "Withdraw your"), "Withdraw before gathering");
+            test.Expect(bag.AddItem(ItemType::WOODEN_SHIELD, Inventory::SlotCount) &&
+                Has(Describe(p).objective, "Make room"), "Full bag blocks the withdrawal");
+            bag = Inventory{};
+            test.Expect(p.GetBank().TryWithdraw(bag, other, 1) &&
+                Describe(p).destination == Destination::NONE &&
+                Has(Describe(p).instruction, "Equip your"), "Equip before gathering");
+            test.Expect(bag.RemoveItem(other, 1) &&
+                p.GetEquipment().Equip(EquipmentSlotType::WEAPON, other),
+                "Equip the remaining tool");
+            test.Expect(Describe(p).destination == gather, "Direct to the actual funding resource");
+            test.Expect(bag.AddItem(ItemType::WOODEN_SHIELD, Inventory::SlotCount) &&
+                Describe(p).destination == Destination::BANK,
+                "An equipped tool still needs room for gathered output");
+            bag = Inventory{};
+            test.Expect(bag.AddItem(output, 1) &&
+                Describe(p).destination == Destination::GUIDE &&
+                Has(Describe(p).instruction, "Sell spare"), "Sell held output before gathering more");
+            test.Expect(bag.GetItemAmount(output) == 1 && bag.GetItemAmount(ItemType::COINS) == 0 &&
+                !bag.HasItem(missing) && p.GetEquipment().IsEquipped(other),
+                "Repeated funding guidance neither sells nor grants anything");
+        }
+    }
+
     void CheckShieldTimber(TestContext &test)
     {
         for (const auto timber : {ItemType::OAK_LOG, ItemType::WILLOW_LOG})
@@ -378,6 +430,7 @@ int main()
     CheckJournal(test);
     CheckTools(test);
     CheckToolFunding(test);
+    CheckAlternateToolFunding(test);
     CheckShieldTimber(test);
     CheckQuestRewardCapacity(test);
     for (int slots : {0, 1, 2}) CheckLoot(test, slots, false);
