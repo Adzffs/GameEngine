@@ -125,6 +125,14 @@ The [guidance candidate](../../../../src/Tutorial/StarterJourney.cpp) counts com
 
 These cases were added to [StarterLessonSafetyTests](../../../../tests/StarterLessonSafetyTests.cpp). They have **not been compiled or executed** against this candidate. Source inspection confirms the existing recipe, skill and bank interfaces; native build and playthrough evidence are still required. Test actual crafting-grid discovery and withdrawal with a fresh profile as well as these presentation fixtures. This is not a general crafting planner: capacity, intermediate material losses, and non-timber recipe extensions remain separate.
 
+### 13 December follow-up — reward capacity before travelling
+
+The ready-to-claim hint previously directed the player to a recipient even when the complete reward would not fit. This is especially costly when the two Shield or Shelter recipients are across the river. The tutorial's Gathering Basics return had the same omission.
+
+The candidate now uses the existing non-mutating `Inventory::CanAddItem` (same single-item capacity semantics as the actual quest payout). When no offered reward fits, it directs to the bank and clears both map NPC targets; the quest and reward details remain available. If exactly one choice fits, the hint identifies it and explicitly tells the player to bank first for the other. Both recipient targets remain available: capacity is not a choice, and the player still decides. If both fit, existing guidance is unchanged. Only the bag counts; banked items do not receive quest payouts automatically. Stack overflow is treated as insufficient capacity even with free slots. The tutorial return similarly redirects only when Gathering Basics is ready but blocked.
+
+Added source-level regression cases to the existing starter lesson suite: a blocked single reward, recovery after freeing space, six choice capacity combinations (including a saturated coin stack), preservation of both choices when one fits, unchanged journal/inventory on repeated previews, and the tutorial return. The fixture uses actual canonical reward amounts and inventory capacity calls; the native tests remain uncompiled/unexecuted due to checkout DNS failure. This is guidance only, not a reservation, change to NPC reward authority, or a fix for a late bag change during the journey. The existing quest reward integrity candidate in PR 59 is complementary and has no file overlap. Windows integration and live turn-in/reload evidence remain open.
+
 ### Remaining acceptance and priority
 
 1. Rebuild the pinned PR 50 baseline; repeat save safety and J1–J3 with both starter routes. The pre-existing no-tools/no-funds/side-reward-spent case remains open and must not be described as recovered.

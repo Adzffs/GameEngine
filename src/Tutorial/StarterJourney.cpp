@@ -405,6 +405,10 @@ static Guidance Lesson(const Player &player, const CraftingSessionSnapshot *craf
             return ToolHint(player, {"Finish Gathering Basics, then return to Mara",
                 "Normal Logs gathered " + Progress(quest->progress, definition->requiredAmount),
                 "Only successful gathering after accepting counts.", Destination::NORMAL_TREE}, sources);
+        if (quest->state == QuestState::READY_TO_COMPLETE &&
+            !player.GetInventory().CanAddItem(definition->rewardItem, definition->rewardAmount))
+            return {"Make room for your quest reward", "Gathering Basics is ready to claim.",
+                "Bank spare items or part of a full stack, then return to Mara.", Destination::BANK};
         return {"Return to Mara and claim Gathering Basics",
             quest->state == QuestState::AVAILABLE ? "Accept the quest before gathering its normal Logs." : "Collect your reward and choose your next activity.",
             "Mining Basics offers a separate Copper-gathering reward.", Destination::GUIDE};
@@ -454,10 +458,33 @@ StarterJourney::Guidance StarterJourney::DescribeNextQuest(const Player &player,
     if (quest->state == QuestState::READY_TO_COMPLETE)
     {
         guide.objective = "Claim " + quest->title;
-        guide.alternateNpcTarget = definition.alternateCompletion.npcType;
-        guide.instruction = definition.alternateCompletion.npcType != NpcType::NONE ?
-            "H or the Quest tab shows both reward choices." :
-            "Reward: " + QuestPresentationState::RewardText(definition.rewardItem, definition.rewardAmount);
+        const auto &alternate = definition.alternateCompletion;
+        guide.alternateNpcTarget = alternate.npcType;
+        const auto &bag = player.GetInventory();
+        const bool hasAlternate = alternate.npcType != NpcType::NONE;
+        const bool primaryFits = bag.CanAddItem(definition.rewardItem, definition.rewardAmount);
+        const bool alternateFits = hasAlternate &&
+            bag.CanAddItem(alternate.rewardItem, alternate.rewardAmount);
+        if (!primaryFits && !alternateFits)
+        {
+            guide.objective = "Make room for " + quest->title;
+            guide.instruction = "Bank spare items or part of a full stack, then claim.";
+            guide.destination = Destination::BANK;
+            guide.npcTarget = NpcType::NONE;
+            guide.alternateNpcTarget = NpcType::NONE;
+        }
+        else if (hasAlternate && primaryFits != alternateFits)
+        {
+            // Capacity is advisory: keep both recipients and never choose a reward.
+            const auto fits = primaryFits ?
+                QuestPresentationState::RewardText(definition.rewardItem, definition.rewardAmount) :
+                QuestPresentationState::RewardText(alternate.rewardItem, alternate.rewardAmount);
+            guide.instruction = "Fits now: " + fits + ". Bank first for the other.";
+        }
+        else
+            guide.instruction = hasAlternate ?
+                "H or the Quest tab shows both reward choices." :
+                "Reward: " + QuestPresentationState::RewardText(definition.rewardItem, definition.rewardAmount);
         return guide;
     }
     guide.instruction = QuestPresentationState::ProgressRule(definition.objectiveType);

@@ -7,6 +7,7 @@
 #include "../src/World/World.h"
 
 #include <algorithm>
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -190,6 +191,87 @@ namespace
             "Mixed carried materials cover the six-plank recipe");
     }
 
+    void CheckQuestRewardCapacity(TestContext &test)
+    {
+        World world(83U);
+        auto &p = Fresh(world, TutorialStep::COMPLETE);
+        auto &journal = p.GetQuestJournal();
+        auto &bag = p.GetInventory();
+        const auto tracks = QuestId::TRACKS_IN_THE_ASH;
+        const auto shield = QuestId::SHIELD_OR_SHELTER;
+        test.Expect(QuestSystem::Accept(journal, tracks) &&
+            QuestSystem::RecordTalkedTo(journal, NpcType::SERA_FLINT) ==
+                std::vector<QuestId>{tracks}, "Prepare a single ready reward");
+        bag = Inventory{};
+        test.Expect(bag.AddItem(ItemType::LOG, Inventory::SlotCount),
+            "Fill every slot without a coin stack");
+        const auto blocked = Describe(p);
+        test.Expect(blocked.questId == tracks && blocked.destination == Destination::BANK &&
+            blocked.npcTarget == NpcType::NONE && Has(blocked.instruction, "Bank") &&
+            journal.TryGet(tracks)->state == QuestState::READY_TO_COMPLETE &&
+            bag.GetItemAmount(ItemType::COINS) == 0,
+            "A blocked single reward points to the bank without granting coins");
+        test.Expect(bag.RemoveItem(ItemType::LOG, 1) &&
+            Describe(p).destination == Destination::QUEST_NPC &&
+            QuestSystem::Complete(journal, tracks, bag) &&
+            QuestSystem::Accept(journal, shield) &&
+            QuestSystem::RecordCrafted(journal, ItemType::WOODEN_SHIELD, 1) ==
+                std::vector<QuestId>{shield}, "Free space, claim once and prepare a choice reward");
+
+        // The same ready journal is used for every capacity preview.
+        struct Case { int coins; int emptySlots; bool primaryFits; bool alternateFits; };
+        const Case cases[]{
+            {0, 0, false, false},
+            {1, 0, true, false},
+            {0, 1, true, false},
+            {std::numeric_limits<int>::max(), 3, false, true},
+            {std::numeric_limits<int>::max(), 0, false, false},
+            {1, 3, true, true},
+        };
+        for (const auto &scenario : cases)
+        {
+            bag = Inventory{};
+            const int logs = Inventory::SlotCount - scenario.emptySlots -
+                (scenario.coins > 0 ? 1 : 0);
+            test.Expect((scenario.coins == 0 || bag.AddItem(ItemType::COINS, scenario.coins)) &&
+                bag.AddItem(ItemType::LOG, logs), "Prepare exact choice reward capacity");
+            test.Expect(bag.CanAddItem(ItemType::COINS, 25) == scenario.primaryFits &&
+                bag.CanAddItem(ItemType::COOKED_MEAT, 3) == scenario.alternateFits,
+                "Fixture capacity matches authoritative inventory rules");
+            const auto guide = Describe(p);
+            const bool anyFits = scenario.primaryFits || scenario.alternateFits;
+            const bool oneFits = scenario.primaryFits != scenario.alternateFits;
+            test.Expect(guide.questId == shield &&
+                guide.destination == (anyFits ? Destination::QUEST_NPC : Destination::BANK) &&
+                guide.npcTarget == (anyFits ? NpcType::TORREN_ASH : NpcType::NONE) &&
+                guide.alternateNpcTarget == (anyFits ? NpcType::NESSA_THORNE : NpcType::NONE) &&
+                (oneFits ? Has(guide.instruction, scenario.primaryFits ? "25 Coins" : "3 x Cooked meat") &&
+                    Has(guide.instruction, "Bank first for the other") :
+                    Has(guide.instruction, anyFits ? "both reward choices" : "Bank")),
+                "Guide previews capacity without removing a reward choice");
+            test.Expect(journal.TryGet(shield)->state == QuestState::READY_TO_COMPLETE &&
+                journal.TryGet(QuestId::FANGS_AT_THE_GATE)->state == QuestState::UNAVAILABLE &&
+                bag.GetItemAmount(ItemType::COINS) == scenario.coins &&
+                bag.GetItemAmount(ItemType::LOG) == logs &&
+                bag.GetItemAmount(ItemType::COOKED_MEAT) == 0,
+                "Repeated guidance cannot pay rewards, change inventory or unlock quests");
+        }
+
+        auto &learner = Fresh(world, TutorialStep::RETURN_AND_CHOOSE);
+        auto &learnerJournal = learner.GetQuestJournal();
+        auto &learnerBag = learner.GetInventory();
+        learnerBag = Inventory{};
+        test.Expect(QuestSystem::Accept(learnerJournal, wood) &&
+            !QuestSystem::RecordGathered(learnerJournal, ItemType::LOG, 10).empty() &&
+            learnerBag.AddItem(ItemType::LOG, Inventory::SlotCount) &&
+            Describe(learner).destination == Destination::BANK,
+            "The tutorial return also explains a blocked Gathering Basics payout");
+        test.Expect(learnerBag.RemoveItem(ItemType::LOG, 1) &&
+            Describe(learner).destination == Destination::GUIDE &&
+            learnerJournal.TryGet(wood)->state == QuestState::READY_TO_COMPLETE,
+            "After making space, the tutorial directs back to Mara without paying");
+    }
+
     struct Rolls final : RandomSource
     {
         int calls = 0;
@@ -249,6 +331,7 @@ int main()
     CheckJournal(test);
     CheckTools(test);
     CheckShieldTimber(test);
+    CheckQuestRewardCapacity(test);
     for (int slots : {0, 1, 2}) CheckLoot(test, slots, false);
     CheckLoot(test, 2, true);
     return test.Finish();
