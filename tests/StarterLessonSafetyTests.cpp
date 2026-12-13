@@ -139,6 +139,53 @@ namespace
             "Show an affordable purchase without creating equipment");
     }
 
+    void CheckToolFunding(TestContext &test)
+    {
+        World world(77U);
+        auto &p = Fresh(world, TutorialStep::GATHER_LOG);
+        auto &bag = p.GetInventory();
+        auto &journal = p.GetQuestJournal();
+        bag = Inventory{};
+        QuestSystem::Accept(journal, wood);
+        QuestSystem::Accept(journal, mine);
+        QuestSystem::RecordGathered(journal, ItemType::LOG, 10);
+        QuestSystem::RecordGathered(journal, ItemType::COPPER_ORE, 5);
+        test.Expect(Has(Describe(p).instruction, "Claim Gathering Basics") &&
+            bag.GetItemAmount(ItemType::COINS) == 0,
+            "Prefer an earned basic reward over a new recovery side task");
+        test.Expect(bag.AddItem(ItemType::WOODEN_SHIELD, Inventory::SlotCount),
+            "Fill the bag without timber or a coin stack");
+        test.Expect(Describe(p).destination == Destination::BANK &&
+            journal.TryGet(wood)->state == QuestState::READY_TO_COMPLETE,
+            "A blocked recovery reward directs to the bank without paying");
+        bag = Inventory{};
+        test.Expect(QuestSystem::Complete(journal, wood, bag) &&
+            Has(Describe(p).instruction, "Claim Mining Basics"),
+            "After one reward, direct to the other earned basic reward");
+        test.Expect(QuestSystem::Complete(journal, mine, bag) &&
+            Has(Describe(p).instruction, "Tracks in the Ash"),
+            "Already paid basic rewards are not offered again");
+        QuestSystem::Accept(journal, QuestId::TRACKS_IN_THE_ASH);
+        QuestSystem::RecordTalkedTo(journal, NpcType::SERA_FLINT);
+        test.Expect(QuestSystem::Complete(journal, QuestId::TRACKS_IN_THE_ASH, bag) &&
+            Has(Describe(p).instruction, "trade"), "Actual funds allow the replacement purchase");
+        bag = Inventory{};
+        test.Expect(Describe(p).destination == Destination::NONE &&
+            Has(Describe(p).instruction, "No known tool or funding source"),
+            "Exhausted recovery state does not invent a saleable item or a free replacement");
+        test.Expect(bag.AddItem(ItemType::COAL, 1) &&
+            Has(Describe(p).instruction, "Sell spare Coal"),
+            "Suggest an actual saleable resource without creating money");
+        test.Expect(p.GetBank().TryDeposit(bag, Slot(p, ItemType::COAL), 1) &&
+            Describe(p).destination == Destination::BANK &&
+            Has(Describe(p).instruction, "Withdraw spare Coal"),
+            "Banked saleable resources get a withdrawal hint");
+        test.Expect(bag.GetItemAmount(ItemType::COINS) == 0 &&
+            p.GetBank().GetItemAmount(ItemType::COAL) == 1 &&
+            !bag.HasItem(axe) && !bag.HasItem(pick),
+            "Funding hints are read-only and never grant replacement items");
+    }
+
     void CheckShieldTimber(TestContext &test)
     {
         for (const auto timber : {ItemType::OAK_LOG, ItemType::WILLOW_LOG})
@@ -330,6 +377,7 @@ int main()
     TestContext test;
     CheckJournal(test);
     CheckTools(test);
+    CheckToolFunding(test);
     CheckShieldTimber(test);
     CheckQuestRewardCapacity(test);
     for (int slots : {0, 1, 2}) CheckLoot(test, slots, false);

@@ -143,3 +143,12 @@ Added source-level regression cases to the existing starter lesson suite: a bloc
 No master roadmap or backlog status is advanced by this source candidate. The 30–60 minute complete-visit goal in issue 52 remains a design target, not an observed duration.
 
 [Next chapter · First-fight experiments](combat.md)
+
+
+## 13 December follow-up — earned tool-recovery funding (J2)
+
+Source candidate on [PR 55](https://github.com/Adzffs/GameEngine/pull/55), under [issue 52](https://github.com/Adzffs/GameEngine/issues/52), roadmap order 2. The earlier recovery hint skipped ready-to-claim Gathering Basics and Mining Basics even though each pays ten coins. It also suggested selling logs/ore/coal when neither bag nor bank held them.
+
+The revised read-only guidance prefers an earned, unclaimed basic reward when a required tool cannot be found or afforded. It checks actual coin capacity; a blocked reward directs to the bank. Existing affordable purchases, stored tools, ground/recovery piles and the Tracks in the Ash route retain their priority relative to the existing branches (ready basic rewards precede Tracks). Once those routes and usable other-family tools are exhausted, the fallback checks the shop's positive sell prices and actual bag/bank holdings for normal logs, copper, tin and coal. Bag sales are previewed atomically. No automatic sale, payout, new item, price or save change occurs. A sale or claim may only contribute part of the required price; no guaranteed recovery is implied.
+
+Added StarterLessonSafetyTests fixtures for two ready rewards, full bag, already-paid rewards, actual affordable purchase, exhausted funds, a carried saleable resource and its banked equivalent. The exhausted case is an explicitly unresolved recovery state, not proof of a permanent deadlock: combat, other rewards, or other sellable goods may still exist. A durable non-saleable loaner remains a separate gameplay/persistence decision. The source candidate does not close J2 or #52. Native tests were not run: direct GitHub checkout still fails DNS in this environment. Verify both tool families and a real old save after integration.

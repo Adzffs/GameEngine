@@ -157,6 +157,19 @@ namespace
             if (!bag.CanAddItem(ItemType::COINS, price - coins)) return freeSpace();
             return hint(title, "Withdraw " + std::to_string(price - coins) + " coins from your bank.", Destination::BANK);
         }
+        // An already earned basic reward is a shorter recovery route than a
+        // new side quest. Never treat active or paid objectives as cash.
+        for (const auto id : {QuestId::GATHERING_BASICS, QuestId::MINING_BASICS})
+        {
+            const auto *record = player.GetQuestJournal().TryGet(id);
+            const auto *task = QuestDefinitionDatabase::TryGet(id);
+            if (!record || record->state != QuestState::READY_TO_COMPLETE ||
+                !task || task->rewardItem != ItemType::COINS || task->rewardAmount <= 0)
+                continue;
+            if (!bag.CanAddItem(ItemType::COINS, task->rewardAmount)) return freeSpace();
+            return hint(title, std::string("Claim ") + task->name + " at Mara for " +
+                std::to_string(task->rewardAmount) + " coins toward your replacement.", Destination::GUIDE);
+        }
         const auto *tracks = player.GetQuestJournal().TryGet(QuestId::TRACKS_IN_THE_ASH);
         if (tracks && tracks->state == QuestState::ACTIVE)
         {
@@ -183,7 +196,27 @@ namespace
                 return hint(title, wood ? "Mine Copper and sell the ore to Mara. Keep your pickaxe." :
                     "Gather normal Logs and sell them to Mara. Keep your axe.", Destination::GUIDE);
             }
-        return hint(title, "Sell spare logs, ore or Mossling coal to Mara. Keep tools.", Destination::GUIDE);
+        // Only suggest goods the shop actually buys and the player actually
+        // holds. Keep tools, weapons, armour and food out of this fallback.
+        for (const auto type : {ItemType::LOG, ItemType::COPPER_ORE, ItemType::TIN_ORE, ItemType::COAL})
+        {
+            const auto *sale = ShopDefinitionDatabase::TryGetEntry(ShopId::DEVELOPMENT_GUIDE_SUPPLIES, type);
+            if (!sale || !sale->sellPrice || *sale->sellPrice <= 0 || !bag.HasItem(type)) continue;
+            Inventory trial = bag;
+            if (trial.TryApplyTransactionAtomically({{type, 1}}, {{ItemType::COINS, *sale->sellPrice}}))
+                return hint(title, "Sell spare " + ItemDatabase::Get(type).GetName() +
+                    " to Mara toward your replacement. Keep tools.", Destination::GUIDE);
+        }
+        for (const auto type : {ItemType::LOG, ItemType::COPPER_ORE, ItemType::TIN_ORE, ItemType::COAL})
+        {
+            const auto *sale = ShopDefinitionDatabase::TryGetEntry(ShopId::DEVELOPMENT_GUIDE_SUPPLIES, type);
+            if (!sale || !sale->sellPrice || *sale->sellPrice <= 0 ||
+                player.GetBank().GetItemAmount(type) <= 0) continue;
+            if (!bag.CanAddItem(type, 1)) return freeSpace();
+            return hint(title, "Withdraw spare " + ItemDatabase::Get(type).GetName() +
+                " to sell to Mara toward your replacement.", Destination::BANK);
+        }
+        return hint(title, "No known tool or funding source in your bag or bank. A replacement still needs coins; no free tool is granted.", Destination::NONE);
     }
 }
 
