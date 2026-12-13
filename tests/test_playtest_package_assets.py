@@ -71,5 +71,32 @@ class PlaytestPackageAssetsTests(unittest.TestCase):
             checked_build_assets(self.build, ROOT)
 
 
+    def redirect_directory(self, relative):
+        link = self.build / relative
+        target = self.build / 'redirected-assets'
+        link.rename(target)
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest('Directory symlinks unavailable on this platform')
+        return target
+
+    def test_linked_asset_parent(self):
+        self.redirect_directory('assets')
+        with self.assertRaisesRegex(RuntimeError, 'Unexpected symlink or reparse point'):
+            checked_build_assets(self.build, ROOT)
+
+    def test_linked_asset_root(self):
+        self.redirect_directory('assets/embervale')
+        with self.assertRaisesRegex(RuntimeError, 'Unexpected symlink or reparse point'):
+            checked_build_assets(self.build, ROOT)
+
+    def test_broken_asset_parent_link(self):
+        target = self.redirect_directory('assets')
+        shutil.rmtree(target)
+        with self.assertRaisesRegex(RuntimeError, 'Unexpected symlink or reparse point'):
+            checked_build_assets(self.build, ROOT)
+
+
 if __name__ == '__main__':
     unittest.main()
