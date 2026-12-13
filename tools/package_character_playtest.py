@@ -6,6 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -122,12 +123,27 @@ def expected_runtime_assets(root):
     return expected
 
 
+def is_link_or_reparse_point(path):
+    """Reject symlinks and Windows directory junctions without following them."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return (stat.S_ISLNK(info.st_mode) or
+            bool(getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT))
+
+
 def checked_build_assets(build, root):
     expected = expected_runtime_assets(root)
     actual = set()
-    for path in (build / 'assets/embervale').rglob('*'):
-        if path.is_symlink():
-            raise RuntimeError(f'Unexpected symlink in build assets: {path}')
+    asset_parent = build / 'assets'
+    asset_root = asset_parent / 'embervale'
+    for path in (asset_parent, asset_root):
+        if is_link_or_reparse_point(path):
+            raise RuntimeError(f'Unexpected symlink or reparse point in build assets: {path}')
+    for path in asset_root.rglob('*'):
+        if is_link_or_reparse_point(path):
+            raise RuntimeError(f'Unexpected symlink or reparse point in build assets: {path}')
         if path.is_file():
             actual.add(path.relative_to(build))
     missing, extra = expected - actual, actual - expected
