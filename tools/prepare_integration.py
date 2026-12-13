@@ -8,7 +8,7 @@ import subprocess
 
 
 def git(repo, *args):
-    result = subprocess.run(['git', '-C', str(repo), *args], text=True,
+    result = subprocess.run(['git', '--no-replace-objects', '-C', str(repo), *args], text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if result.returncode:
         raise RuntimeError(f'git {args[0]} failed ({result.returncode}):\n'
@@ -19,6 +19,14 @@ def git(repo, *args):
 def prepare(repo, destination, base, children):
     """Merge sibling commits without touching the active checkout or remote refs."""
     repo = Path(git(repo, 'rev-parse', '--show-toplevel')).resolve()
+    # Exact pins must also mean the same thing to subsequent ordinary Git commands.
+    # Refuse local history/object overrides rather than removing the user's refs.
+    if git(repo, 'replace', '--list'):
+        raise RuntimeError('Repository has replacement refs; use a clean review clone')
+    graft = Path(git(repo, 'rev-parse', '--path-format=absolute',
+                     '--git-path', 'info/grafts'))
+    if os.path.lexists(graft):
+        raise RuntimeError('Repository has a legacy graft file; use a clean review clone')
     destination = Path(os.path.abspath(destination))
     if os.path.lexists(destination):
         raise RuntimeError(f'Destination already exists: {destination}')
