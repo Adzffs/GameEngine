@@ -49,6 +49,33 @@ These commands use Bash or MSYS2 Bash and an installed Python 3 interpreter. `-N
 
 Preserve the test command’s exit status when piping output to a log. In Bash, use `set -o pipefail` or inspect `PIPESTATUS[0]` after `tee` so logging does not hide a failing `ctest` command.
 
+### Pinned local integration review — 13 December 2026
+
+Part of [#52](https://github.com/Adzffs/GameEngine/issues/52), roadmap order 1 (QA-002 / REL-002), then orders 2–3. Master was still `756d207d2715360289841c0b59c1b92e35f62670`. Nine open PRs were inspected: #50 plus eight children, all based on the same workshop commit, with pairwise-disjoint changed paths among the children. The two standalone issues (#52 and #53) remain open. Clean path lists and GitHub mergeability are not evidence of compatible behaviour.
+
+Instead of adding another runtime candidate, [the local review preparer](../../../tools/prepare_integration.py) builds a detached worktree from exact reviewed commits using Git's real three-way merge. It needs Git 2.38+ (SHA-1 repository) and Python 3.9+. It does not fetch, push, change CI, merge a branch ref or edit the active checkout/index. It writes local merge objects and worktree metadata; conflicts stop before checkout creation. Use a trusted local repository and a new destination outside its checkout. A checkout failure may leave worktree metadata; inspect `git worktree list` before any cleanup. Never remove an existing dirty worktree by force.
+
+From a checkout of the tooling branch, fetch the relevant PR objects (network needed), then prepare the separate review directory. These are the exact heads inspected on 13 December, not moving branch names. If a PR has advanced and a pinned object is missing, stop and re-review the changed heads instead of substituting the latest.
+
+```bash
+git fetch origin refs/pull/50/head refs/pull/58/head refs/pull/57/head refs/pull/55/head refs/pull/59/head refs/pull/60/head refs/pull/54/head refs/pull/56/head
+python tools/prepare_integration.py . ../embervale-combined-review \
+  aad4cfaa9417199308292e3c44545c8e47769544 \
+  fb6a6e04d6634719c954af90756c137438b482fd \
+  fb19d1c1ca68fc306ff929cdb4b914f42a22f63f \
+  317349a72bdf1da3b5e5c5ff9cc5110d35096c78 \
+  f7b75248c14c0abefc29a3504746df63f41598a5 \
+  22c6fd9e6a738ce2cc75f586c86b73c6cb98a00a \
+  ce8d3743fe51910819c40cf9c805102817db1a04 \
+  3c675b6f18ca0a0ea3a63d1a1013ee39b1c7d0e1
+```
+
+Order: #50 launcher foundation; #58 appearance regression; #57 asset packaging; #55 guidance; #59 quest and save migration; #60 death/tool safety; #54 HUD/draft controls; #56 combat evidence tooling. Burger's #51 worldbuilding proposal is deliberately excluded because it is non-canon and not needed for runtime acceptance. #53/C1 remains unimplemented. This sequence is a local review decision, not merge approval. The script and its tests are not included in the resulting runtime worktree unless explicitly supplied as another reviewed pin.
+
+Keep the printed JSON receipt with the build logs: it identifies the original base, ordered children, combined commit and tree. Commit IDs can vary with local timestamps; the tree ID identifies the merged source. The receipt is not a build attestation. In the review directory, configure clean headless and SDL builds using [Getting started](GETTING_STARTED.md), list and run all registered tests, run Python discovery and the documentation check, then package into a new path. Verify the normal and temporary launchers, appearance reload and recovery-copy flow with disposable profiles. Only then replay the short and prepared starter routes, including full inventory, alternate quest rewards, migrated saves, death/pile expiry and lost tools. Do not use the developer's save. Record actual test counts, failures and skips; keep the separate manual GPU/audio and uncoached acceptance gates open until observed. Remove the temporary worktree using `git worktree remove ../embervale-combined-review` only when it is clean and evidence has been retained elsewhere.
+
+**Executed tooling evidence:** Python 3.13.5 / Git 2.47.3 on Linux, seven tests passed with no skips (`python -m unittest discover -s tests -p "test_prepare_integration.py" -v`). Disposable repositories exercised two disjoint siblings and ancestor preservation with a dirty original checkout, conflict refusal, an existing destination, missing/symbolic pins, wrong ancestry, duplicate/nested destination and a directory alias into the source. Executed blobs: script `9c7f38c4ab09350455a02d9a60c000c58611685e`; tests `97d2ea238221659efc2e7d604c4249d9deac71a3`. Actual Embervale checkout still fails DNS resolution here; the real stack, Windows worktree, full C++ build, packaging and gameplay were not executed. No roadmap completion is claimed.
+
 ## 4. Studio coverage already present and still required
 
 The [snapshot test](../../../tests/StarterWorldSnapshotTests.cpp) compares all 10,000 effective cells and collision results with a real World, checks ground under occupied tiles and staged actors, uses actual pathfinder endpoints, performs a furnace interaction, and verifies deterministic output and structural rejection. The [CLI test](../../../tests/StarterWorldExportCliTests.cmake) independently parses executable JSON, compares the reviewed fixture and exercises read-only invocation/argument behaviour.
