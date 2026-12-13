@@ -66,6 +66,54 @@ namespace
                               {-1, 1},
                               {-1, -1}}};
 
+    struct DeathInventoryPlan
+    {
+        std::array<InventorySlot, Inventory::SlotCount> retainedSlots{};
+        std::vector<ItemAmount> recoveryItems;
+    };
+
+    DeathInventoryPlan PlanDeathInventory(const Player &player)
+    {
+        DeathInventoryPlan plan;
+        const bool protect = !player.GetTutorialState().IsCompleted();
+        std::set<ToolType> securedFamilies;
+        const auto usable = [&](ItemType item)
+        {
+            const auto &definition = ItemDatabase::Get(item);
+            const auto family = definition.GetToolType();
+            return (family == ToolType::AXE || family == ToolType::PICKAXE) &&
+                RequirementSystem::RequirementEvaluator::EvaluateAll(
+                    player, definition.GetRequirements()).satisfied;
+        };
+
+        // The bank and equipped items survive death. A locked upgrade is not
+        // a substitute for the last usable tool of its family.
+        if (protect)
+            for (const auto item : ItemDatabase::GetAllItemTypes())
+                if (usable(item) && (player.GetBank().GetItemAmount(item) > 0 ||
+                        player.GetEquipment().IsEquipped(item)))
+                    securedFamilies.insert(ItemDatabase::Get(item).GetToolType());
+
+        // Select against the entire loss, not each original slot independently:
+        // two bagged axes must not each justify losing the other.
+        const auto &slots = player.GetInventory().GetSlots();
+        for (int index = 0; index < Inventory::SlotCount; ++index)
+        {
+            const auto &slot = slots[index];
+            if (slot.IsEmpty()) continue;
+            const auto item = slot.GetItemType();
+            int quantity = slot.GetAmount();
+            if (protect && usable(item) &&
+                securedFamilies.insert(ItemDatabase::Get(item).GetToolType()).second)
+            {
+                plan.retainedSlots[index].SetItem(item, 1);
+                --quantity;
+            }
+            if (quantity > 0) plan.recoveryItems.push_back({item, quantity});
+        }
+        return plan;
+    }
+
     Combatant *TryGetCombatant(Entity *entity)
     {
         if (entity == nullptr)
@@ -5259,19 +5307,9 @@ void World::HandleCombatantDeath(
 
     if (firstProcessedDeath)
     {
-        std::vector<ItemAmount> recoveredItems;
-        std::array<InventorySlot, Inventory::SlotCount> emptySlots{};
-        for (const InventorySlot &slot : player->GetInventory().GetSlots())
-        {
-            if (!slot.IsEmpty())
-            {
-                recoveredItems.push_back(
-                    ItemAmount{slot.GetItemType(), slot.GetAmount()});
-            }
-        }
-
-        if (!recoveredItems.empty() &&
-            player->GetInventory().TryReplaceSlotsAtomically(emptySlots))
+        const DeathInventoryPlan plan = PlanDeathInventory(*player);
+        if (!plan.recoveryItems.empty() &&
+            player->GetInventory().TryReplaceSlotsAtomically(plan.retainedSlots))
         {
             PlayerRecoveryPile &pile = playerRecoveryPiles[deadEntityID];
             pile.ownerPlayerEntityID = deadEntityID;
@@ -5279,7 +5317,7 @@ void World::HandleCombatantDeath(
                 player->GetPosition().GetX(),
                 player->GetPosition().GetY());
             pile.items.insert(
-                pile.items.end(), recoveredItems.begin(), recoveredItems.end());
+                pile.items.end(), plan.recoveryItems.begin(), plan.recoveryItems.end());
             pile.expiryTick = currentTick + PlayerRecoveryPileLifetimeTicks;
         }
 

@@ -99,6 +99,95 @@ namespace
         world.Update();
     }
 
+    int PileAmount(const World &world, int playerID, ItemType item)
+    {
+        int total = 0;
+        if (const auto *pile = world.GetPlayerRecoveryPile(playerID))
+            for (const auto &entry : pile->items)
+                if (entry.itemType == item) total += entry.quantity;
+        return total;
+    }
+
+    void CheckStarterDeathProtection(TestContext &test)
+    {
+        constexpr auto axe = ItemType::BRONZE_AXE;
+        constexpr auto pick = ItemType::BRONZE_PICKAXE;
+        constexpr auto iron = ItemType::IRON_AXE;
+        for (int scenario = 0; scenario < 6; ++scenario)
+        {
+            World world(71U);
+            const int id = world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+            auto &player = *GetPlayer(world, id);
+            auto &bag = player.GetInventory();
+            player.GetTutorialState().TryRestore(TutorialStep::GATHER_LOG, false);
+            if (scenario == 0)
+            {
+                bag.AddItem(axe, 1);
+                bag.AddItem(iron, 1);
+                bag.AddItem(ItemType::COAL, 3);
+            }
+            if (scenario == 1)
+            {
+                test.Expect(player.GetBank().TryRestore({{axe, 1}}) &&
+                    player.GetEquipment().Equip(EquipmentSlotType::WEAPON, pick),
+                    "Prepare surviving banked and equipped alternatives");
+            }
+            if (scenario == 2)
+                test.Expect(player.GetBank().TryRestore({{iron, 1}}),
+                    "Prepare a banked but skill-locked alternative");
+            if (scenario == 3) player.GetTutorialState().Skip();
+            if (scenario == 4)
+                player.GetTutorialState().TryRestore(TutorialStep::COMPLETE, false);
+            if (scenario == 5) bag.RemoveItem(axe, 1);
+
+            player.GetPosition().SetPosition(10, 10);
+            player.ApplyDamage(100000);
+            world.Update();
+            const int retainedAxe = scenario == 0 || scenario == 2 ? 1 : 0;
+            const int retainedPick = scenario == 0 || scenario == 2 || scenario == 5 ? 1 : 0;
+            test.ExpectEqual(bag.GetItemAmount(axe), retainedAxe,
+                "Death retains one usable axe only if still needed and owned");
+            test.ExpectEqual(bag.GetItemAmount(pick), retainedPick,
+                "Death retains one usable pickaxe only if still needed and owned");
+            test.ExpectEqual(PileAmount(world, id, axe),
+                (scenario == 0 ? 2 : scenario == 5 ? 0 : 1) - retainedAxe,
+                "Axe ownership is conserved between retained bag and pile");
+            test.ExpectEqual(PileAmount(world, id, pick), 1 - retainedPick,
+                "Pickaxe ownership is conserved between retained bag and pile");
+            test.ExpectEqual(PileAmount(world, id, iron), scenario == 0 ? 1 : 0,
+                "Skill-locked upgrade remains subject to ordinary loss");
+            test.ExpectEqual(PileAmount(world, id, ItemType::COAL), scenario == 0 ? 3 : 0,
+                "Non-tool inventory remains subject to ordinary loss");
+
+            if (scenario == 0)
+            {
+                AdvanceWorldTicks(world, 4);
+                test.Expect(player.IsAlive(), "Protected starter tools survive respawn");
+                const auto *pile = world.GetPlayerRecoveryPile(id);
+                test.Expect(pile != nullptr, "Surplus items create a recovery pile");
+                if (pile)
+                {
+                    const int remaining = pile->expiryTick - world.GetCurrentTick();
+                    AdvanceWorldTicks(world, remaining);
+                }
+                test.Expect(world.GetPlayerRecoveryPile(id) == nullptr &&
+                    bag.GetItemAmount(axe) == 1 && bag.GetItemAmount(pick) == 1 &&
+                    !bag.HasItem(iron) && !bag.HasItem(ItemType::COAL),
+                    "Pile expiry cannot strand this learner or duplicate items");
+                player.GetPosition().SetPosition(10, 10);
+                player.ApplyDamage(100000);
+                world.Update();
+                test.Expect(world.GetPlayerRecoveryPile(id) == nullptr &&
+                    bag.GetItemAmount(axe) == 1 && bag.GetItemAmount(pick) == 1,
+                    "Repeated death with only protected tools creates no pile");
+            }
+            if (scenario == 1)
+                test.Expect(player.GetBank().GetItemAmount(axe) == 1 &&
+                    player.GetEquipment().IsEquipped(pick),
+                    "Death protection never changes bank or equipment");
+        }
+    }
+
     CombatRatings MakeRatings(
         int attackAccuracy,
         int meleeStrength,
@@ -660,5 +749,6 @@ int main()
             "Unrelated action remains active during combat death cleanup");
     }
 
+    CheckStarterDeathProtection(test);
     return test.Finish();
 }
