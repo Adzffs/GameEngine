@@ -46,3 +46,19 @@ g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=
 ```
 
 Tested blobs: StatBlock.cpp `8d9ccb96a576e8972cce87d7048709e1506daf61`, StatusEffectManager.cpp `233567c9dc2644fe51f327f7273c8ae3792c1a18`, test `5339d5200c65f36a66a829cdd6cb93f15d966544`. Registered a headless CTest target. Full checkout still fails DNS; no complete CMake or Windows/gameplay validation. This is a partial ENG-005 candidate, not a completed milestone. StatBlock pair saturation is not associative at extreme mixed-sign values, so equipment aggregation across slots and final player totals still need a separate wide-accumulation review, alongside caller-side XP multiplication and integrated save/reload. No authored balance, save schema, CI or release changes.
+
+
+## Follow-up: combat-style rating boundaries (14 December)
+
+Rechecked default master (latest commit reported `756d207d2715360289841c0b59c1b92e35f62670`), the #50 baseline `aad4cfaa9417199308292e3c44545c8e47769544`, both master roadmaps, eleven open PRs and issues #52/#53. Compared changed paths of all open PRs. The new player, combat style, and test paths do not overlap sibling work; #51 remains Burger's non-canon proposal. Existing #62 extended, with CMake already in scope.
+
+**Defect and decision:** Player::GetCombatRatings applies the +3 accuracy, +10 strength or +3 defence style bonus after GetTotalStat clamps to int. A valid synthetic status-effect definition can bring a rating to INT_MAX; the subsequent addition then overflows. Extract the three existing bonuses into a small inline helper and check capacity before addition. Preserve style ordering, bonus sizes, non-target ratings, and the existing unknown-style no-op behaviour of the calculation; TrySetCombatStyle still rejects unknown styles. This is a numerical safety fix, not C1 combat balancing.
+
+**Executed:** original unchecked accuracy addition reproduced under GCC 14.2 / C++20 / UBSan using the exact old arithmetic in a standalone harness (not a full Player build). The corrected production header and exact CombatRatings header pass all **8,788 scenarios**: 13 values for each of three ratings, across all three valid styles and one invalid style. Each scenario checks all four rating fields against a wide arithmetic oracle. Test command:
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc tests/CombatStyleIntegerLimitsTests.cpp -o style-limits
+./style-limits
+```
+
+Published and executed blob hashes: CombatStyle.h `52ac3fc8f63935dfb29089d0bbaaa579238f75f9`, CombatRatings.h `59bd37f0e91d6a800b7cf0ded347a7c1d64993e2`, test `1a8b2e3944688fa67c612e99b63fe2fd0d86dda3`. Added the headless CTest target and a Player-level regression to CombatFormulaTests using a synthetic valid status effect; these integrated paths have not been compiled or run. Direct git ls-remote again failed DNS resolution. ENG-005 remains partial: equipment slot aggregation and cross-category cancellation, reward multiplication (World.cpp is already in #60), CMake and Windows/gameplay/save acceptance remain open. Keep #52 order 1 and 2 ahead of new content; no CI, save format, balance or release changes.
