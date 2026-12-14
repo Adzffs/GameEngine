@@ -30,3 +30,19 @@ Result: **20 checks passed**, including ordinary level thresholds, nonpositive i
 ## Roadmap status and next action
 
 Partial ENG-005 candidate; do not mark the ledger complete. Direct Git checkout failed DNS resolution in this environment. Full CMake configure/build, save-file round trip, reward caller arithmetic, stat aggregation, Windows and combined #50/#54–60 acceptance remain unverified. Next run the pinned combined candidate and exercise save/reload of maximum XP followed by a normal reward. Keep #52 order 1 and 2 ahead of expansion, with emergency tool recovery still open. No CI, economy prices, paid assets, public release or live deployment changes.
+
+
+## Follow-up: stat additions and modifier ordering (14 December)
+
+Rechecked master `756d207d2715360289841c0b59c1b92e35f62670`, #50 baseline `aad4cfaa9417199308292e3c44545c8e47769544`, both roadmaps, #52/#53 and all eleven open PRs (#50, #51, #54–62). The new production paths and test do not overlap the other PRs; #51 remains Burger's proposed lore. Existing #62 is extended instead of creating another sibling.
+
+**Findings and decision:** StatBlock::Add and operator+= previously performed unchecked signed addition. StatusEffectManager already saturated each addition but discarded intermediate overflow, so the same three active effects could yield different total modifiers depending on application order. For example MAX + MAX - MAX should yield MAX, but sequential saturation can yield zero. Following the pre-addition range-check principle in [SEI CERT INT32-C](https://cmu-sei.github.io/secure-coding-standards/sei-cert-c-coding-standard/rules/integers-int/int32-c/), StatBlock now saturates each pair at existing int limits. StatusEffectManager instead sums in a wider domain and clamps only once, preserving cancellation. The width assertion is justified by Apply accepting only the three known effect types and replacing existing types; revisit this bound if effect stacking or new types are introduced. Ordinary arithmetic, duration, refresh and expiry remain unchanged.
+
+**Executed evidence:** Reconstructed exact production sources and headers from GitHub, verified original Git blob hashes, then compiled the new test against originals and corrected sources using GCC 14.2.0 on Linux. Original stat test fails UBSan on INT_MIN + INT_MIN; original modifier test fails its order-invariance assertion. Corrected production files and actual headers pass **6,149 assertions**: 49 input pairs, self-addition, invalid stat IDs, and 125 triples in all six orders (750 scenarios), refresh, expiry and recomputation. Defence is checked at ordinary values; the other three modifier fields exercise extreme values. Standalone command:
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/Stats/StatBlock.cpp src/StatusEffect/StatusEffectManager.cpp src/StatusEffect/StatusEffectValidation.cpp tests/StatIntegerLimitsTests.cpp -o stat-limits
+./stat-limits
+```
+
+Tested blobs: StatBlock.cpp `8d9ccb96a576e8972cce87d7048709e1506daf61`, StatusEffectManager.cpp `233567c9dc2644fe51f327f7273c8ae3792c1a18`, test `5339d5200c65f36a66a829cdd6cb93f15d966544`. Registered a headless CTest target. Full checkout still fails DNS; no complete CMake or Windows/gameplay validation. This is a partial ENG-005 candidate, not a completed milestone. StatBlock pair saturation is not associative at extreme mixed-sign values, so equipment aggregation across slots and final player totals still need a separate wide-accumulation review, alongside caller-side XP multiplication and integrated save/reload. No authored balance, save schema, CI or release changes.
