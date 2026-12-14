@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 
 REQUIRED_TESTS = {
@@ -21,6 +22,21 @@ REQUIRED_TESTS = {
 def git(source, *args):
     return subprocess.check_output(['git', '--no-replace-objects', '-C', str(source),
                                     *args], text=True).strip()
+
+
+def ctest_evidence(path, expected):
+    root = ET.parse(path).getroot()
+    if root.tag != 'testsuite':
+        raise ValueError('Unexpected CTest JUnit root')
+    cases = root.findall('testcase')
+    names = [case.attrib['name'] for case in cases]
+    if len(names) != len(set(names)) or set(names) != expected:
+        raise ValueError('CTest JUnit names do not match the registered inventory')
+    nonpassing = sorted(case.attrib['name'] for case in cases
+                        if case.get('status') != 'run' or any(
+                            case.find(tag) is not None for tag in ('failure', 'error', 'skipped')))
+    return {'ctest_reported': len(cases), 'ctest_nonpassing': nonpassing,
+            'ctest_passed': len(cases) - len(nonpassing)}
 
 
 def review(source, output, commit, tree, jobs):
@@ -84,19 +100,23 @@ def review(source, output, commit, tree, jobs):
                 raise ValueError(f'{name} failed; see its log')
         inventory = json.loads((output / 'inventory.log').read_text(encoding='utf-8'))
         names = {test['name'] for test in inventory['tests']}
+        if len(names) != len(inventory['tests']):
+            raise ValueError('Duplicate names in CTest inventory')
         missing = sorted(REQUIRED_TESTS - names)
         receipt.update({'registered_headless': len(names), 'missing_required': missing})
         save()
         if missing:
             raise ValueError('Required headless tests not registered: ' + ', '.join(missing))
+        junit = output / 'ctest.junit.xml'
         results = [run('ctest', ['ctest', '--test-dir', build, '-C', 'Debug', '-L', 'headless',
-                                 '--no-tests=error', '--output-on-failure']),
+                                 '--no-tests=error', '--output-on-failure', '--output-junit', str(junit)]),
                    run('python-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests',
                                         '-p', 'test_*.py', '-v']),
                    run('documentation', [sys.executable, 'tools/check_documentation.py'])]
         verify_source()
-        receipt['status'] = 'commands_passed' if all(results) else 'failed'
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        receipt.update(ctest_evidence(junit, names))
+        receipt['status'] = 'commands_passed' if all(results) and not receipt['ctest_nonpassing'] else 'failed'
+    except (OSError, ValueError, KeyError, ET.ParseError, subprocess.SubprocessError) as exc:
         receipt.update({'status': 'failed', 'error': str(exc)})
     finally:
         save()
