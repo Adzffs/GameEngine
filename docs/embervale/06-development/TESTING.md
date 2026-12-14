@@ -111,6 +111,50 @@ The optional `--expected-tree` CLI argument preserves existing callers and refus
 
 Next: execute the real pinned merge and existing acceptance matrix in a network-capable clean checkout, including #62's new CTest targets. A mismatch must halt the candidate rather than replace the expected ID without review. Emergency tool loaners and C1 remain outstanding; no task status or CI changes.
 
+### Single-checkout review snapshot — 14 December 2026 (through #64)
+
+Roadmap order 1 / [#52](https://github.com/Adzffs/GameEngine/issues/52) remains open. Master remains `756d207d2715360289841c0b59c1b92e35f62670`. Reviewed both roadmap versions, all 13 open PRs and both issues; all PRs reported individually mergeable at inspection. The 12 siblings of #50 have no overlapping changed leaf paths. #51 (Burger's proposed lore) and #61 (this review tooling) are excluded. C1/#53 and emergency loaners remain outstanding.
+
+**A single immutable source snapshot is now available for build verification**, rather than requiring each reviewer to fetch and merge ten separate heads. [Review branch](https://github.com/Adzffs/GameEngine/tree/review/river-crossing-combined-2026-12-14) · [Exact snapshot commit](https://github.com/Adzffs/GameEngine/commit/4a35ed10e06e1fa2dc93a7b7e090e665bfc77ce0). This is a synthetic source-tree union with #50 as its sole parent, not a real Git merge, a release or a substitute for individual PR review. **Do not merge this snapshot branch.** It exists solely to make the combined source accessible for disposable builds. The underlying contributor refs and master were not changed.
+
+Compared complete non-truncated recursive trees of #50 and each of the 12 siblings, including paths, modes, object types and SHAs. The selected ten children contribute 48 distinct changed leaves; the result has 1,211 leaves (base 1,200). No overlapping changes or file/directory collisions were found. Created the combined tree using the Git data API; read it back independently and compared all 1,211 entries with the expected union, with zero mismatches. Confirmed the published branch resolves to the snapshot commit, whose tree is `43b3d300cb7f1d846cf3c52633d1a7a282c4585a`. This verifies source composition only, not compilability or equivalence to a native Git merge.
+
+Use the following from a directory outside existing checkouts (requires a network-capable machine, Git and the prerequisites in [Getting started](GETTING_STARTED.md)). Stop on any failed command; do not point the game at an existing player save.
+
+```bash
+git clone --branch review/river-crossing-combined-2026-12-14 --single-branch https://github.com/Adzffs/GameEngine.git embervale-review-2026-12-14
+cd embervale-review-2026-12-14
+git checkout --detach 4a35ed10e06e1fa2dc93a7b7e090e665bfc77ce0
+git rev-parse HEAD
+git rev-parse HEAD^{tree}
+git status --short
+```
+
+Verify the exact commit and tree above and an empty status. Run the clean headless configuration and Windows SDL configuration from Getting started, then Python discovery and documentation checks as in section 3. Record all counts and logs against this commit; explicitly include the additional #62 numerical limits targets, #63 inventory and #64 audio regressions. The ordinary developer and packaged launchers, fresh slots, recovery copy and both starter routes require separate acceptance. Use disposable profiles and fresh build/package directories. Physical audio, graphics and uncoached pacing remain manual gates.
+
+For a reviewer who wants a genuine local merge instead, the existing preparer can independently check the same expected tree. From #61's checkout:
+
+```bash
+git fetch origin refs/pull/50/head refs/pull/58/head refs/pull/57/head refs/pull/55/head refs/pull/59/head refs/pull/60/head refs/pull/54/head refs/pull/56/head refs/pull/62/head refs/pull/63/head refs/pull/64/head
+python tools/prepare_integration.py . ../embervale-combined-review-through-64 \
+  aad4cfaa9417199308292e3c44545c8e47769544 \
+  fb6a6e04d6634719c954af90756c137438b482fd \
+  fb19d1c1ca68fc306ff929cdb4b914f42a22f63f \
+  317349a72bdf1da3b5e5c5ff9cc5110d35096c78 \
+  f7b75248c14c0abefc29a3504746df63f41598a5 \
+  22c6fd9e6a738ce2cc75f586c86b73c6cb98a00a \
+  ce8d3743fe51910819c40cf9c805102817db1a04 \
+  3c675b6f18ca0a0ea3a63d1a1013ee39b1c7d0e1 \
+  dde9528884d5b0a1013dcea31d45c50017394280 \
+  b3b17b8cf130c453dcebd210aa0fe37b804b5a00 \
+  9e6c026d3907415a9851f2dbccd57c49b340807e \
+  --expected-tree 43b3d300cb7f1d846cf3c52633d1a7a282c4585a
+```
+
+A native merge mismatch is a review failure; do not bypass the expected tree or silently substitute moving refs. The earlier through-#62 checkpoint is historical. This snapshot does not advance automatically with PR heads; a new candidate must be independently reviewed and identified.
+
+**Executed evidence:** repository/tree/branch reads and exact leaf comparison above. Native `git ls-remote https://github.com/Adzffs/GameEngine.git HEAD` again failed DNS. No actual snapshot checkout, CMake compilation, CTest execution, Windows ZIP, physical audio or gameplay observed in this session. No CI settings or roadmap statuses changed. Next: verify the single pinned source candidate and fix any concrete integration failures before opening unrelated feature PRs.
+
 ## 4. Studio coverage already present and still required
 
 The [snapshot test](../../../tests/StarterWorldSnapshotTests.cpp) compares all 10,000 effective cells and collision results with a real World, checks ground under occupied tiles and staged actors, uses actual pathfinder endpoints, performs a furnace interaction, and verifies deterministic output and structural rejection. The [CLI test](../../../tests/StarterWorldExportCliTests.cmake) independently parses executable JSON, compares the reviewed fixture and exercises read-only invocation/argument behaviour.
