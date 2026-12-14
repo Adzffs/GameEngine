@@ -36,12 +36,16 @@ class ReviewTests(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(['git', '-C', str(self.source), *args], text=True).strip()
 
-    def fixture(self, missing=None, failing=None):
+    def fixture(self, missing=None, failing=None, disabled=None, skipped=None):
         cmake = ['cmake_minimum_required(VERSION 3.20)', 'project(Fixture NONE)', 'enable_testing()']
         for name in sorted(runner.REQUIRED_TESTS - {missing}):
-            cmd = 'false' if name == failing else 'true'
+            cmd = 'false' if name in (failing, skipped) else 'true'
             cmake += [f'add_test(NAME {name} COMMAND ${{CMAKE_COMMAND}} -E {cmd})',
                       f'set_tests_properties({name} PROPERTIES LABELS headless)']
+        if disabled:
+            cmake.append(f'set_tests_properties({disabled} PROPERTIES DISABLED TRUE)')
+        if skipped:
+            cmake.append(f'set_tests_properties({skipped} PROPERTIES SKIP_RETURN_CODE 1)')
         (self.source / 'CMakeLists.txt').write_text('\n'.join(cmake) + '\n')
         self.git('add', '.')
         self.git('commit', '-qm', 'Fixture')
@@ -57,6 +61,8 @@ class ReviewTests(unittest.TestCase):
         result = self.run_review()
         self.assertEqual(result['status'], 'commands_passed')
         self.assertEqual(result['registered_headless'], len(runner.REQUIRED_TESTS))
+        self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS))
+        self.assertEqual(result['ctest_nonpassing'], [])
         self.assertEqual(len(result['steps']), 9)
         self.assertTrue(all((self.output / x['log']).is_file() for x in result['steps']))
 
@@ -73,6 +79,26 @@ class ReviewTests(unittest.TestCase):
         self.assertNotEqual(codes['ctest'], 0)
         self.assertEqual(codes['documentation'], 0)
         self.assertEqual(codes['python-tests'], 0)
+
+    def test_disabled_registration_is_not_a_pass(self):
+        result = self.run_review(disabled='AudioFeedbackTests')
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['ctest_nonpassing'], ['AudioFeedbackTests'])
+        self.assertEqual(next(x for x in result['steps'] if x['name'] == 'ctest')['exit_code'], 0)
+
+    def test_skipped_registration_is_not_a_pass(self):
+        result = self.run_review(skipped='AudioFeedbackTests')
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['ctest_nonpassing'], ['AudioFeedbackTests'])
+        self.assertEqual(next(x for x in result['steps'] if x['name'] == 'ctest')['exit_code'], 0)
+
+    def test_incomplete_or_duplicate_junit_refused(self):
+        report = self.root / 'report.xml'
+        for content in ('<testsuite/>', '<testsuite><testcase name="A" status="run"/>'
+                        '<testcase name="A" status="run"/></testsuite>'):
+            report.write_text(content)
+            with self.assertRaises(ValueError):
+                runner.ctest_evidence(report, {'A'})
 
     def test_pin_mismatch_and_dirty_checkout_refused(self):
         commit, tree = self.fixture()
