@@ -9,6 +9,7 @@ class InventoryStackOperations
 public:
     static bool IsCanonicalStack(const InventorySlot &stack);
 
+    // The cursor must not alias a slot. Aliased operations reject without mutation.
     static bool TryLeftClick(
         std::span<InventorySlot> slots,
         int slotIndex,
@@ -33,6 +34,7 @@ public:
         std::span<InventorySlot> slots,
         InventorySlot &cursor);
 
+    // Source and destination must be disjoint; adjacent subspans are valid.
     static bool TryTransfer(
         std::span<InventorySlot> sourceSlots,
         int sourceIndex,

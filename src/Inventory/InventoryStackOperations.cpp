@@ -31,11 +31,28 @@ namespace
                    : 1;
     }
 
+    // Copy/commit transactions require independent destinations. Compare
+    // actual slot addresses rather than ordering unrelated pointers.
+    bool ContainsSlot(std::span<const InventorySlot> slots,
+                      const InventorySlot *candidate)
+    {
+        return std::any_of(slots.begin(), slots.end(),
+            [candidate](const InventorySlot &slot) { return &slot == candidate; });
+    }
+
+    bool SpansOverlap(std::span<const InventorySlot> first,
+                      std::span<const InventorySlot> second)
+    {
+        return !first.empty() && !second.empty() &&
+            (ContainsSlot(first, second.data()) || ContainsSlot(second, first.data()));
+    }
+
     bool IsCanonicalState(
         std::span<const InventorySlot> slots,
         const InventorySlot &cursor)
     {
-        if (!InventoryStackOperations::IsCanonicalStack(cursor))
+        if (ContainsSlot(slots, &cursor) ||
+            !InventoryStackOperations::IsCanonicalStack(cursor))
         {
             return false;
         }
@@ -432,7 +449,7 @@ bool InventoryStackOperations::TryTransfer(
 {
     const InventorySlot emptyCursor;
     if (!IsValidIndex(sourceSlots.size(), sourceIndex) ||
-        sourceSlots.data() == destinationSlots.data() ||
+        SpansOverlap(sourceSlots, destinationSlots) ||
         !IsCanonicalState(sourceSlots, emptyCursor) ||
         !IsCanonicalState(destinationSlots, emptyCursor))
     {
