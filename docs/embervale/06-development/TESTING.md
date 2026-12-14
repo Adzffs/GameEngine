@@ -166,7 +166,25 @@ The previous combined snapshot added three new verification reports without link
 | #63 | Content model → inventory stack alias safety | `e79b8065438286c3ca76d96b2c5f5ebc241ac17c` |
 | #64 | Art and audio → audio feedback identity | `a406722b30aabcb839447fce3f51280beffef91c` |
 
-Each comparison to the previous child head contains exactly one Markdown file change. The old combined candidate remains available by its immutable SHA; the review branch now fast-forwards to [the documentation-corrected snapshot](https://github.com/Adzffs/GameEngine/commit/d6e816f1ea97852685b6c4d1640f7493aa567609), tree `7ea8b334aefb0ca009eaee53d38a94fee6d5d70a`. Use these newer pins in the preceding review commands for the current snapshot; the old pins and tree describe the historical snapshot only. The updated synthetic commit has the previous snapshot as parent, not real sibling merge ancestry. Do not merge the review branch.
+Each comparison to the previous child head contains exactly one Markdown file change. The old combined candidate remains available by its immutable SHA; the review branch now fast-forwards to [the documentation-corrected snapshot](https://github.com/Adzffs/GameEngine/commit/d6e816f1ea97852685b6c4d1640f7493aa567609), tree `7ea8b334aefb0ca009eaee53d38a94fee6d5d70a`. The old pins and tree describe the historical snapshot only. For the current single-checkout candidate, use the same clone command above and then `git checkout --detach d6e816f1ea97852685b6c4d1640f7493aa567609`; verify HEAD and `git rev-parse HEAD^{tree}` against the updated values. For a native merge, use this exact command from the #61 checkout (fetch the same PR refs as above first):
+
+```bash
+python tools/prepare_integration.py . ../embervale-combined-review-doclinks \
+  aad4cfaa9417199308292e3c44545c8e47769544 \
+  fb6a6e04d6634719c954af90756c137438b482fd \
+  fb19d1c1ca68fc306ff929cdb4b914f42a22f63f \
+  317349a72bdf1da3b5e5c5ff9cc5110d35096c78 \
+  f7b75248c14c0abefc29a3504746df63f41598a5 \
+  22c6fd9e6a738ce2cc75f586c86b73c6cb98a00a \
+  ce8d3743fe51910819c40cf9c805102817db1a04 \
+  3c675b6f18ca0a0ea3a63d1a1013ee39b1c7d0e1 \
+  51f8df44050d099aa1b8158bccc3d1d7fa25d33d \
+  e79b8065438286c3ca76d96b2c5f5ebc241ac17c \
+  a406722b30aabcb839447fce3f51280beffef91c \
+  --expected-tree 7ea8b334aefb0ca009eaee53d38a94fee6d5d70a
+```
+
+ The updated synthetic commit has the previous snapshot as parent, not real sibling merge ancestry. Do not merge the review branch.
 
 Verified all 1,211 leaves by comparing the old tree plus precisely the three replacement Markdown blobs with the published tree; the comparison has exactly three Markdown paths and zero source/test/build changes. Verified each complete navigation route from root README to handbook index to maintained page to new report against the pinned GitHub files. All three report destinations exist. This is a targeted navigation check, not execution of the full documentation checker or CMake/CTest. Native GitHub checkout and source ZIP retrieval failed in this environment; no runtime evidence or milestone status changed. Master remains unchanged and #51 is untouched. The next priority remains the full clean headless/SDL build, documentation checker and starter replay rather than another speculative runtime fix.
 
