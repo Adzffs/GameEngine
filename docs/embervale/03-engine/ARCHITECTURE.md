@@ -132,3 +132,5 @@ Reserve a surface identity in content now, with only `ground` accepted for the f
 Similarly, an optional AI protocol wrapper should call the same command service as the CLI. Multiplayer, collaborative editing and live-world deployment are separate capabilities. Do not make them prerequisites for moving a tree safely in a local development map.
 
 Continue with [Content model](CONTENT_MODEL.md), [Save compatibility](SAVE_COMPATIBILITY.md) and [Studio design](../04-studio/STUDIO_DESIGN.md).
+
+**Pending River Crossing numerical-safety candidate (14 December):** [ENG-005 progression and statistic limits](../06-development/PROGRESSION_INTEGER_LIMITS_2026-12-14.md) records the isolated checks and unverified integrated gates. This does not change the default-branch evidence above.

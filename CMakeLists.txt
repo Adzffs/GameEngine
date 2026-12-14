@@ -589,6 +589,20 @@ if(BUILD_TESTING)
     add_gameengine_headless_test(GameplayActionIntegrationTests tests/GameplayActionIntegrationTests.cpp)
     add_gameengine_headless_test(EquipmentStatsTests tests/EquipmentStatsTests.cpp)
     add_gameengine_headless_test(PlayerHealthTests tests/PlayerHealthTests.cpp)
+    add_gameengine_headless_test(ProgressionIntegerLimitsTests tests/ProgressionIntegerLimitsTests.cpp)
+    add_gameengine_headless_test(StatIntegerLimitsTests tests/StatIntegerLimitsTests.cpp)
+    # Link only these production units: the test supplies a synthetic item catalogue.
+    add_executable(EquipmentIntegerLimitsTests
+        tests/EquipmentIntegerLimitsTests.cpp
+        src/Equipment/Equipment.cpp
+        src/Item/ItemDefinition.cpp
+        src/Stats/StatBlock.cpp
+    )
+    target_include_directories(EquipmentIntegerLimitsTests PRIVATE src)
+    add_test(NAME EquipmentIntegerLimitsTests COMMAND EquipmentIntegerLimitsTests)
+    set_tests_properties(EquipmentIntegerLimitsTests PROPERTIES LABELS "headless")
+    add_gameengine_headless_test(CombatStyleIntegerLimitsTests tests/CombatStyleIntegerLimitsTests.cpp)
+    add_gameengine_headless_test(PlayerStatTotalTests tests/PlayerStatTotalTests.cpp)
     add_gameengine_headless_test(CombatFormulaTests tests/CombatFormulaTests.cpp)
     add_gameengine_headless_test(MeleeAttackResolverTests tests/MeleeAttackResolverTests.cpp)
     add_gameengine_headless_test(CombatServiceTests tests/CombatServiceTests.cpp)

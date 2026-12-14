@@ -2,6 +2,9 @@
 
 #include "../Item/ItemDatabase.h"
 
+#include <algorithm>
+#include <limits>
+
 Equipment::Equipment()
 {
     equippedItems.fill(ItemType::NONE);
@@ -90,9 +93,13 @@ bool Equipment::IsEquipped(
     return false;
 }
 
-StatBlock Equipment::GetTotalStatBonuses() const
+std::array<long long, StatBlock::StatCount> Equipment::GetWideStatBonuses() const
 {
-    StatBlock totalBonuses;
+    // Accumulate all slots before clamping; opposite bonuses must cancel.
+    static_assert(SlotCount <= 8);
+    static_assert(std::numeric_limits<long long>::digits >=
+                  std::numeric_limits<int>::digits + 3);
+    std::array<long long, StatBlock::StatCount> totals{};
 
     for (ItemType equippedItem :
          equippedItems)
@@ -105,9 +112,25 @@ StatBlock Equipment::GetTotalStatBonuses() const
         const ItemDefinition &itemDefinition =
             ItemDatabase::Get(equippedItem);
 
-        totalBonuses +=
-            itemDefinition.GetEquipmentStatBonuses();
+        const StatBlock &bonuses = itemDefinition.GetEquipmentStatBonuses();
+        for (std::size_t i = 0; i < totals.size(); ++i)
+        {
+            totals[i] += bonuses.Get(static_cast<StatType>(i));
+        }
     }
 
+    return totals;
+}
+
+StatBlock Equipment::GetTotalStatBonuses() const
+{
+    const auto totals = GetWideStatBonuses();
+    StatBlock totalBonuses;
+    for (std::size_t i = 0; i < totals.size(); ++i)
+    {
+        totalBonuses.Set(static_cast<StatType>(i), static_cast<int>(std::clamp(
+            totals[i], static_cast<long long>(std::numeric_limits<int>::min()),
+            static_cast<long long>(std::numeric_limits<int>::max()))));
+    }
     return totalBonuses;
 }
