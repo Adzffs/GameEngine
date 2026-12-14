@@ -16,7 +16,7 @@ def git(repo, *args):
     return result.stdout.strip()
 
 
-def prepare(repo, destination, base, children):
+def prepare(repo, destination, base, children, expected_tree=None):
     """Merge sibling commits without touching the active checkout or remote refs."""
     repo = Path(git(repo, 'rev-parse', '--show-toplevel')).resolve()
     # Exact pins must also mean the same thing to subsequent ordinary Git commands.
@@ -33,6 +33,8 @@ def prepare(repo, destination, base, children):
     destination = destination.resolve()
     if destination.is_relative_to(repo):
         raise RuntimeError('Choose a destination outside the source checkout')
+    if expected_tree is not None and not re.fullmatch(r'[0-9a-f]{40}', expected_tree):
+        raise RuntimeError(f'Expected a full SHA-1 tree ID: {expected_tree}')
     pins = [base, *children]
     if not children or len(set(pins)) != len(pins):
         raise RuntimeError('Supply distinct base and child commits')
@@ -54,10 +56,13 @@ def prepare(repo, destination, base, children):
                       '-c', 'user.email=review@example.invalid',
                       '-c', 'commit.gpgsign=false', 'commit-tree', tree,
                       '-p', current, '-p', child, '-m', f'Local review: {child}')
+    actual_tree = git(repo, 'rev-parse', current + '^{tree}')
+    if expected_tree is not None and actual_tree != expected_tree:
+        raise RuntimeError(f'Combined tree mismatch: expected {expected_tree}, got {actual_tree}')
     # Only create a worktree after every merge succeeds. Never push or merge refs.
     git(repo, 'worktree', 'add', '--detach', str(destination), current)
     return {'base': base, 'children': children, 'commit': current,
-            'tree': git(repo, 'rev-parse', current + '^{tree}'),
+            'tree': actual_tree,
             'worktree': str(destination)}
 
 
@@ -67,9 +72,11 @@ def main():
     parser.add_argument('destination', type=Path)
     parser.add_argument('base')
     parser.add_argument('children', nargs='+')
+    parser.add_argument('--expected-tree', help='Require this reviewed tree before checkout')
     args = parser.parse_args()
     try:
-        print(json.dumps(prepare(args.repo, args.destination, args.base, args.children), indent=2))
+        print(json.dumps(prepare(args.repo, args.destination, args.base, args.children,
+                                 args.expected_tree), indent=2))
     except (OSError, RuntimeError) as error:
         parser.exit(1, f'{error}\n')
 

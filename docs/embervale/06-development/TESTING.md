@@ -83,6 +83,34 @@ A pinned commit ID alone did not guarantee reviewed contents: Git's [replacement
 
 **Executed:** original seven tests passed; three new regression cases failed on the old script (commit replacement, blob replacement and explicit graft refusal). All ten passed with no skips after the fix on Linux, Git 2.47.3 / Python 3.13.5, using the same command above. New tested blobs: script `d7812e7962331e59fde68b6e5a27072714b3a900`; tests `3c7bf8845f63b9ed055e40ed8e9077662a15332e`. `git ls-remote https://github.com/Adzffs/GameEngine.git HEAD` again failed DNS resolution; no actual combined build, Windows or gameplay evidence added. Roadmap order 1 remains open. Next: prepare the actual pinned candidate in a network-capable clean clone and run the existing gates before expansion.
 
+
+### Updated combined-source checkpoint — 14 December 2026
+
+Roadmap order 1 / #52 remains the priority. Master is still `756d207d2715360289841c0b59c1b92e35f62670`. Reviewed 11 open PRs and issues #52/#53. #51 is Burger's separate non-canon proposal; #61 is the review tooling, not runtime. All eight selected children report mergeable individually against the unchanged #50 head. The previous commands omit new engine PR #62 and are historical only.
+
+Independently enumerated the complete Git trees at the exact commit pins using GitHub's Git data API (no truncated results), compared leaf path, mode, type and object SHA against the #50 base, and rejected duplicate changed paths and file/directory collisions. Applied the 41 disjoint leaf changes to the actual base tree `2dbea52f494df12080cd8b6aac139346ea9544c5` through the tree API. Read back the resulting tree and compared all 1,209 leaf entries to the expected union (base: 1,200); all matched. Expected combined tree: `474bc64b35f3f28ef240faf0ff8263e526dc05fb`. This is an unreferenced Git object, not a published branch or a real three-way merge; it may be garbage collected. The pins suffice to reproduce the local tree. The independent expected-tree check detects divergence from that union, not behavioural compatibility.
+
+From a checkout of #61, use the updated pins and mandatory expected-tree check for this review candidate:
+
+```bash
+git fetch origin refs/pull/50/head refs/pull/58/head refs/pull/57/head refs/pull/55/head refs/pull/59/head refs/pull/60/head refs/pull/54/head refs/pull/56/head refs/pull/62/head
+python tools/prepare_integration.py . ../embervale-combined-review \
+  aad4cfaa9417199308292e3c44545c8e47769544 \
+  fb6a6e04d6634719c954af90756c137438b482fd \
+  fb19d1c1ca68fc306ff929cdb4b914f42a22f63f \
+  317349a72bdf1da3b5e5c5ff9cc5110d35096c78 \
+  f7b75248c14c0abefc29a3504746df63f41598a5 \
+  22c6fd9e6a738ce2cc75f586c86b73c6cb98a00a \
+  ce8d3743fe51910819c40cf9c805102817db1a04 \
+  3c675b6f18ca0a0ea3a63d1a1013ee39b1c7d0e1 \
+  dde9528884d5b0a1013dcea31d45c50017394280 \
+  --expected-tree 474bc64b35f3f28ef240faf0ff8263e526dc05fb
+```
+
+The optional `--expected-tree` CLI argument preserves existing callers and refuses a mismatched or malformed reviewed tree before creating a worktree. Local merge objects may still be written. Four new isolated Git fixture tests passed: independent expected-tree match, mismatch with unchanged source refs and absent destination, malformed ID, and CLI receipt. Command: `python -m unittest discover -s tests -p "test_tree_check.py" -v`. Tested blobs: script `50ac5d9ed060fc36fa8e9d390bd3b994087e98f5`, tests `8480e51d04a4b768ebd17bc0196dd12bdd8349f2`. The ten earlier tests were not rerun in this session. Direct GitHub DNS remains unavailable; no actual game merge-tree invocation, CMake build, Windows launch, saves or gameplay verified.
+
+Next: execute the real pinned merge and existing acceptance matrix in a network-capable clean checkout, including #62's new CTest targets. A mismatch must halt the candidate rather than replace the expected ID without review. Emergency tool loaners and C1 remain outstanding; no task status or CI changes.
+
 ## 4. Studio coverage already present and still required
 
 The [snapshot test](../../../tests/StarterWorldSnapshotTests.cpp) compares all 10,000 effective cells and collision results with a real World, checks ground under occupied tiles and staged actors, uses actual pathfinder endpoints, performs a furnace interaction, and verifies deterministic output and structural rejection. The [CLI test](../../../tests/StarterWorldExportCliTests.cmake) independently parses executable JSON, compares the reviewed fixture and exercises read-only invocation/argument behaviour.
