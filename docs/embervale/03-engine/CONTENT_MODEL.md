@@ -124,3 +124,5 @@ Draft autosaves belong in an editor workspace, separate from player saves and th
 Publication here means making a validated content revision available for explicit game loading. It does not imply deployment to a public server or publishing a GitHub release. Those are separate workflows.
 
 See [CLI contract](../04-studio/CLI_AND_AI_CONTRACT.md) for transactions and [Save compatibility](SAVE_COMPATIBILITY.md) for persistent-state changes.
+
+**Pending runtime inventory integrity candidate (14 December):** [Stack transaction alias safety](../06-development/INVENTORY_ALIAS_SAFETY_2026-12-14.md) documents the separation of inventory/cursor storage and remaining production verification. It does not add an authored schema or change item balance.
