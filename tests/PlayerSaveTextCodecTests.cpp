@@ -332,6 +332,59 @@ int main()
             migratedVersionTwelve.GetSaveData()->quests[5].state ==
                 QuestState::UNAVAILABLE,
         "version 12 saves gain the starter-region conclusion");
+    // Historical versions may already have completed the last quest in their
+    // catalogue. Its new successor must not remain permanently unavailable.
+    const auto checkEarnedUnlock = [&](const std::string &input,
+        const std::string &expected, const std::string &label)
+    {
+        const auto decoded = PlayerSaveTextCodec::Decode(input);
+        test.Expect(decoded.IsSuccess() && decoded.GetSaveData() &&
+                Encode(*decoded.GetSaveData()) == expected,
+            label + " unlocks only the earned successor and preserves other bytes");
+        const auto reloaded = PlayerSaveTextCodec::Decode(expected);
+        test.Expect(reloaded.IsSuccess() && reloaded.GetSaveData() &&
+                Encode(*reloaded.GetSaveData()) == expected,
+            label + " canonical reload is idempotent");
+    };
+    const std::string tracksDone = Replace(canonical,
+        "quest.TRACKS_IN_THE_ASH=AVAILABLE,0", "quest.TRACKS_IN_THE_ASH=COMPLETED,1");
+    const std::string shieldDone = Replace(tracksDone,
+        "quest.SHIELD_OR_SHELTER=UNAVAILABLE,0", "quest.SHIELD_OR_SHELTER=COMPLETED,1");
+    const std::string fangsDone = Replace(shieldDone,
+        "quest.FANGS_AT_THE_GATE=UNAVAILABLE,0", "quest.FANGS_AT_THE_GATE=COMPLETED,3");
+    const std::string shieldUnlocked = Replace(tracksDone,
+        "quest.SHIELD_OR_SHELTER=UNAVAILABLE,0", "quest.SHIELD_OR_SHELTER=AVAILABLE,0");
+    const std::string fangsUnlocked = Replace(shieldDone,
+        "quest.FANGS_AT_THE_GATE=UNAVAILABLE,0", "quest.FANGS_AT_THE_GATE=AVAILABLE,0");
+    const std::string heartUnlocked = Replace(fangsDone,
+        "quest.HEART_OF_THE_ASH=UNAVAILABLE,0", "quest.HEART_OF_THE_ASH=AVAILABLE,0");
+
+    checkEarnedUnlock(Replace(historicalThreeQuest,
+        "quest.TRACKS_IN_THE_ASH=AVAILABLE,0", "quest.TRACKS_IN_THE_ASH=COMPLETED,1"),
+        shieldUnlocked, "version 10 completed investigation");
+    checkEarnedUnlock(Replace(Replace(historicalFourQuest,
+        "quest.TRACKS_IN_THE_ASH=AVAILABLE,0", "quest.TRACKS_IN_THE_ASH=COMPLETED,1"),
+        "quest.SHIELD_OR_SHELTER=UNAVAILABLE,0", "quest.SHIELD_OR_SHELTER=COMPLETED,1"),
+        fangsUnlocked, "version 11 completed crafting dilemma");
+    checkEarnedUnlock(Replace(Replace(Replace(historicalFiveQuest,
+        "quest.TRACKS_IN_THE_ASH=AVAILABLE,0", "quest.TRACKS_IN_THE_ASH=COMPLETED,1"),
+        "quest.SHIELD_OR_SHELTER=UNAVAILABLE,0", "quest.SHIELD_OR_SHELTER=COMPLETED,1"),
+        "quest.FANGS_AT_THE_GATE=UNAVAILABLE,0", "quest.FANGS_AT_THE_GATE=COMPLETED,3"),
+        heartUnlocked, "version 12 completed combat escalation");
+    checkEarnedUnlock(tracksDone, shieldUnlocked, "version 13 stale crafting lock");
+    checkEarnedUnlock(shieldDone, fangsUnlocked, "version 13 stale combat lock");
+    checkEarnedUnlock(fangsDone, heartUnlocked, "version 13 stale finale lock");
+    const std::string readyTracks = Replace(canonical,
+        "quest.TRACKS_IN_THE_ASH=AVAILABLE,0", "quest.TRACKS_IN_THE_ASH=READY_TO_COMPLETE,1");
+    checkEarnedUnlock(readyTracks, readyTracks, "unclaimed prerequisite");
+    const std::string activeFangs = Replace(fangsUnlocked,
+        "quest.FANGS_AT_THE_GATE=AVAILABLE,0", "quest.FANGS_AT_THE_GATE=ACTIVE,2");
+    checkEarnedUnlock(activeFangs, activeFangs, "existing partial quest progress");
+    Rejects(test, Replace(tracksDone, "quest.SHIELD_OR_SHELTER=UNAVAILABLE,0",
+        "quest.SHIELD_OR_SHELTER=UNAVAILABLE,1"),
+        PlayerSaveTextIssueCode::SAVE_DATA_VALIDATION_FAILED,
+        "invalid locked progress is not repaired");
+
     Rejects(test, Replace(canonical, "combat_style=0", "combat_style=99"),
         PlayerSaveTextIssueCode::SAVE_DATA_VALIDATION_FAILED,
         "unknown combat style rejects");

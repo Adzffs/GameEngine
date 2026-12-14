@@ -11,7 +11,8 @@ void AudioFeedbackState::TrackCommand(std::uint64_t commandID, AudioCue cue)
 {
     if (commandID == 0 || cue >= AudioCue::COUNT) return;
     constexpr std::size_t MaximumPendingCommands = 64;
-    if (pendingCommands.size() >= MaximumPendingCommands)
+    if (pendingCommands.size() >= MaximumPendingCommands &&
+        !pendingCommands.contains(commandID))
         pendingCommands.erase(pendingCommands.begin());
     pendingCommands.insert_or_assign(commandID, cue);
 }
@@ -45,7 +46,7 @@ std::vector<AudioCue> AudioFeedbackState::ConsumeTick(int actorEntityID, int tic
         // World publishes RECIPE completion only after TryCreateRecipe succeeds.
         if (const auto *completed = std::get_if<ActionCompletedEvent>(&event.data);
             completed && completed->ownerEntityID == actorID &&
-            completed->actionType == ActionType::RECIPE)
+            completed->actionType == ActionType::RECIPE && completed->completionTick == tick)
             add(AudioCue::CRAFT);
     }
     for (const auto &event : rewards)

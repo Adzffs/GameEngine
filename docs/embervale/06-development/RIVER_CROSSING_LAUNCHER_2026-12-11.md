@@ -85,3 +85,18 @@ python -B tools/package_character_playtest.py build-menu Embervale-River-Crossin
 3. On disposable copies, change a selection between preview and entry. Test an orphaned look, damaged primary, missing primary with a readable backup, readable interrupted file and occupied recovery destination. Hash originals before and after explicit recovery. Reopen twice.
 4. Repeat the [short and prepared starter routes](playtest-research-2026-12-10/starter-journey.md). Cover skipped acceptance, an unusable upgrade, two queued sales, a spent side reward and zero, one and two free slots. Fill the bag after a fight starts and compare the message with the actual inventory.
 5. Record native rendering, sound, keyboard focus and an uncoached visit separately. The [remaining input issues](playtest-research-2026-12-10/interface-and-world.md) and [first-fight experiment](playtest-research-2026-12-10/combat.md) remain separate work.
+
+### 12 December follow-up — standalone appearance persistence regression
+
+Order 1 (S1–S3, QA-002 / GAME-011, #52): extend the existing [appearance profile tests](../../../tests/AppearanceProfileTests.cpp), not the runtime writer. The tests exercise external creation of a default look after an absent snapshot, deletion after a present snapshot, replacement with a directory containing foreign data, hard-linked and symbolic targets, dangling symbolic targets, and a fresh open after conflicts are resolved. They check that the original gameplay bytes, linked targets and foreign files stay intact and that the writer removes only its own staging directory. Link fixture failures print explicit skips on hosts without the capability.
+
+The four original source/test blobs were reconstructed from the GitHub connector and checked against their Git blob IDs at `aad4cfaa9417199308292e3c44545c8e47769544`. On Linux, GCC 14.2.0 compiled the standalone writer and existing test harness with C++20, `-Wall -Wextra -pedantic`: the baseline passed 34 assertions and the extended suite passed 42 assertions, including all link fixtures (zero skips). The extended suite also passed with UndefinedBehaviorSanitizer and no reported undefined behaviour. The tested extended test blob is `b483ad75f48f84d8b10301a0168edfb0b3208ea0`.
+
+Reproduce from the checkout root on a suitable Linux host:
+
+```sh
+g++ -std=c++20 -Wall -Wextra -pedantic -Isrc src/Persistence/AppearanceProfile.cpp tests/AppearanceProfileTests.cpp -o /tmp/embervale-appearance-test
+/tmp/embervale-appearance-test
+```
+
+This is component evidence, not an end-to-end release gate. Full checkout was blocked by GitHub DNS resolution in the execution environment. Native Windows rename/link behaviour, the actual launcher and SDL tests, concurrent non-cooperating filesystem mutation during a write, power loss, and packaged relaunch remain unverified. No save format, runtime behaviour, roadmap task status or release decision changes. The existing order-1 verification remains open.

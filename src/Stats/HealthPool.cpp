@@ -1,5 +1,7 @@
 #include "HealthPool.h"
 
+#include <algorithm>
+
 namespace
 {
     int ClampMaximumHealth(int maximumHealth)
@@ -76,12 +78,7 @@ void HealthPool::Heal(int amount)
         return;
     }
 
-    currentHealth += amount;
-
-    if (currentHealth > maximumHealth)
-    {
-        currentHealth = maximumHealth;
-    }
+    currentHealth += std::min(amount, maximumHealth - currentHealth);
 }
 
 void HealthPool::RestoreToFull()

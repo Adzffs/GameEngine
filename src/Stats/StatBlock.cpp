@@ -1,5 +1,25 @@
 #include "StatBlock.h"
 
+#include <limits>
+
+namespace
+{
+    int AddSaturating(int left, int right)
+    {
+        constexpr int maximum = std::numeric_limits<int>::max();
+        constexpr int minimum = std::numeric_limits<int>::min();
+        if (right > 0 && left > maximum - right)
+        {
+            return maximum;
+        }
+        if (right < 0 && left < minimum - right)
+        {
+            return minimum;
+        }
+        return left + right;
+    }
+}
+
 StatBlock::StatBlock()
 {
     values.fill(0);
@@ -48,7 +68,7 @@ void StatBlock::Add(
         return;
     }
 
-    values[index] += amount;
+    values[index] = AddSaturating(values[index], amount);
 }
 
 StatBlock &StatBlock::operator+=(
@@ -58,8 +78,8 @@ StatBlock &StatBlock::operator+=(
          index < values.size();
          ++index)
     {
-        values[index] +=
-            other.values[index];
+        values[index] = AddSaturating(
+            values[index], other.values[index]);
     }
 
     return *this;

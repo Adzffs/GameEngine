@@ -3,29 +3,12 @@
 #include "../Core/DevelopmentConfig.h"
 #include "../Skills/SkillType.h"
 #include <iostream>
-#include <limits>
+#include "../Stats/PlayerStatTotal.h"
 
 namespace
 {
-    int ClampToIntRange(long long value)
-    {
-        if (value > static_cast<long long>(
-                        std::numeric_limits<int>::max()))
-        {
-            return std::numeric_limits<int>::max();
-        }
-
-        if (value < static_cast<long long>(
-                        std::numeric_limits<int>::min()))
-        {
-            return std::numeric_limits<int>::min();
-        }
-
-        return static_cast<int>(value);
-    }
-
-    int GetStatusEffectModifierForStat(
-        const StatusEffectModifiers &modifiers,
+    long long GetStatusEffectModifierForStat(
+        const StatusEffectManager::WideModifiers &modifiers,
         StatType stat)
     {
         switch (stat)
@@ -183,37 +166,14 @@ int Player::GetEquipmentBonus(StatType stat) const
 
 int Player::GetTotalStat(StatType stat) const
 {
-    StatusEffectModifiers statusModifiers =
-        statusEffectManager.GetCombinedModifiers();
-
-    long long combined =
-        static_cast<long long>(
-            GetBaseStat(stat)) +
-        static_cast<long long>(
-            GetEquipmentBonus(stat)) +
-        static_cast<long long>(
-            GetStatusEffectModifierForStat(
-                statusModifiers,
-                stat));
-
-    int total =
-        ClampToIntRange(combined);
-
-    if ((stat == StatType::ATTACK_ACCURACY ||
-         stat == StatType::MELEE_STRENGTH ||
-         stat == StatType::DEFENCE) &&
-        total < 0)
-    {
+    const auto index = static_cast<std::size_t>(stat);
+    if (index >= StatBlock::StatCount)
         return 0;
-    }
 
-    if (stat == StatType::MAX_HEALTH &&
-        total < 1)
-    {
-        return 1;
-    }
-
-    return total;
+    const auto equipmentTotals = equipment.GetWideStatBonuses();
+    const auto statusModifiers = statusEffectManager.GetWideCombinedModifiers();
+    return CalculatePlayerStatTotal(stat, GetBaseStat(stat), equipmentTotals[index],
+        GetStatusEffectModifierForStat(statusModifiers, stat));
 }
 
 int Player::GetCurrentHealth() const
@@ -295,13 +255,7 @@ CombatRatings Player::GetCombatRatings() const
         GetTotalStat(StatType::MELEE_STRENGTH),
         GetTotalStat(StatType::DEFENCE),
         GetTotalStat(StatType::MAX_HEALTH)};
-    if (combatStyle == CombatStyle::ACCURATE)
-        ratings.attackAccuracy += 3;
-    else if (combatStyle == CombatStyle::AGGRESSIVE)
-        ratings.meleeStrength += 10;
-    else if (combatStyle == CombatStyle::DEFENSIVE)
-        ratings.defence += 3;
-    return ratings;
+    return ApplyCombatStyleBonuses(ratings, combatStyle);
 }
 
 bool Player::TrySetCombatStyle(CombatStyle style)

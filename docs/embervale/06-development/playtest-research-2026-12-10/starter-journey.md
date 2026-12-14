@@ -90,4 +90,95 @@ The [reward table](../../../../src/Reward/DevelopmentRewardTables.cpp) guarantee
 
 **Pass conditions.** Repeat the three cases with every ore outcome, stack variations, a bag change during combat and a cancelled attempt. Check UI text, inventory delta, ground count and the next tutorial objective independently. If recovery is added, replay the same claim after a crash, death and reload. Total awarded items must equal the single committed roll.
 
+## 12 December follow-up — story-chain source audit (J4)
+
+**Status:** source candidate against [PR 50's reviewed baseline](https://github.com/Adzffs/GameEngine/commit/aad4cfaa9417199308292e3c44545c8e47769544). Parent milestone: [issue 52](https://github.com/Adzffs/GameEngine/issues/52), roadmap order 2 / GAME-005 and GAME-007. This does not close J1–J3, verify the final Windows package or supersede the separate C1 experiment. No lore from the unapproved worldbuilding proposal is assumed.
+
+### Existing journey after the first equipment upgrade
+
+The following is a source inventory, not an executed story playthrough. Locations are authored homes or station tiles in the [schema-4 map](../../../../content/worlds/river-crossing.blockout.json), not guaranteed live positions or interaction tiles. All quest counts, prerequisites and rewards were checked against the [quest definitions](../../../../src/Quest/QuestDefinitionDatabase.cpp), [quest event rules](../../../../src/Quest/QuestSystem.cpp) and [recipe definitions](../../../../src/Recipe/RecipeDatabase.cpp).
+
+| Stage | Objective and reward | Authored route and design risk |
+|---|---|---|
+| Tutorial return | Gather 10 normal Logs after acceptance and claim 10 coins; a live return conversation is still needed if previously paid. Mining Basics separately gives 10 coins for 5 Copper. | Mara (14,25), normal tree cluster in the southwest, bank (33,27). The short sword route needs just one normal Log and three of each ore, so equipment readiness is not quest completion. |
+| Tracks in the Ash | Accept from Mara, speak to Sera, return to Mara for 15 coins. | Mara (14,25) to Sera (80,24) and back, a west/east return trip. This is a candidate narrative introduction or recovery source, not repeatable funding. |
+| Shield or Shelter | After Tracks is paid, accept from Torren and craft a new shield (6 Wooden planks). Claim either 25 coins from Torren or 3 Cooked meat from Nessa. | Torren (70,51), table (73,50), Nessa (16,51). A shield already made for the prepared tutorial cannot count retroactively. Avoid sending the player across the river for wood they already own. |
+| Fangs at the Gate | After either Shield reward, accept from Sera; defeat 3 Ashfangs; return for 5 Cooked meat. | Sera (80,24), Ashfang home (84,82). There is one authored Ashfang spawn, so the player will need repeat kills in this snapshot. Assess wait time, travel and food demand before adding more spawns. |
+| Heart of the Ash | After Fangs is paid, accept from Mara; defeat the Cinder Warden; choose 75 coins from Mara or 2 Steel bars from Brann. | Mara (14,25), Warden home (93,92), Brann (80,54). The elite is beyond the normal starter services; the source establishes no measured fresh-character readiness threshold. |
+
+The suggested quest selector [prioritises ready rewards and accepted tasks](../../../../src/Quest/QuestPresentationState.h) before new offers. An unaccepted basic task does not hide the story lead, but an accepted Mining Basics task can take priority. Preserve the option to finish that task; check whether players understand how to resume the story.
+
+### Corrected source finding: available timber was ignored
+
+The active Shield or Shelter hint previously counted finished planks and normal Logs only. At Woodcutting 5, one Oak log produces six Wooden planks; at 10, one Willow log produces eight. Both are enough for one shield. A player with either usable log was incorrectly directed to the normal trees. The same issue existed when usable alternate timber was banked. The crafting table discovers recipes through valid patterns; normal gathering also records the corresponding discovery in the world.
+
+The [guidance candidate](../../../../src/Tutorial/StarterJourney.cpp) counts complete batches from the three current plank recipes, checks their skill gates, and distinguishes carried (including the actor's crafting session) from banked quantities. Finished carried planks take precedence; enough carried usable timber points to the table; enough owned but not carried material points to the bank; otherwise the ordinary normal-Log route remains. The instruction when conversion is needed explicitly says to cut usable timber before crafting the new shield. No item, skill, recipe discovery, quest credit or reward is granted by this advice. The first sword tutorial and its normal-Log quest are unchanged.
+
+| Source-level regression case | Expected guide outcome |
+|---|---|
+| One Oak or Willow log below the recipe level | Do not count the locked recipe; normal gathering remains an option. |
+| Same carried log at a sufficient level | Crafting table, with conversion instruction. |
+| Enough usable alternate timber only in bank | Bank withdrawal before crafting. |
+| Six carried planks, alternate timber banked | Crafting table without unnecessary conversion or withdrawal. |
+| One normal Log plus two finished planks | Crafting table: four plus two covers six. |
+| Any of the above before a committed shield craft | Shield quest stays active at zero credit. |
+
+These cases were added to [StarterLessonSafetyTests](../../../../tests/StarterLessonSafetyTests.cpp). They have **not been compiled or executed** against this candidate. Source inspection confirms the existing recipe, skill and bank interfaces; native build and playthrough evidence are still required. Test actual crafting-grid discovery and withdrawal with a fresh profile as well as these presentation fixtures. This is not a general crafting planner: capacity, intermediate material losses, and non-timber recipe extensions remain separate.
+
+### 13 December follow-up — reward capacity before travelling
+
+The ready-to-claim hint previously directed the player to a recipient even when the complete reward would not fit. This is especially costly when the two Shield or Shelter recipients are across the river. The tutorial's Gathering Basics return had the same omission.
+
+The candidate now uses the existing non-mutating `Inventory::CanAddItem` (same single-item capacity semantics as the actual quest payout). When no offered reward fits, it directs to the bank and clears both map NPC targets; the quest and reward details remain available. If exactly one choice fits, the hint identifies it and explicitly tells the player to bank first for the other. Both recipient targets remain available: capacity is not a choice, and the player still decides. If both fit, existing guidance is unchanged. Only the bag counts; banked items do not receive quest payouts automatically. Stack overflow is treated as insufficient capacity even with free slots. The tutorial return similarly redirects only when Gathering Basics is ready but blocked.
+
+Added source-level regression cases to the existing starter lesson suite: a blocked single reward, recovery after freeing space, six choice capacity combinations (including a saturated coin stack), preservation of both choices when one fits, unchanged journal/inventory on repeated previews, and the tutorial return. The fixture uses actual canonical reward amounts and inventory capacity calls; the native tests remain uncompiled/unexecuted due to checkout DNS failure. This is guidance only, not a reservation, change to NPC reward authority, or a fix for a late bag change during the journey. The existing quest reward integrity candidate in PR 59 is complementary and has no file overlap. Windows integration and live turn-in/reload evidence remain open.
+
+### Remaining acceptance and priority
+
+1. Rebuild the pinned PR 50 baseline; repeat save safety and J1–J3 with both starter routes. The pre-existing no-tools/no-funds/side-reward-spent case remains open and must not be described as recovered.
+2. Run the focused starter lesson regression on this stacked candidate and a normal first-sword replay. No change to inventory authority, prices, loot, timing or saves is intended.
+3. Run a full story replay using normal commands, including early shield crafting, both turn-in choices, insufficient reward capacity, restart before payment, repeat kill pacing and a return after death. Verify exact inventory, journal, payout and next target, not just quest completion.
+4. Assess C1 separately via [issue 53](https://github.com/Adzffs/GameEngine/issues/53). Do not widen to global combat tuning, new lore, region expansion or additional enemy spawns without evidence.
+
+No master roadmap or backlog status is advanced by this source candidate. The 30–60 minute complete-visit goal in issue 52 remains a design target, not an observed duration.
+
 [Next chapter · First-fight experiments](combat.md)
+
+
+## 13 December follow-up — earned tool-recovery funding (J2)
+
+Source candidate on [PR 55](https://github.com/Adzffs/GameEngine/pull/55), under [issue 52](https://github.com/Adzffs/GameEngine/issues/52), roadmap order 2. The earlier recovery hint skipped ready-to-claim Gathering Basics and Mining Basics even though each pays ten coins. It also suggested selling logs/ore/coal when neither bag nor bank held them.
+
+The revised read-only guidance prefers an earned, unclaimed basic reward when a required tool cannot be found or afforded. It checks actual coin capacity; a blocked reward directs to the bank. Existing affordable purchases, stored tools, ground/recovery piles and the Tracks in the Ash route retain their priority relative to the existing branches (ready basic rewards precede Tracks). Once those routes and usable other-family tools are exhausted, the fallback checks the shop's positive sell prices and actual bag/bank holdings for normal logs, copper, tin and coal. Bag sales are previewed atomically. No automatic sale, payout, new item, price or save change occurs. A sale or claim may only contribute part of the required price; no guaranteed recovery is implied.
+
+Added StarterLessonSafetyTests fixtures for two ready rewards, full bag, already-paid rewards, actual affordable purchase, exhausted funds, a carried saleable resource and its banked equivalent. The exhausted case is an explicitly unresolved recovery state, not proof of a permanent deadlock: combat, other rewards, or other sellable goods may still exist. A durable non-saleable loaner remains a separate gameplay/persistence decision. The source candidate does not close J2 or #52. Native tests were not run: direct GitHub checkout still fails DNS in this environment. Verify both tool families and a real old save after integration.
+
+
+### 13 December follow-up — alternate-tool funding and the stranded-character contract (J2)
+
+The previous hint directed a player with the other gathering tool straight to Mara, even when they had nothing to sell. It could also prefer a banked lower-tier tool over an equipped or carried usable tool, suggest a withdrawal into a full bag, and continue suggesting gathering rather than selling the output already held.
+
+The updated source candidate prioritises a feasible sale of held raw materials after the existing reward routes. Otherwise it directs an equipped pickaxe to Copper or an equipped axe to normal Logs, checks capacity for one gathered item, asks the player to equip a carried usable tool, or directs them to the bank for a stored usable tool only if withdrawal fits. The hint clears unrelated NPC markers when redirecting to a non-quest destination. Existing prices, eligible sale items, quest state and inventory authority are unchanged. A sale is still only a contribution toward the price. Added fixtures for both missing tool families (withdrawal, full bag, equip, resource destination, gather capacity, sale and read-only state). These are direct guidance fixtures, not a command-driven recovery replay. Native tests remain unexecuted because GitHub checkout fails DNS resolution.
+
+#### Proposed guaranteed recovery (not implemented or accepted)
+
+Source constraints: [fresh players](../../../../src/Player/Player.cpp) receive one Bronze axe and one Bronze pickaxe; [the shop](../../../../src/Shop/ShopDefinitionDatabase.cpp) sells each for 25 coins and buys each for 10. [World](../../../../src/World/World.cpp) rechecks last-tool protection on committed sales and drops during the lesson, but death moves the entire bag to an expiring owner recovery pile. Equipment is not moved by that death handler. A pile can expire even if it contains the last tools. [Save data](../../../../src/Persistence/PlayerSaveData.h) version 13 already stores bank, equipment, quest and recovery-pile data; it has no emergency loan state. Do not treat a paid quest as cash or an expired pile as ownership.
+
+Prefer two bounded changes in order:
+
+1. **Prevent new tutorial soft locks.** Evaluate retaining one usable item per family on death only while the existing last-tool protection is active. Count usable equipped and banked alternatives; leave surplus and other death losses under existing rules. Build retained inventory and recovery bundle before mutating either. Preserve pre-existing pile contents and expiry rules, and do not convert the protection into a reward. This alone cannot recover a legacy save already missing both families.
+2. **Recover legacy/exhausted saves.** Prototype a distinct, non-saleable basic loaner per tool family, issued by an explicit Mara interaction, never by the guide or automatic load. Permit a request only when no usable normal or loaned tool of that family exists in bag, equipment, bank or recoverable actor-owned state (include active crafting holdings where applicable; define the policy for ground drops before release). Recheck actor, adjacency, capacity, ownership and any outstanding request at the authoritative commit. Loaners must support the same basic gathering requirements and not improve normal tool speed; no resale, trade, crafting conversion or dismantling value. If they can be lost and reissued, verify no recoverable duplicate can coexist; prefer a return/reissue rule that cannot create extra transferable property. Normal gathered goods remain ordinary goods so the player can fund a permanent replacement. Decide explicitly whether loaners remain available after tutorial completion; a completed tutorial should not become a loophole or an unrecoverable state. No item IDs, serialization changes, artwork, loan terms or dialogue are approved by this note.
+
+Why not issue free ordinary Bronze tools? A bought/sold ordinary tool already has a positive shop resale value; repeated grants can become an income source once protection no longer applies, or when ownership is hidden in recoverable state. A once-only flag would not guarantee recovery after a second loss. A tool-less resource node would add a new repeatable economic loop and needs separate throughput and quest-credit analysis. A non-saleable loaner with explicit ownership rules is the preferred experiment, not a proof of exploit resistance.
+
+| Acceptance case | Required evidence |
+|---|---|
+| Old save, both families absent, zero funds, all three rewards paid | Recover both gathering routes without replaying rewards or adding coins. |
+| Only one family missing; usable gear banked/equipped; locked higher-tier tool only | Issue only the genuinely missing usable family. |
+| Full bag, pending duplicate commands, invalid NPC/session, death or reload during request | No partial grants or duplicated ownership; retry after freeing capacity. |
+| Ground drop, live/expired recovery pile, crafting session, bank deposit, equipment swap | No hidden transferable duplicates; document exact ownership/expiry policy. |
+| Repeated death and recovery; tutorial completion/skip; shop sale and future trading | No loaner cash-out or conversion, no permanent lock after a legitimate loss. |
+| Existing v13 save and a new save with loaner state | Explicit compatibility or migration tests; preserve old saves and verify round-trip. |
+| Both starter routes and normal gathering economy | Measure time to fund a Bronze replacement and confirm no boosted XP or extra reward rolls. |
+
+Keep the loaner and death-authority implementation separate from the guidance PR, with its own focused tests and documented save compatibility. J2 and roadmap order 2 remain open until normal commands and a real save/reload demonstrate recovery; the proposed contract is not a shipped mechanic.

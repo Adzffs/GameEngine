@@ -1,6 +1,8 @@
 #include "Skill.h"
 
 #include <cmath>
+#include <algorithm>
+#include <limits>
 
 Skill::Skill()
     : xp(0),
@@ -15,7 +17,7 @@ void Skill::AddXP(int amount)
         return;
     }
 
-    xp += amount;
+    xp += std::min(amount, std::numeric_limits<int>::max() - xp);
 
     while (level < 99 &&
            xp >= CalculateXPForLevel(level + 1))
