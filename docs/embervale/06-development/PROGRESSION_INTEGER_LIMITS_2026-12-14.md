@@ -62,3 +62,19 @@ g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=
 ```
 
 Published and executed blob hashes: CombatStyle.h `52ac3fc8f63935dfb29089d0bbaaa579238f75f9`, CombatRatings.h `59bd37f0e91d6a800b7cf0ded347a7c1d64993e2`, test `1a8b2e3944688fa67c612e99b63fe2fd0d86dda3`. Added the headless CTest target and a Player-level regression to CombatFormulaTests using a synthetic valid status effect; these integrated paths have not been compiled or run. Direct git ls-remote again failed DNS resolution. ENG-005 remains partial: equipment slot aggregation and cross-category cancellation, reward multiplication (World.cpp is already in #60), CMake and Windows/gameplay/save acceptance remain open. Keep #52 order 1 and 2 ahead of new content; no CI, save format, balance or release changes.
+
+
+## Follow-up: equipment slot cancellation (14 December)
+
+Reviewed default master at `756d207d2715360289841c0b59c1b92e35f62670`, #50 at `aad4cfaa9417199308292e3c44545c8e47769544`, both roadmaps, eleven open PRs and #52/#53. Compared all ten stacked PR changed-file lists; Equipment.cpp and the new isolated test are not in sibling changes, and CMake is already part of #62. Burger's #51 remains a separate proposed worldbuilding increment.
+
+**Decision:** pairwise StatBlock saturation can discard intermediate contributions (for example MAX + MAX - MAX previously returned zero). Equipment now accumulates each statistic across all occupied slots in a wide integer, then clamps once. Five current slots fit within the compile-time eight-slot bound and the asserted three extra value bits. No item definition, equip rules, public API, stat bounds, save format or balance changes. This is defensive groundwork for future equipment, not evidence of a current starter item exploiting the boundary.
+
+**Evidence:** GCC 14.2 / C++20, warnings-as-errors and UBSan. The original Equipment.cpp (blob `ee1b689d1ded81f8525f04fb780a8f0573b225b3`) failed the synthetic aggregation oracle; the fixed production source passes all **7,776 configurations**, covering each of five slots empty or containing one of five fixture items and checking all four statistics (31,104 aggregate comparisons). Only the catalogue lookup is substituted; production Equipment, ItemDefinition, StatBlock and their headers were reconstructed from GitHub, with original blob hashes verified. The synthetic catalogue is linked only in this standalone test target and does not modify authored item data. The corrected source and test blobs are `7bd01b8111bc48bd20a1c4661083576d4b82b7d8` and `5be5d2c557ff7caf14c2c66aa89887c7b27aee2b`. Standalone command:
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/Equipment/Equipment.cpp src/Item/ItemDefinition.cpp src/Stats/StatBlock.cpp tests/EquipmentIntegerLimitsTests.cpp -o equipment-limits
+./equipment-limits
+```
+
+Registered a separate headless CTest executable so the test catalogue cannot replace the real game's database. Full checkout still fails DNS; full CMake, real-catalogue EquipmentStatsTests, Windows and integrated gameplay remain unverified. Cross-category cancellation (equipment/status subtotals clamp before Player combines them), reward multiplication and actual save/reload remain outstanding. ENG-005 stays partial. Preserve #52 order 1/2 and #53 scope; do not change World.cpp while #60 owns it. No CI or release changes.
