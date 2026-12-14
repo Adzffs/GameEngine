@@ -83,6 +83,11 @@ namespace
                 StatusEffectManager manager;
                 for (int i : order)
                     Check(manager.Apply({types[i], 2, modifiers[i]}, 0), "Apply effect");
+                const auto wide = manager.GetWideCombinedModifiers();
+                const long long raw = static_cast<long long>(a) + b + c;
+                Check(wide.meleeAccuracy == raw && wide.meleeStrength == raw &&
+                      wide.maximumHealth == raw && wide.meleeDefence == 3,
+                      "Wide effect sum retains cancellation inputs");
                 const auto combined = manager.GetCombinedModifiers();
                 Check(combined.meleeAccuracy == expected && combined.meleeStrength == expected &&
                       combined.maximumHealth == expected && combined.meleeDefence == 3,

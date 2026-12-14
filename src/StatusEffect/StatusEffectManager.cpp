@@ -167,8 +167,8 @@ bool StatusEffectManager::Tick(
     return expiredAny;
 }
 
-StatusEffectModifiers
-StatusEffectManager::GetCombinedModifiers() const
+StatusEffectManager::WideModifiers
+StatusEffectManager::GetWideCombinedModifiers() const
 {
     // Apply permits at most one of each of the three known effect types.
     // Sum in a wider domain before clamping, so cancellation is order-independent.
@@ -187,11 +187,17 @@ StatusEffectManager::GetCombinedModifiers() const
         health += activeEffect.modifiers.maximumHealth;
     }
 
+    return WideModifiers{accuracy, strength, defence, health};
+}
+
+StatusEffectModifiers StatusEffectManager::GetCombinedModifiers() const
+{
+    const auto totals = GetWideCombinedModifiers();
     return StatusEffectModifiers{
-        ClampToIntRange(accuracy),
-        ClampToIntRange(strength),
-        ClampToIntRange(defence),
-        ClampToIntRange(health)};
+        ClampToIntRange(totals.meleeAccuracy),
+        ClampToIntRange(totals.meleeStrength),
+        ClampToIntRange(totals.meleeDefence),
+        ClampToIntRange(totals.maximumHealth)};
 }
 
 const std::vector<ActiveStatusEffect> &

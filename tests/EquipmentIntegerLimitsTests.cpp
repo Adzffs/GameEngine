@@ -66,6 +66,7 @@ int main()
             for (std::size_t stat = 0; stat < expected.size(); ++stat)
                 expected[stat] += values[(choice - 1 + stat) % values.size()];
         }
+        Check(equipment.GetWideStatBonuses() == expected);
         const auto actual = equipment.GetTotalStatBonuses();
         for (std::size_t stat = 0; stat < expected.size(); ++stat)
             Check(actual.Get(static_cast<StatType>(stat)) == std::clamp(

@@ -93,7 +93,7 @@ bool Equipment::IsEquipped(
     return false;
 }
 
-StatBlock Equipment::GetTotalStatBonuses() const
+std::array<long long, StatBlock::StatCount> Equipment::GetWideStatBonuses() const
 {
     // Accumulate all slots before clamping; opposite bonuses must cancel.
     static_assert(SlotCount <= 8);
@@ -119,6 +119,12 @@ StatBlock Equipment::GetTotalStatBonuses() const
         }
     }
 
+    return totals;
+}
+
+StatBlock Equipment::GetTotalStatBonuses() const
+{
+    const auto totals = GetWideStatBonuses();
     StatBlock totalBonuses;
     for (std::size_t i = 0; i < totals.size(); ++i)
     {
