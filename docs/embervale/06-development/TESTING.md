@@ -155,6 +155,22 @@ A native merge mismatch is a review failure; do not bypass the expected tree or 
 
 **Executed evidence:** repository/tree/branch reads and exact leaf comparison above. Native `git ls-remote https://github.com/Adzffs/GameEngine.git HEAD` again failed DNS. No actual snapshot checkout, CMake compilation, CTest execution, Windows ZIP, physical audio or gameplay observed in this session. No CI settings or roadmap statuses changed. Next: verify the single pinned source candidate and fix any concrete integration failures before opening unrelated feature PRs.
 
+
+### Documentation navigation correction — 14 December 2026
+
+The previous combined snapshot added three new verification reports without links to them in any of its changed Markdown pages. The handbook checker requires each scanned Markdown page to be reachable from README; the isolated PR test evidence is not a full documentation pass. To make these reports discoverable without editing the shared handbook index (which Burger's #51 also changes), updated three distinct existing pages in their respective PRs:
+
+| PR | Maintained entry point | New exact head |
+|---|---|---|
+| #62 | Architecture → progression integer limits | `51f8df44050d099aa1b8158bccc3d1d7fa25d33d` |
+| #63 | Content model → inventory stack alias safety | `e79b8065438286c3ca76d96b2c5f5ebc241ac17c` |
+| #64 | Art and audio → audio feedback identity | `a406722b30aabcb839447fce3f51280beffef91c` |
+
+Each comparison to the previous child head contains exactly one Markdown file change. The old combined candidate remains available by its immutable SHA; the review branch now fast-forwards to [the documentation-corrected snapshot](https://github.com/Adzffs/GameEngine/commit/d6e816f1ea97852685b6c4d1640f7493aa567609), tree `7ea8b334aefb0ca009eaee53d38a94fee6d5d70a`. Use these newer pins in the preceding review commands for the current snapshot; the old pins and tree describe the historical snapshot only. The updated synthetic commit has the previous snapshot as parent, not real sibling merge ancestry. Do not merge the review branch.
+
+Verified all 1,211 leaves by comparing the old tree plus precisely the three replacement Markdown blobs with the published tree; the comparison has exactly three Markdown paths and zero source/test/build changes. Verified each complete navigation route from root README to handbook index to maintained page to new report against the pinned GitHub files. All three report destinations exist. This is a targeted navigation check, not execution of the full documentation checker or CMake/CTest. Native GitHub checkout and source ZIP retrieval failed in this environment; no runtime evidence or milestone status changed. Master remains unchanged and #51 is untouched. The next priority remains the full clean headless/SDL build, documentation checker and starter replay rather than another speculative runtime fix.
+
+
 ## 4. Studio coverage already present and still required
 
 The [snapshot test](../../../tests/StarterWorldSnapshotTests.cpp) compares all 10,000 effective cells and collision results with a real World, checks ground under occupied tiles and staged actors, uses actual pathfinder endpoints, performs a furnace interaction, and verifies deterministic output and structural rejection. The [CLI test](../../../tests/StarterWorldExportCliTests.cmake) independently parses executable JSON, compares the reviewed fixture and exercises read-only invocation/argument behaviour.
