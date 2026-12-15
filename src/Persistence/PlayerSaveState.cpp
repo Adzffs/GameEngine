@@ -77,6 +77,9 @@ PlayerSaveData PlayerSaveState::Capture(const Player &player)
     saveData.currentHealth = player.GetCurrentHealth();
     saveData.tutorialStep = player.GetTutorialState().GetStep();
     saveData.tutorialSkipped = player.GetTutorialState().IsSkipped();
+    // Reject inconsistent or half-committed defeat instead of refilling the budget.
+    saveData.introductoryEncounterHealth = player.GetIntroductoryEncounter()
+        .SaveHealth(saveData.tutorialStep).value_or(0);
     saveData.combatStyle = player.GetCombatStyle();
     saveData.knownRecipes = player.GetRecipeBook().GetKnownRecipes();
     for (const auto &[questId, record] :
@@ -139,6 +142,10 @@ PlayerSaveValidationReport PlayerSaveState::ValidateInternal(
          saveData.tutorialStep != TutorialStep::COMPLETE))
         report.AddIssue(PlayerSaveValidationCode::INVALID_TUTORIAL_STATE, -1,
             "Tutorial state is not canonical");
+    if (!IntroductoryEncounterState::FromSave(
+            saveData.tutorialStep, saveData.introductoryEncounterHealth))
+        report.AddIssue(PlayerSaveValidationCode::INVALID_INTRODUCTORY_ENCOUNTER,
+            -1, "Introductory encounter health is not canonical");
     if (!IsValidCombatStyle(saveData.combatStyle))
         report.AddIssue(PlayerSaveValidationCode::INVALID_COMBAT_STYLE, -1,
             "Combat style is not canonical");
@@ -444,6 +451,15 @@ std::unique_ptr<Player> PlayerSaveState::TryCreatePlayer(
             "Validated tutorial state could not be restored");
         return nullptr;
     }
+    const auto encounter = IntroductoryEncounterState::FromSave(
+        saveData.tutorialStep, saveData.introductoryEncounterHealth);
+    if (!encounter)
+    {
+        validationReport.AddIssue(PlayerSaveValidationCode::INTERNAL_RESTORE_FAILURE,
+            -1, "Validated introductory encounter could not be restored");
+        return nullptr;
+    }
+    player->GetIntroductoryEncounter() = *encounter;
     std::vector<QuestRecord> restoredQuestRecords;
     restoredQuestRecords.reserve(saveData.quests.size());
     for (const SavedQuestRecord &saved : saveData.quests)

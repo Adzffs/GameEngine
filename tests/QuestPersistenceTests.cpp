@@ -30,7 +30,7 @@ std::string HistoricalSave(int version,const std::string& questRecord)
 
 int main(){
  TestContext t; Player player(1); QuestSystem::TryRestore(player.GetQuestJournal(),Records(QuestState::ACTIVE,2,QuestState::ACTIVE,3)); auto save=PlayerSaveState::Capture(player); std::string encoded; PlayerSaveValidationReport report;
- t.Expect(PlayerSaveTextCodec::TryEncode(save,encoded,report)&&encoded.find("version=13")!=std::string::npos&&encoded.find("quest_count=6")!=std::string::npos&&encoded.find("quest.HEART_OF_THE_ASH=AVAILABLE,0")!=std::string::npos,"Version 13 encodes canonical ordered quest collection");
+ t.Expect(PlayerSaveTextCodec::TryEncode(save,encoded,report)&&encoded.find("version=14")!=std::string::npos&&encoded.find("quest_count=6")!=std::string::npos&&encoded.find("quest.HEART_OF_THE_ASH=AVAILABLE,0")!=std::string::npos,"Version 14 encodes canonical ordered quest collection");
  auto decoded=PlayerSaveTextCodec::Decode(encoded); t.Expect(decoded.IsSuccess()&&decoded.GetSaveData()->version==CURRENT_PLAYER_SAVE_VERSION&&decoded.GetSaveData()->quests.size()==6&&decoded.GetSaveData()->quests[0].progress==2&&decoded.GetSaveData()->quests[1].progress==3,"Current quest collection round trips");
  save.version=2; std::string unchanged="unchanged"; t.Expect(!PlayerSaveTextCodec::TryEncode(save,unchanged,report)&&unchanged=="unchanged","Legacy versions cannot be encoded");
  save=PlayerSaveState::Capture(player);save.quests.clear();unchanged="unchanged";t.Expect(!PlayerSaveTextCodec::TryEncode(save,unchanged,report)&&unchanged=="unchanged","Missing quest encoding rejects without output mutation");

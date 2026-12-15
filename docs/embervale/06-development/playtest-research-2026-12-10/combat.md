@@ -188,3 +188,11 @@ GCC 14.2.0 / C++20, `-Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-re
 5. Verify both routes, every combat style, normal repeat XP/loot/respawn, full bags, save/reload after each hit, interrupted fights, owner death, multiple actors, skip and ordinary kill while the lesson is active. Refresh #61's combined pins only with coherent dependencies; C1, GAME-004 and R4 remain open.
 
 No World, catalogue, map, save schema, CI or runtime balance change is made here. The lifecycle component is deliberately not yet connected to Player/World/persistence: its tests establish a reusable contract, not a playable private encounter.
+
+## C1 persistence increment — 15 December 2026
+
+PR #56 adds per-Player encounter state, a mandatory v14 health scalar, canonical semantic validation and capture/reconstruction. Only remaining health is persisted; runtime bindings are discarded. Legacy v1–13 saves start at 10 (including existing SAFE_COMBAT checkpoints); completed/skipped tutorials retain their checkpoints. Invalid health, duplicate/missing scalars and half-committed defeats fail closed. No spawn, combat activation, XP or loot changes yet.
+
+The old v13 golden text is retained. New codec fixtures cover migration, 1–10 HP round trips with fresh IDs, malformed and misplaced fields, and rejecting an unfinished defeat until target retirement and checkpoint advance. Quest persistence golden version updated. Version bump is necessary because omitting the field on a partially damaged encounter would replenish the XP budget. Old readers reject v14; preserve v13 backups.
+
+Coordination: #59 also edits the codec and its tests (earned quest unlock repair); new changes avoid its implementation hunks. Three-way integration and combined migration testing remain necessary. #60 owns World and token catalogue; the combined item-token enumeration test also needs to cover the two loaner types. No edits to #59, #60 or Burger's #51. #61 pins need refreshing. GitHub DNS prevents native checkout, so no native build or production regression execution; source and fixtures are proposed. C1 and roadmap order 3 remain open. Next: private spawn/retirement and authoritative damage/XP/checkpoint transaction.
