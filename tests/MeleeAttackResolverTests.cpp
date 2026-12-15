@@ -1,4 +1,5 @@
 #include "TestSupport.h"
+#include "IntroductoryEncounterCases.h"
 
 #include "../src/Combat/CombatFormulas.h"
 #include "../src/Combat/MeleeAttackResolver.h"
@@ -629,5 +630,6 @@ int main()
         }
     }
 
+    TestIntroductoryEncounterState(test);
     return test.Finish();
 }
