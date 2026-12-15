@@ -185,9 +185,42 @@ namespace
         test.Expect(QuestSystem::Complete(journal, QuestId::TRACKS_IN_THE_ASH, bag) &&
             Has(Describe(p).instruction, "trade"), "Actual funds allow the replacement purchase");
         bag = Inventory{};
-        test.Expect(Describe(p).destination == Destination::NONE &&
-            Has(Describe(p).instruction, "No known tool or funding source"),
-            "Exhausted recovery state does not invent a saleable item or a free replacement");
+        test.Expect(Describe(p).destination == Destination::GUIDE &&
+            Has(Describe(p).instruction, "I have lost both gathering tools") &&
+            !bag.HasItem(axe) && !bag.HasItem(pick),
+            "Exhausted recovery state directs to Mara without promising or issuing a loan");
+        CraftingSessionSnapshot crafting;
+        crafting.actorEntityID = p.GetID();
+        crafting.cursor.SetItem(axe, 1);
+        test.Expect(Describe(p, &crafting).destination == Destination::NONE &&
+            Has(Describe(p, &crafting).instruction, "Return crafting items"),
+            "A held crafting tool must be recovered before asking for a loan");
+        crafting.cursor.SetItem(pick, 1);
+        test.Expect(Has(Describe(p, &crafting).instruction, "Return your crafting tool"),
+            "The other family held in crafting is a funding source");
+        crafting.actorEntityID = p.GetID() + 1;
+        test.Expect(Describe(p, &crafting).destination == Destination::GUIDE &&
+            Has(Describe(p, &crafting).instruction, "I have lost both gathering tools"),
+            "A different actor's crafting holdings cannot block the recovery hint");
+        const PlayerRecoveryPile funds{p.GetID(), Position(7, 5), {{ItemType::COINS, 25}}, 500};
+        test.Expect(Has(Describe(p, nullptr, {&funds, nullptr}).instruction, "(7, 5)"),
+            "Recover existing personal funds instead of requesting loaned tools");
+        const PlayerRecoveryPile foreignFunds{p.GetID() + 1, Position(7, 5), {{ItemType::COINS, 25}}, 500};
+        test.Expect(Has(Describe(p, nullptr, {&foreignFunds, nullptr}).instruction, "I have lost both gathering tools"),
+            "Another actor's money is not an owned funding source");
+        test.Expect(bag.AddItem(ItemType::WOODEN_SHIELD, 3) &&
+            Has(Describe(p).instruction, "sell it to Mara") &&
+            bag.GetItemAmount(ItemType::WOODEN_SHIELD) == 3,
+            "Actual saleable equipment is a voluntary funding route, not an automatic sale");
+        bag = Inventory{};
+        test.Expect(bag.AddItem(ItemType::HEALING_TONIC, 1) &&
+            p.GetBank().TryDeposit(bag, Slot(p, ItemType::HEALING_TONIC), 1) &&
+            Describe(p).destination == Destination::BANK &&
+            Has(Describe(p).instruction, "Withdraw spare"),
+            "Banked saleable supplies are not mistaken for an exhausted character");
+        test.Expect(p.GetBank().TryWithdraw(bag, ItemType::HEALING_TONIC, 1),
+            "Restore the test bank before testing ordinary resource funding");
+        bag = Inventory{};
         test.Expect(bag.AddItem(ItemType::COAL, 1) &&
             Has(Describe(p).instruction, "Sell spare Coal"),
             "Suggest an actual saleable resource without creating money");
