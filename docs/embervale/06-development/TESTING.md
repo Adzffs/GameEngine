@@ -216,6 +216,20 @@ The same runner command above now requires CTest 3.21 or newer (for [JUnit outpu
 
 Rechecked master, both roadmap versions, 13 open PRs and issues #52/#53; the three changed paths do not overlap the sibling PRs of #61 (the shared testing chapter is inherited from #50). Burger's #51 remains separate. Direct native checkout failed DNS again. No real game build, CTest execution, Windows package or player acceptance is established. No runtime snapshot or CI changes; next work is actual combined-build execution, then legacy missing-tool recovery (J2), and separately C1/#53.
 
+### Death recovery refresh — 15 December 2026
+
+The latest review snapshot is [`662c179c6eeefac8c34bb66edb79d8c64c535771`](https://github.com/Adzffs/GameEngine/commit/662c179c6eeefac8c34bb66edb79d8c64c535771), tree `de57cf32f324514c8ddad922d1df683f682826d6`. It supersedes the December 14 documentation-corrected snapshot for current acceptance. Master is still `756d207d2715360289841c0b59c1b92e35f62670`. All 13 open PRs (including Burger's separate #51 proposal) and issues #52/#53 were inspected; all PRs were reported mergeable before this update. No other runtime/evidence pin changed.
+
+#60 advanced from `22c6fd9e6a738ce2cc75f586c86b73c6cb98a00a` to `56440f84ef82a322544bffacccf06aa783059172` in four commits. Exactly three existing paths changed: `src/World/World.cpp`, `tests/EntityDeathEventTests.cpp` and the starter combat recovery report. Before applying them, verified all three prior leaf identities (mode/type/blob) against the old combined snapshot; after applying, compared all 1,211 leaves against the expected map and verified the published branch ref. No overlap or additional changes. The review branch is a synthetic snapshot, not a merge candidate. Keep it separate from master.
+
+From the #61 tooling checkout, use a fresh clean runtime checkout at the new exact commit:
+
+```bash
+python tools/run_headless_review.py ../embervale-review-2026-12-15 ../embervale-headless-evidence-2026-12-15 662c179c6eeefac8c34bb66edb79d8c64c535771 de57cf32f324514c8ddad922d1df683f682826d6 --jobs 2
+```
+
+For a genuine native merge, fetch the same PR refs as in the documentation-corrected command above; substitute only the #60 pin with `56440f84ef82a322544bffacccf06aa783059172`, use a new destination, and set `--expected-tree de57cf32f324514c8ddad922d1df683f682826d6`. Recheck the required headless registrations, especially EntityDeathEventTests, then exercise two successive deaths, capacity-bound retention, protected tools, save/reload and complete recovery in the actual world. The previous #60 isolated arithmetic evidence is not a production test result. J2 legacy no-tools recovery and C1 remain open; no roadmap status advanced. Native GitHub checkout still failed DNS on 15 December. No integrated compilation, CTest, Windows package or gameplay was performed for this refresh. No CI changes, no money spent.
+
 ## 4. Studio coverage already present and still required
 
 The [snapshot test](../../../tests/StarterWorldSnapshotTests.cpp) compares all 10,000 effective cells and collision results with a real World, checks ground under occupied tiles and staged actors, uses actual pathfinder endpoints, performs a furnace interaction, and verifies deterministic output and structural rejection. The [CLI test](../../../tests/StarterWorldExportCliTests.cmake) independently parses executable JSON, compares the reviewed fixture and exercises read-only invocation/argument behaviour.
