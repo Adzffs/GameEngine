@@ -268,6 +268,58 @@ python tools/prepare_integration.py . ../embervale-combined-review-preflight \
 
 Priority acceptance: run EntityDeathEventTests and StarterLessonSafetyTests on this exact candidate; reproduce partial claims and tool funding, compare preflight outcomes for live ownership, expired/foreign recovery and full bags, and exercise the normal starter route. The preflight is not an item grant or a client-visible recovery mechanic. J2 is open for exhausted saves, explicit Mara issuance, non-saleable definitions, funding, persistence and anti-duplication enforcement. C1/#53 and #52 remain open. Native GitHub checkout was retried and failed DNS; neither the real Git merge, combined build, production tests, Windows package nor gameplay has been executed here. Source-tree verification and the isolated #60 probe do not establish an accepted game. No CI changes or money spent.
 
+
+### Current combined checkpoint — emergency loaner journey, 15 December 2026 (supersedes earlier pins)
+
+The immutable [review snapshot](https://github.com/Adzffs/GameEngine/commit/124035c04a7aac07e5d8ae4ab64241074cc032c6) has tree `81b24ff43807a7cc8f34deabc37faec6307cffe8`. Master remains `756d207d2715360289841c0b59c1b92e35f62670`; #50 remains unchanged. #55 and #60 now supply the actual emergency loaner dialogue, item definitions, persistence tokens, funding checks and companion read-only guidance. All 13 open PRs, both outstanding issues and both roadmap versions were inspected. The full non-truncated tree readback matches the independently recomputed #50 plus ten child leaf union: 1,213 leaves, 68 disjoint changed paths relative to #50, 20 changed paths relative to the prior review snapshot (17 #60 and three #55). The review ref was read back at the new commit. No path intersections with the separate #51 lore proposal or #61 tooling. This is a synthetic snapshot, not a native merge; do not merge it.
+
+Use a fresh runtime checkout (outside the #61 tooling checkout):
+
+```bash
+git clone --branch review/river-crossing-combined-2026-12-14 --single-branch https://github.com/Adzffs/GameEngine.git embervale-review-loaners
+git -C embervale-review-loaners checkout --detach 124035c04a7aac07e5d8ae4ab64241074cc032c6
+```
+
+From the #61 tooling checkout:
+
+```bash
+python tools/run_headless_review.py ../embervale-review-loaners ../embervale-headless-evidence-loaners 124035c04a7aac07e5d8ae4ab64241074cc032c6 81b24ff43807a7cc8f34deabc37faec6307cffe8 --jobs 2
+```
+
+For a real local merge (from the #61 tooling checkout in a clean clone):
+
+```bash
+git fetch origin refs/pull/50/head refs/pull/58/head refs/pull/57/head refs/pull/55/head refs/pull/59/head refs/pull/60/head refs/pull/54/head refs/pull/56/head refs/pull/62/head refs/pull/63/head refs/pull/64/head
+python tools/prepare_integration.py . ../embervale-combined-review-loaners \
+  aad4cfaa9417199308292e3c44545c8e47769544 \
+  fb6a6e04d6634719c954af90756c137438b482fd \
+  fb19d1c1ca68fc306ff929cdb4b914f42a22f63f \
+  0c2c0c2fc54b76dc69acfe414c3c1c8401b672fd \
+  f7b75248c14c0abefc29a3504746df63f41598a5 \
+  97aeb31851f84d48248053eedc2d22ce31cad49d \
+  ce8d3743fe51910819c40cf9c805102817db1a04 \
+  3c675b6f18ca0a0ea3a63d1a1013ee39b1c7d0e1 \
+  51f8df44050d099aa1b8158bccc3d1d7fa25d33d \
+  e79b8065438286c3ca76d96b2c5f5ebc241ac17c \
+  a406722b30aabcb839447fce3f51280beffef91c \
+  --expected-tree 81b24ff43807a7cc8f34deabc37faec6307cffe8
+```
+
+Acceptance obligations (not executed): run the whole headless suite, including ContentValidationTests, DialogueDefinitionTests, DialogueChoiceTests, EntityDeathEventTests and StarterLessonSafetyTests. Then verify this joint journey using disposable character slots:
+
+| Case | Expected observation |
+|---|---|
+| Both tools absent, no usable holdings/funds, two free slots | Mara offers the lost-tools topic; one axe and one pickaxe granted, no coins or XP. |
+| Same state with one slot or none | One slot grants only the axe; full bag grants nothing; subsequent requests cannot duplicate an owned tool. |
+| Usable item in own bank, equipment, crafting or live recovery | Existing recovery guidance remains usable; no emergency duplication. Foreign or expired holdings do not block a legitimate grant. |
+| Sufficient recoverable funds or saleable holdings | Purchase/funding route, no free item. Sales remain voluntary; advisory guidance is not authoritative eligibility. |
+| Loaner equipment usage | Level-one gathering works with six action ticks; Bronze visual alias matches the existing artwork; normal drops and XP rules unchanged. |
+| Sale/drop, repeated death, recovery, expiry and reload | No resale or ground transfer; private recovery semantics preserved; no duplicate requests or item loss on save/reload; a legitimate expired/lost loaner can be replaced if all gates recur. |
+| Existing saves and new loaner saves | Existing tokens retain their meaning; new tokens round-trip on this build. Do not downgrade a save containing loaner tokens. |
+| Normal Woodcutting and Mining starter routes | No new dead ends, forced sales or inaccessible dialogue; record HUD fit, elapsed time and actual rewards. |
+
+Use the [recovery authority evidence](STARTER_COMBAT_RECOVERY_2026-11-20.md) and [starter guidance evidence](playtest-research-2026-12-10/starter-journey.md) for isolated checks and design caveats. Native GitHub checkout retried and failed DNS on 15 December; no native merge, production compilation, test execution, Windows package or gameplay verified in this refresh. The earlier isolated probes are not integrated evidence. J2 / #52 remains open; C1 / #53 is next after recovery verification. No lore, CI or roadmap completion changes. No money spent.
+
 ## 4. Studio coverage already present and still required
 
 The [snapshot test](../../../tests/StarterWorldSnapshotTests.cpp) compares all 10,000 effective cells and collision results with a real World, checks ground under occupied tiles and staged actors, uses actual pathfinder endpoints, performs a furnace interaction, and verifies deterministic output and structural rejection. The [CLI test](../../../tests/StarterWorldExportCliTests.cmake) independently parses executable JSON, compares the reviewed fixture and exercises read-only invocation/argument behaviour.
