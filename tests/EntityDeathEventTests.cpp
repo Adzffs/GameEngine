@@ -329,8 +329,9 @@ namespace
 
         // Stage an empty bag, representing storage before an all-or-nothing
         // reclaim. No live command replay is claimed by this fixture.
-        test.Expect(bag.RemoveItem(log, 3) && bag.RemoveItem(axe, 1) &&
-            bag.RemoveItem(pick, 1), "Make room for the entire pile");
+        test.Expect(player->GetBank().TryRestore({{log, 3}, {axe, 1}, {pick, 1}}) &&
+            bag.RemoveItem(log, 3) && bag.RemoveItem(axe, 1) &&
+            bag.RemoveItem(pick, 1), "Stage storage for the entire pile");
         world.Update();
         test.Expect(bag.GetItemAmount(log) == 27 &&
             bag.GetItemAmount(coins) == 10 &&
