@@ -278,6 +278,69 @@ namespace
             "Post-claim save remains valid");
     }
 
+    void CheckRecoveryPileSlotCapacity(TestContext &test)
+    {
+        constexpr auto log = ItemType::LOG;
+        constexpr auto coins = ItemType::COINS;
+        constexpr auto axe = ItemType::BRONZE_AXE;
+        constexpr auto pick = ItemType::BRONZE_PICKAXE;
+        World world(71U);
+        const int id = world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+        auto *player = GetPlayer(world, id);
+        test.Expect(player != nullptr, "Create the repeated-death capacity fixture");
+        if (!player) return;
+        player->GetTutorialState().TryRestore(TutorialStep::GATHER_LOG, false);
+        auto &bag = player->GetInventory();
+        const auto die = [&] {
+            player->GetPosition().SetPosition(10, 10);
+            player->ApplyDamage(100000);
+            world.Update();
+            AdvanceWorldTicks(world, 4);
+            test.Expect(player->IsAlive(), "Capacity fixture respawns");
+        };
+
+        // 25 nonstackable Logs and a coin stack occupy 26 recovery slots.
+        test.Expect(bag.AddItem(log, 25) && bag.AddItem(coins, 3),
+            "Prepare a full bag including two protected tools");
+        die();
+        test.Expect(PileAmount(world, id, log) == 25 &&
+            PileAmount(world, id, coins) == 3,
+            "First pile holds 26 slots");
+        test.Expect(bag.AddItem(log, 5) && bag.AddItem(coins, 7),
+            "Prepare a second loss before reclaiming");
+        die();
+        test.ExpectEqual(PileAmount(world, id, log), 27,
+            "Second death fills only the remaining two recovery slots");
+        test.ExpectEqual(PileAmount(world, id, coins), 10,
+            "An existing stack can grow without consuming a new slot");
+        test.ExpectEqual(bag.GetItemAmount(log), 3,
+            "Items beyond the slot budget stay in the bag");
+        test.Expect(bag.GetItemAmount(axe) == 1 && bag.GetItemAmount(pick) == 1,
+            "Last usable starter tools remain protected");
+
+        const auto *pile = world.GetPlayerRecoveryPile(id);
+        test.Expect(pile != nullptr, "The bounded pile remains available");
+        if (!pile) return;
+        player->GetPosition().SetPosition(pile->position.GetX(), pile->position.GetY());
+        world.Update();
+        test.Expect(PileAmount(world, id, log) == 27 &&
+            bag.GetItemAmount(log) == 3,
+            "A claim without enough space has no partial effect");
+
+        // Stage an empty bag, representing storage before an all-or-nothing
+        // reclaim. No live command replay is claimed by this fixture.
+        test.Expect(bag.RemoveItem(log, 3) && bag.RemoveItem(axe, 1) &&
+            bag.RemoveItem(pick, 1), "Make room for the entire pile");
+        world.Update();
+        test.Expect(bag.GetItemAmount(log) == 27 &&
+            bag.GetItemAmount(coins) == 10 &&
+            world.GetPlayerRecoveryPile(id) == nullptr,
+            "A previously impossible repeated-death pile now fits exactly");
+        world.Update();
+        test.Expect(bag.GetItemAmount(log) == 27 && bag.GetItemAmount(coins) == 10,
+            "An additional tick cannot duplicate the claim");
+    }
+
     CombatRatings MakeRatings(
         int attackAccuracy,
         int meleeStrength,
@@ -841,5 +904,6 @@ int main()
 
     CheckStarterDeathProtection(test);
     CheckRecoveryPileQuantityRoundTrip(test);
+    CheckRecoveryPileSlotCapacity(test);
     return test.Finish();
 }
