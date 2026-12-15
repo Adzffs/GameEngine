@@ -88,6 +88,15 @@ namespace
                 int &total = used[entry.itemType];
                 total += std::min(std::max(0, entry.quantity), maximum - total);
             }
+        // Claims are all-or-nothing into a 28-slot bag. Repeated deaths
+        // must not create a new pile that even an empty bag cannot hold.
+        int remainingSlots = Inventory::SlotCount;
+        for (const auto &[item, quantity] : used)
+        {
+            const int slotsNeeded = ItemDatabase::Get(item).IsStackable()
+                ? (quantity > 0 ? 1 : 0) : quantity;
+            remainingSlots -= std::min(remainingSlots, slotsNeeded);
+        }
         const auto usable = [&](ItemType item)
         {
             const auto &definition = ItemDatabase::Get(item);
@@ -117,7 +126,21 @@ namespace
             const int protectedQuantity = protect && usable(item) &&
                 securedFamilies.insert(ItemDatabase::Get(item).GetToolType()).second ? 1 : 0;
             int &total = used[item];
-            const int lost = std::min(quantity - protectedQuantity, maximum - total);
+            int lost = std::min(quantity - protectedQuantity, maximum - total);
+            const bool stackable = ItemDatabase::Get(item).IsStackable();
+            if (stackable)
+            {
+                if (total == 0 && lost > 0)
+                {
+                    if (remainingSlots == 0) lost = 0;
+                    else --remainingSlots;
+                }
+            }
+            else
+            {
+                lost = std::min(lost, remainingSlots);
+                remainingSlots -= lost;
+            }
             total += lost;
             const int retained = quantity - lost;
             if (retained > 0) plan.retainedSlots[index].SetItem(item, retained);
