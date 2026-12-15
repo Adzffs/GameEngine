@@ -4,7 +4,9 @@
 #include "../../Player/Player.h"
 #include "../../Entity/Monster/Monster.h"
 #include "../../World/World.h"
+#include "../../NPC/NpcDefinitionDatabase.h"
 #include <algorithm>
+#include <limits>
 
 EntityManager::EntityManager()
 {
@@ -89,6 +91,58 @@ int EntityManager::CreateMonster(
 
     nextID++;
 
+    return monsterID;
+}
+
+int EntityManager::CreateIntroductoryMossling(int ownerID, int x, int y)
+{
+    auto *owner = dynamic_cast<Player *>(GetEntityByID(ownerID));
+    if (owner == nullptr || !owner->IsAlive() ||
+        owner->GetTutorialState().GetStep() != TutorialStep::SAFE_COMBAT ||
+        nextID <= 0 || nextID == std::numeric_limits<int>::max())
+        return 0;
+
+    // No second target, including one awaiting retirement after defeat.
+    for (const auto &entity : entities)
+    {
+        const auto *monster = dynamic_cast<const Monster *>(entity.get());
+        if (monster && monster->GetIntroductoryOwnerID() == ownerID)
+            return 0;
+    }
+
+    const auto *definition = NpcDefinitionDatabase::TryGet(
+        NpcType::PASSIVE_DEVELOPMENT_MONSTER);
+    if (definition == nullptr || !definition->combat ||
+        definition->kind != NpcKind::MONSTER ||
+        definition->combat->attackDurationTicks <= 0)
+        return 0;
+
+    auto ratings = definition->combat->ratings;
+    ratings.maximumHealth = IntroductoryEncounterState::MaximumHealth;
+    auto &state = owner->GetIntroductoryEncounter();
+    auto candidate = state;
+    const int remaining = candidate.GetRemainingHealth();
+    const int monsterID = nextID;
+    if (!candidate.TryBind(owner->GetTutorialState().GetStep(), ownerID,
+                           monsterID, remaining, ratings.maximumHealth))
+        return 0;
+
+    // Retain the normal Mossling ratings, reward table, attack cadence and
+    // visual type; never register this target with an authored spawn slot.
+    auto monster = std::make_unique<Monster>(
+        monsterID, x, y, ratings, definition->combat->rewardTableType,
+        std::nullopt, std::nullopt, definition->type,
+        definition->combat->attackDurationTicks, NpcSpawnId::NONE, 0, 0);
+    monster->introductoryOwnerID = ownerID;
+    monster->ApplyDamage(ratings.maximumHealth - remaining);
+    if (monster->GetCurrentHealth() != remaining ||
+        RegisterEntity(std::move(monster)) == nullptr)
+        return 0;
+
+    // The prepared state is a value of ints and an optional pair. Publishing
+    // it only after registration keeps failed creations from consuming a bind.
+    state = candidate;
+    ++nextID;
     return monsterID;
 }
 
@@ -179,8 +233,17 @@ bool EntityManager::RemoveEntity(int id)
         return false;
     }
 
+    // World cancels target actions before calling this private removal seam.
+    // Keep the owning Player alive independently of the target's lifetime.
+    Player *lessonOwner = nullptr;
+    if (const auto *monster = dynamic_cast<const Monster *>(entityPointer))
+        if (const auto ownerID = monster->GetIntroductoryOwnerID())
+            lessonOwner = dynamic_cast<Player *>(GetEntityByID(*ownerID));
+
     entityLookup.erase(lookupIterator);
     entities.erase(entityIterator);
+    if (lessonOwner)
+        lessonOwner->GetIntroductoryEncounter().TryUnbind(lessonOwner->GetID(), id);
     return true;
 }
 
