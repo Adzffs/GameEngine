@@ -592,5 +592,42 @@ int main()
             "Higher Defence skill increases defender maximum roll in resolver");
     }
 
+    // Exhaust the small inclusive roll space; the default remains the control.
+    {
+        MeleeAttackResolver resolver;
+        const auto attacker = MakeRatings(4, 20, 1, 10);
+        const auto defender = MakeRatings(1, 0, 4, 10);
+        const int maximumHit = CombatFormulas::CalculateMaximumHit(attacker);
+        for (int attack = 0; attack <= 4; ++attack)
+        {
+            for (int defence = 0; defence <= 4; ++defence)
+            {
+                for (int damage = 0; damage <= maximumHit; ++damage)
+                {
+                    SequenceRandomSource controlRandom({attack, defence, damage});
+                    SequenceRandomSource lessonRandom({attack, defence, damage});
+                    const auto control = resolver.Evaluate(attacker, defender, controlRandom);
+                    const auto lesson = resolver.Evaluate(
+                        attacker, defender, lessonRandom,
+                        MeleeDamageRule::INTRODUCTORY_MINIMUM_ONE);
+                    const bool hit = attack > defence;
+                    test.ExpectEqual(control.didHit, hit, "Control accuracy is unchanged");
+                    test.ExpectEqual(lesson.didHit, hit, "Lesson accuracy is unchanged");
+                    test.ExpectEqual(control.rolledDamage, hit ? damage : 0, "Control damage is unchanged");
+                    test.ExpectEqual(lesson.rolledDamage, hit ? (damage == 0 ? 1 : damage) : 0,
+                        "Only successful zero damage is promoted");
+                    test.ExpectEqual(lessonRandom.GetCallCount(), hit ? 3 : 2, "Lesson consumes original draws");
+                    test.ExpectEqual(controlRandom.GetCallCount(), lessonRandom.GetCallCount(), "Draw counts match");
+                    test.ExpectEqual(lesson.actualDamageApplied, 0, "Evaluation does not commit damage");
+                    HealthPoolCombatant target(1);
+                    const int applied = resolver.ApplyRolledDamage(lesson.rolledDamage, target);
+                    test.ExpectEqual(applied, hit ? 1 : 0, "Committed damage remains health-capped");
+                    test.ExpectEqual(resolver.ApplyRolledDamage(lesson.rolledDamage, target), 0,
+                        "Dead targets do not take additional damage");
+                }
+            }
+        }
+    }
+
     return test.Finish();
 }

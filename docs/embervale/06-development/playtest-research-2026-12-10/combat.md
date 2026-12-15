@@ -155,3 +155,11 @@ At the same time, inferred fight-only XP throughput is about 2.12 times the cont
 Before advancing C1, execute the real candidate and control with all combat styles, positive/zero maximum hit, successful zero/miss/fatal/catch-up events, unhurt and injured players, short and prepared routes, interrupted/abandoned fights, save/reload, multiple actors where applicable, and repeated normal encounters with XP/loot/respawn timing. Verify capacity and reward receipts; do not infer persistence correctness or economy balance from the archived 600 rows. No roadmap status changed.
 
 [Next chapter · Interface, art and navigation](interface-and-world.md)
+
+## 15 December — explicit introductory damage policy (not activated)
+
+Part of C1 / GAME-004. Reviewed master `756d207d`, the #50 baseline `aad4cfaa`, all 13 open PRs (including #51 worldbuilding and #60's World/persistence changes), and issues #52/#53. The resolver and service now accept an explicit `MeleeDamageRule`, defaulting to STANDARD; successful zero rolls become one only under the introductory policy and with positive maximum hit. Accuracy, draw ranges/count, positive rolls, misses, damage commitment, XP and rewards are unchanged for existing callers. This is the independently implementable arithmetic increment while #60 owns World.cpp; it does not activate the rule, create a practice Mossling, or change its health.
+
+The existing MeleeAttackResolverTests target gains an exhaustive 5 × 5 × 4 roll fixture (900 assertions), including actual damage capped by remaining health and no damage to a dead target. The production test target is not yet compiled/executed: native GitHub checkout still fails DNS. The maximum-hit formula currently clamps to at least one, so a zero-maximum input cannot be produced through this resolver; the guard is defensive. No claim of gameplay or repeat XP/loot verification.
+
+The next increment must establish authoritative owner/target binding and a persisted lifecycle or a strictly bounded practice reward design before passing the policy at any live call site. Coordinate with #60 and refresh #61's pins after integration. Preserve ordinary 20 HP repeat encounters, incoming attacks, save compatibility and exactly-once lesson completion; use both starter routes and all combat styles for the real candidate. C1 and GAME-004 remain open; no roadmap gate advanced.

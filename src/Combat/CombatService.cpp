@@ -74,12 +74,14 @@ MeleeCompletionOutcome CombatService::EvaluateCompletedMeleeAction(
 
 MeleeAttackResult CombatService::EvaluateMeleeAttack(
     const CombatRatings &attacker,
-    const CombatRatings &defender)
+    const CombatRatings &defender,
+    MeleeDamageRule damageRule)
 {
     return meleeAttackResolver.Evaluate(
         attacker,
         defender,
-        *randomSource);
+        *randomSource,
+        damageRule);
 }
 
 int CombatService::ApplyMeleeDamage(
