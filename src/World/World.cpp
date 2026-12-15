@@ -1040,6 +1040,49 @@ const PlayerRecoveryPile *World::GetPlayerRecoveryPile(
     return pile == playerRecoveryPiles.end() ? nullptr : &pile->second;
 }
 
+EmergencyToolRecovery::Preflight World::InspectEmergencyTool(
+    int actorEntityID, ToolType family) const
+{
+    using EmergencyToolRecovery::Classify;
+    if (!EmergencyToolRecovery::IsGatheringFamily(family))
+        return Classify(family, false, false, false, false);
+    const auto *actor = dynamic_cast<const Player *>(
+        entityManager.GetEntityByID(actorEntityID));
+    if (actor == nullptr || !actor->IsAlive())
+        return Classify(family, false, false, false, false);
+
+    const auto *crafting = GetCraftingSession(actorEntityID);
+    const auto *pile = GetPlayerRecoveryPile(actorEntityID);
+    const bool liveOwnPile = pile != nullptr &&
+        pile->ownerPlayerEntityID == actorEntityID && pile->expiryTick > currentTick;
+    bool ownedUsable = false;
+    bool recoverableUsable = false;
+    for (const auto item : ItemDatabase::GetAllItemTypes())
+    {
+        const auto &definition = ItemDatabase::Get(item);
+        if (definition.GetToolType() != family ||
+            !RequirementSystem::RequirementEvaluator::EvaluateAll(
+                *actor, definition.GetRequirements()).satisfied)
+            continue;
+        if (StarterJourney::CountOwned(*actor, item, crafting) > 0)
+        {
+            ownedUsable = true;
+            break;
+        }
+        if (liveOwnPile && std::any_of(pile->items.begin(), pile->items.end(),
+                [item](const ItemAmount &entry)
+                { return entry.itemType == item && entry.quantity > 0; }))
+            recoverableUsable = true;
+    }
+    // Ground items have no owner identity. Never count another actor's dropped
+    // tool as this actor's property. Future loaners must not be transferable
+    // through ground drops; this preflight does not implement that restriction.
+    const auto &slots = actor->GetInventory().GetSlots();
+    const bool hasFreeSlot = std::any_of(slots.begin(), slots.end(),
+        [](const InventorySlot &slot) { return slot.IsEmpty(); });
+    return Classify(family, true, ownedUsable, recoverableUsable, hasFreeSlot);
+}
+
 CraftingStation *World::GetStationAt(
     int x,
     int y)

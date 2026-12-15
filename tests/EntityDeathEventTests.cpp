@@ -113,6 +113,91 @@ namespace
         return total;
     }
 
+    void CheckEmergencyToolPreflight(TestContext &test)
+    {
+        using EmergencyToolRecovery::Preflight;
+        constexpr auto axe = ItemType::BRONZE_AXE;
+        constexpr auto pick = ItemType::BRONZE_PICKAXE;
+        World world(71U);
+        const int id = world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+        auto *player = GetPlayer(world, id);
+        test.Expect(player != nullptr, "Create fresh character for loaner preflight");
+        if (!player) return;
+        auto &bag = player->GetInventory();
+        const auto expect = [&](ToolType family, Preflight wanted, const char *message)
+        {
+            test.Expect(world.InspectEmergencyTool(id, family) == wanted, message);
+        };
+        expect(ToolType::NONE, Preflight::INVALID_FAMILY, "NONE family rejects");
+        expect(static_cast<ToolType>(999), Preflight::INVALID_FAMILY,
+            "Unknown family rejects");
+        test.Expect(world.InspectEmergencyTool(-1, ToolType::AXE) ==
+            Preflight::ACTOR_UNAVAILABLE, "Missing actor rejects");
+        expect(ToolType::AXE, Preflight::OWNED_USABLE_TOOL, "Fresh axe is owned");
+        expect(ToolType::PICKAXE, Preflight::OWNED_USABLE_TOOL, "Fresh pickaxe is owned");
+        test.Expect(bag.RemoveItem(axe, 1) && bag.RemoveItem(pick, 1),
+            "Prepare legacy missing-tool character");
+        expect(ToolType::AXE, Preflight::MISSING_USABLE_TOOL, "No usable axe");
+        expect(ToolType::PICKAXE, Preflight::MISSING_USABLE_TOOL, "No usable pickaxe");
+
+        test.Expect(player->GetBank().TryRestore({{ItemType::IRON_AXE, 1}, {pick, 1}}),
+            "Bank locked axe and usable pickaxe");
+        const auto revision = player->GetBank().GetRevision();
+        expect(ToolType::AXE, Preflight::MISSING_USABLE_TOOL, "Locked upgrade is not a usable axe");
+        expect(ToolType::PICKAXE, Preflight::OWNED_USABLE_TOOL, "Banked pickaxe blocks duplicate");
+        test.Expect(player->GetBank().GetRevision() == revision &&
+            player->GetBank().GetItemAmount(pick) == 1 && bag.GetItemAmount(pick) == 0,
+            "Preflight cannot withdraw or grant items");
+        test.Expect(player->GetEquipment().Equip(EquipmentSlotType::WEAPON, axe),
+            "Prepare equipped axe");
+        expect(ToolType::AXE, Preflight::OWNED_USABLE_TOOL, "Equipped axe blocks duplicate");
+        player->GetEquipment().Unequip(EquipmentSlotType::WEAPON);
+        test.Expect(player->GetBank().TryRestore({}) && bag.TryReplaceSlotsAtomically({}) &&
+            bag.AddItem(ItemType::LOG, Inventory::SlotCount), "Prepare full bag");
+        expect(ToolType::AXE, Preflight::INVENTORY_FULL, "Missing tool cannot fit in full bag");
+        test.Expect(bag.GetItemAmount(ItemType::LOG) == Inventory::SlotCount,
+            "Preflight does not discard items for capacity");
+        test.Expect(bag.TryReplaceSlotsAtomically({}) && bag.AddItem(axe, 1) &&
+            bag.AddItem(pick, 1), "Prepare recoverable tools");
+        player->GetTutorialState().Skip();
+        player->GetPosition().SetPosition(10, 10);
+        player->ApplyDamage(100000);
+        world.Update();
+        expect(ToolType::AXE, Preflight::ACTOR_UNAVAILABLE, "Dead actor cannot request tools");
+        AdvanceWorldTicks(world, 4);
+        test.Expect(player->IsAlive(), "Character respawns");
+        expect(ToolType::AXE, Preflight::RECOVERABLE_USABLE_TOOL, "Live own pile blocks duplicate axe");
+        expect(ToolType::PICKAXE, Preflight::RECOVERABLE_USABLE_TOOL, "Live own pile blocks duplicate pickaxe");
+        const int otherID = world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+        auto *other = GetPlayer(world, otherID);
+        test.Expect(other != nullptr, "Create independent character");
+        if (other)
+        {
+            test.Expect(other->GetInventory().RemoveItem(axe, 1), "Remove other actor's axe");
+            test.Expect(world.InspectEmergencyTool(otherID, ToolType::AXE) ==
+                Preflight::MISSING_USABLE_TOOL, "Foreign pile cannot block recovery");
+        }
+        player->GetPosition().SetPosition(10, 10);
+        world.Update();
+        expect(ToolType::AXE, Preflight::OWNED_USABLE_TOOL, "Reclaimed axe blocks duplicate");
+        expect(ToolType::PICKAXE, Preflight::OWNED_USABLE_TOOL, "Reclaimed pickaxe blocks duplicate");
+
+        player->ApplyDamage(100000);
+        world.Update();
+        AdvanceWorldTicks(world, 4);
+        const auto *pile = world.GetPlayerRecoveryPile(id);
+        test.Expect(pile != nullptr, "Second loss leaves a pile");
+        if (pile)
+        {
+            const int remaining = pile->expiryTick - world.GetCurrentTick();
+            AdvanceWorldTicks(world, remaining);
+        }
+        expect(ToolType::AXE, Preflight::MISSING_USABLE_TOOL, "Expired axe no longer counts");
+        expect(ToolType::PICKAXE, Preflight::MISSING_USABLE_TOOL, "Expired pickaxe no longer counts");
+        test.Expect(bag.GetItemAmount(axe) == 0 && bag.GetItemAmount(pick) == 0,
+            "Preflight never issues ordinary bronze tools");
+    }
+
     void CheckStarterDeathProtection(TestContext &test)
     {
         constexpr auto axe = ItemType::BRONZE_AXE;
@@ -1014,6 +1099,7 @@ int main()
             "Unrelated action remains active during combat death cleanup");
     }
 
+    CheckEmergencyToolPreflight(test);
     CheckStarterDeathProtection(test);
     CheckRecoveryPileQuantityRoundTrip(test);
     CheckRecoveryPileSlotCapacity(test);
