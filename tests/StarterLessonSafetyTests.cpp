@@ -225,6 +225,41 @@ namespace
             const auto missing = missingAxe ? axe : pick;
             const auto output = missingAxe ? ItemType::COPPER_ORE : ItemType::LOG;
             const auto gather = missingAxe ? Destination::COPPER : Destination::NORMAL_TREE;
+            // A legacy character may have lost the other tool too, but
+            // recovering it can still fund the missing family.
+            const PlayerRecoveryPile otherPile{p.GetID(), Position(7, 5), {{other, 1}}, 500};
+            const PlayerRecoveryPile foreignPile{p.GetID() + 1, Position(7, 5), {{other, 1}}, 500};
+            const PlayerRecoveryPile oversized{p.GetID(), Position(7, 5),
+                {{ItemType::COAL, 30}, {other, 1}}, 500};
+            const std::vector<GroundItem> otherDrops{{4, other, 1, Position(3, 4)}};
+            const auto recover = Describe(p, nullptr, {&otherPile, &otherDrops});
+            test.Expect(recover.destination == Destination::NONE &&
+                Has(recover.instruction, "(7, 5)") && Has(recover.instruction, "gather items to sell"),
+                "Recover the other family from the actor's own pile to fund a replacement");
+            const auto foreign = Describe(p, nullptr, {&foreignPile, nullptr});
+            test.Expect(Has(foreign.instruction, "No known tool or funding source"),
+                "Do not suggest collecting another player's recovery pile");
+            const auto ground = Describe(p, nullptr, {&foreignPile, &otherDrops});
+            test.Expect(ground.destination == Destination::NONE &&
+                Has(ground.instruction, "(3, 4)") && Has(ground.instruction, "gather items to sell"),
+                "A live ground tool provides an alternate funding route");
+            const auto trip = Describe(p, nullptr, {&oversized, nullptr});
+            test.Expect(Has(trip.instruction, "Collect what fits") &&
+                Has(trip.instruction, "gather items to sell"),
+                "Oversized alternate-tool pile uses the same incremental recovery guidance");
+            const auto locked = missingAxe ? ItemType::IRON_PICKAXE : ItemType::IRON_AXE;
+            const PlayerRecoveryPile lockedPile{p.GetID(), Position(7, 5), {{locked, 1}}, 500};
+            const std::vector<GroundItem> invalidDrops{{5, other, 0, Position(3, 4)}};
+            test.Expect(Has(Describe(p, nullptr, {&lockedPile, &invalidDrops}).instruction,
+                "No known tool or funding source"), "Locked upgrades and zero quantities do not fund a replacement");
+            test.Expect(bag.AddItem(ItemType::WOODEN_SHIELD, Inventory::SlotCount) &&
+                Describe(p, nullptr, {&otherPile, nullptr}).destination == Destination::BANK &&
+                Describe(p, nullptr, {nullptr, &otherDrops}).destination == Destination::BANK,
+                "A full bag blocks either alternate-tool recovery route");
+            bag = Inventory{};
+            test.Expect(otherPile.items.front().quantity == 1 && otherDrops.front().amount == 1 &&
+                !bag.HasItem(other) && !bag.HasItem(missing),
+                "Alternate recovery previews cannot consume or issue tools");
             test.Expect(bag.AddItem(other, 1) &&
                 p.GetBank().TryDeposit(bag, Slot(p, other), 1),
                 "Store the only remaining usable tool");

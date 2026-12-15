@@ -12,6 +12,7 @@
 #include "../World/PlayerRecoveryPile.h"
 
 #include <algorithm>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -119,43 +120,53 @@ namespace
             return hint("Withdraw your " + ItemDatabase::Get(stored).GetName(),
                 "Take it out of the bank, then left-click it in your bag.", Destination::BANK);
         }
-        if (sources.pile && sources.pile->ownerPlayerEntityID == player.GetID())
-            for (const auto &item : sources.pile->items)
-                if (usable(item.itemType))
-                {
-                    // An oversized legacy pile is recovered in trips by the
-                    // #60 authority candidate; ordinary piles stay atomic.
-                    Inventory empty;
-                    if (!empty.TryAddItemsAtomically(sources.pile->items))
+        // Use the same capacity and ownership checks for the requested tool
+        // and for a different gathering tool that can fund its replacement.
+        const auto recoverTool = [&](const auto &matches, bool forFunding)
+            -> std::optional<StarterJourney::Guidance>
+        {
+            const std::string suffix = forFunding
+                ? " Use the recovered tool to gather items to sell." : "";
+            if (sources.pile && sources.pile->ownerPlayerEntityID == player.GetID())
+                for (const auto &item : sources.pile->items)
+                    if (item.quantity > 0 && matches(item.itemType))
                     {
-                        const bool canTakeSome = std::any_of(sources.pile->items.begin(),
-                            sources.pile->items.end(), [&](const ItemAmount &entry)
-                            {
-                                return bag.CanAddItem(entry.itemType,
-                                    ItemDatabase::Get(entry.itemType).IsStackable() ? entry.quantity : 1);
-                            });
-                        if (!canTakeSome)
-                            return hint("Make room for a recovery trip",
+                        // An oversized legacy pile is recovered in trips by the
+                        // #60 authority candidate; ordinary piles stay atomic.
+                        Inventory empty;
+                        if (!empty.TryAddItemsAtomically(sources.pile->items))
+                        {
+                            const bool canTakeSome = std::any_of(sources.pile->items.begin(),
+                                sources.pile->items.end(), [&](const ItemAmount &entry)
+                                {
+                                    return bag.CanAddItem(entry.itemType,
+                                        ItemDatabase::Get(entry.itemType).IsStackable() ? entry.quantity : 1);
+                                });
+                            if (!canTakeSome)
+                                return hint("Make room for a recovery trip",
+                                    "Bank spare items, then return to " + At(sources.pile->position) + ".", Destination::BANK);
+                            return hint("Recover your oversized pile",
+                                "Collect what fits at " + At(sources.pile->position) +
+                                "; bank items and return for the rest before expiry." + suffix, Destination::NONE);
+                        }
+                        Inventory trial = bag;
+                        if (!trial.TryAddItemsAtomically(sources.pile->items))
+                            return hint("Make room for your whole recovery pile",
                                 "Bank spare items, then return to " + At(sources.pile->position) + ".", Destination::BANK);
-                        return hint("Recover your oversized pile",
-                            "Collect what fits at " + At(sources.pile->position) +
-                            "; bank items and return for the rest before expiry.", Destination::NONE);
+                        return hint("Recover your " + ItemDatabase::Get(item.itemType).GetName(),
+                            "Walk beside your pile at " + At(sources.pile->position) + " before it expires." + suffix, Destination::NONE);
                     }
-                    Inventory trial = bag;
-                    if (!trial.TryAddItemsAtomically(sources.pile->items))
-                        return hint("Make room for your whole recovery pile",
-                            "Bank spare items, then return to " + At(sources.pile->position) + ".", Destination::BANK);
-                    return hint("Recover your " + ItemDatabase::Get(item.itemType).GetName(),
-                        "Walk beside your pile at " + At(sources.pile->position) + " before it expires.", Destination::NONE);
-                }
-        if (sources.ground)
-            for (const auto &drop : *sources.ground)
-                if (usable(drop.itemType))
-                {
-                    if (!bag.CanAddItem(drop.itemType, drop.amount)) return freeSpace();
-                    return hint("Pick up the " + ItemDatabase::Get(drop.itemType).GetName(),
-                        "Look on the ground at " + At(drop.position) + ".", Destination::NONE);
-                }
+            if (sources.ground)
+                for (const auto &drop : *sources.ground)
+                    if (drop.amount > 0 && matches(drop.itemType))
+                    {
+                        if (!bag.CanAddItem(drop.itemType, drop.amount)) return freeSpace();
+                        return hint("Pick up the " + ItemDatabase::Get(drop.itemType).GetName(),
+                            "Look on the ground at " + At(drop.position) + "." + suffix, Destination::NONE);
+                    }
+            return std::nullopt;
+        };
+        if (auto recovery = recoverTool(usable, false)) return *recovery;
 
         const auto basic = wood ? ItemType::BRONZE_AXE : ItemType::BRONZE_PICKAXE;
         const auto *entry = ShopDefinitionDatabase::TryGetEntry(ShopId::DEVELOPMENT_GUIDE_SUPPLIES, basic);
@@ -252,6 +263,7 @@ namespace
             return hint(title, "Withdraw spare " + ItemDatabase::Get(type).GetName() +
                 " to sell to Mara toward your replacement.", Destination::BANK);
         }
+        if (auto recovery = recoverTool(otherUsable, true)) return *recovery;
         return hint(title, "No known tool or funding source in your bag or bank. A replacement still needs coins; no free tool is granted.", Destination::NONE);
     }
 }
