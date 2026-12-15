@@ -182,3 +182,7 @@ Why not issue free ordinary Bronze tools? A bought/sold ordinary tool already ha
 | Both starter routes and normal gathering economy | Measure time to fund a Bronze replacement and confirm no boosted XP or extra reward rolls. |
 
 Keep the loaner and death-authority implementation separate from the guidance PR, with its own focused tests and documented save compatibility. J2 and roadmap order 2 remain open until normal commands and a real save/reload demonstrate recovery; the proposed contract is not a shipped mechanic.
+
+### 15 December — guidance for oversized legacy recovery piles
+
+The authority candidate in [PR #60](https://github.com/Adzffs/GameEngine/pull/60) now supports incremental claims **only** for valid old piles that cannot fit in an empty bag. This companion hint detects that condition with an empty inventory preview and directs the player to a recovery trip or to bank first if no entry can fit. It does not claim a tool, promise the tool will be collected on the first trip, extend expiry, mutate the bag or change normal whole-pile guidance. The runtime behavior requires the updated #60 and #55 to be integrated together; do not accept this guidance independently as evidence of a working mechanic. Added read-only fixtures for an oversized pile with space and with a full bag. Production tests remain unexecuted due to native checkout DNS failure. See the [authority evidence](../STARTER_COMBAT_RECOVERY_2026-11-20.md). J2 remains open for expired/absent tools and no-funds saves; no roadmap status changed.

@@ -123,6 +123,24 @@ namespace
             for (const auto &item : sources.pile->items)
                 if (usable(item.itemType))
                 {
+                    // An oversized legacy pile is recovered in trips by the
+                    // #60 authority candidate; ordinary piles stay atomic.
+                    Inventory empty;
+                    if (!empty.TryAddItemsAtomically(sources.pile->items))
+                    {
+                        const bool canTakeSome = std::any_of(sources.pile->items.begin(),
+                            sources.pile->items.end(), [&](const ItemAmount &entry)
+                            {
+                                return bag.CanAddItem(entry.itemType,
+                                    ItemDatabase::Get(entry.itemType).IsStackable() ? entry.quantity : 1);
+                            });
+                        if (!canTakeSome)
+                            return hint("Make room for a recovery trip",
+                                "Bank spare items, then return to " + At(sources.pile->position) + ".", Destination::BANK);
+                        return hint("Recover your oversized pile",
+                            "Collect what fits at " + At(sources.pile->position) +
+                            "; bank items and return for the rest before expiry.", Destination::NONE);
+                    }
                     Inventory trial = bag;
                     if (!trial.TryAddItemsAtomically(sources.pile->items))
                         return hint("Make room for your whole recovery pile",

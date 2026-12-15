@@ -131,6 +131,21 @@ namespace
         const std::vector<GroundItem> drops{{4, pick, 1, Position(3, 4)}};
         test.Expect(Has(Describe(old, nullptr, {&pile, &drops}).instruction, "(7, 5)"),
             "Tell the player about their own recovery pile");
+        const PlayerRecoveryPile oversized{old.GetID(), Position(7, 5),
+            {{ItemType::LOG, 30}, {axe, 1}, {pick, 1}}, 500};
+        const auto trip = Describe(old, nullptr, {&oversized, &drops});
+        test.Expect(trip.destination == Destination::NONE &&
+            Has(trip.instruction, "Collect what fits") && Has(trip.instruction, "(7, 5)"),
+            "An oversized old pile points to successive recovery trips");
+        test.Expect(old.GetInventory().AddItem(ItemType::COAL, Inventory::SlotCount - 1),
+            "Fill every free slot before the legacy recovery hint");
+        const auto blocked = Describe(old, nullptr, {&oversized, &drops});
+        test.Expect(blocked.destination == Destination::BANK &&
+            Has(blocked.objective, "recovery trip") && !old.GetInventory().HasItem(axe) &&
+            !old.GetInventory().HasItem(pick) && oversized.items.front().quantity == 30,
+            "Full bag redirects to storage without claiming or changing the pile");
+        test.Expect(old.GetInventory().RemoveItem(ItemType::COAL, Inventory::SlotCount - 1),
+            "Restore the original bag for the following guidance fixtures");
         old.GetTutorialState().TryRestore(TutorialStep::MINE_ORES, false);
         test.Expect(Has(Describe(old, nullptr, {&pile, &drops}).instruction, "(3, 4)"),
             "A dropped pickaxe can be found without buying one");
