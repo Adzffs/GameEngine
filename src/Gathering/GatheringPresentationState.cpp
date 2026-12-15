@@ -1,3 +1,4 @@
+#include "../Tutorial/EmergencyToolRecovery.h"
 #include "GatheringPresentationState.h"
 #include "../Action/Action.h"
 #include "../Animation/PlayerAnimationTiming.h"
@@ -21,6 +22,7 @@ namespace
 
 int GatheringPresentationState::ToolTier(ItemType item, SkillType skill)
 {
+    item = EmergencyToolRecovery::VisualEquivalent(item);
     if (skill == SkillType::MINING)
     {
         switch (item)

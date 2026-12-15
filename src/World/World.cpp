@@ -2562,7 +2562,9 @@ void World::ProcessQueuedCommands()
                             const ItemType itemType = slot.GetItemType();
                             const int x = actor->GetPosition().GetX();
                             const int y = actor->GetPosition().GetY();
-                            if (StarterJourney::ProtectsLastTool(*actor, itemType, data.amount))
+                            if (EmergencyToolRecovery::IsLoaner(itemType))
+                                resultCode = CommandResultCode::INVALID_COMMAND_DATA;
+                            else if (StarterJourney::ProtectsLastTool(*actor, itemType, data.amount))
                                 actor->GetTutorialState().RecordProtectedTool();
                             else if (actor->GetInventory().RemoveItemFromSlot(
                                     data.inventorySlotIndex, data.amount))
@@ -3030,11 +3032,76 @@ void World::ProcessQueuedCommands()
                                 ActiveDialogueSession advanced = session;
                                 advanced.currentNodeId = destination->id;
                                 advanced.lastAdvancedTick = currentTick + 1;
-                                if (PublishDialogueNode(advanced, *destination) &&
+                                DialogueNodeDefinition response = *destination;
+                                Inventory stagedInventory = actor->GetInventory();
+                                bool grantLoaners = false;
+                                if (choice->id == DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS)
+                                {
+                                    using namespace EmergencyToolRecovery;
+                                    const auto axe = InspectEmergencyTool(data.actorEntityID, ToolType::AXE);
+                                    const auto pickaxe = InspectEmergencyTool(data.actorEntityID, ToolType::PICKAXE);
+                                    response.text = "Recover or use your remaining gathering tool first.";
+                                    if (session.npcType == NpcType::DEVELOPMENT_GUIDE &&
+                                        session.dialogueId == DialogueId::DEVELOPMENT_GUIDE_INTRO &&
+                                        IsMissing(axe) && IsMissing(pickaxe))
+                                    {
+                                        if (axe == Preflight::INVENTORY_FULL ||
+                                            pickaxe == Preflight::INVENTORY_FULL)
+                                            response.text = "Bank something first; you need a free backpack slot.";
+                                        else
+                                        {
+                                            const auto *shop = ShopDefinitionDatabase::TryGet(
+                                                ShopId::DEVELOPMENT_GUIDE_SUPPLIES);
+                                            const auto *basicAxe = ShopDefinitionDatabase::TryGetEntry(
+                                                ShopId::DEVELOPMENT_GUIDE_SUPPLIES, ItemType::BRONZE_AXE);
+                                            const auto *basicPickaxe = ShopDefinitionDatabase::TryGetEntry(
+                                                ShopId::DEVELOPMENT_GUIDE_SUPPLIES, ItemType::BRONZE_PICKAXE);
+                                            response.text = "I cannot check the replacement prices right now.";
+                                            if (shop != nullptr && basicAxe != nullptr && basicPickaxe != nullptr &&
+                                                basicAxe->buyPrice && *basicAxe->buyPrice > 0 &&
+                                                basicPickaxe->buyPrice && *basicPickaxe->buyPrice > 0)
+                                            {
+                                                int remaining = std::min(*basicAxe->buyPrice, *basicPickaxe->buyPrice);
+                                                const auto *crafting = GetCraftingSession(data.actorEntityID);
+                                                const auto *pile = GetPlayerRecoveryPile(data.actorEntityID);
+                                                const auto owned = [&](ItemType item)
+                                                {
+                                                    std::int64_t count = StarterJourney::CountOwned(*actor, item, crafting);
+                                                    if (pile != nullptr && pile->ownerPlayerEntityID == data.actorEntityID &&
+                                                        pile->expiryTick > currentTick)
+                                                        for (const auto &entry : pile->items)
+                                                            if (entry.itemType == item && entry.quantity > 0)
+                                                                count += entry.quantity;
+                                                    return count;
+                                                };
+                                                remaining = RemainingCost(remaining, owned(shop->currencyItemType), 1);
+                                                for (const auto &entry : shop->entries)
+                                                    if (entry.sellPrice && !IsLoaner(entry.itemType) &&
+                                                        entry.itemType != shop->currencyItemType)
+                                                        remaining = RemainingCost(remaining, owned(entry.itemType), *entry.sellPrice);
+                                                if (remaining == 0)
+                                                    response.text = "Use your coins or sell spare supplies to buy a Bronze tool first.";
+                                                else if (stagedInventory.AddItem(ItemType::LOANED_AXE, 1))
+                                                {
+                                                    grantLoaners = true;
+                                                    if (stagedInventory.AddItem(ItemType::LOANED_PICKAXE, 1))
+                                                        response.text = "Take these loaned tools. They are slower than Bronze and cannot be sold or dropped.";
+                                                    else
+                                                        response.text = "Take this loaned axe. Sell gathered Logs to fund a pickaxe. The axe cannot be sold or dropped.";
+                                                }
+                                                else
+                                                    response.text = "Bank something first; you need a free backpack slot.";
+                                            }
+                                        }
+                                    }
+                                }
+                                if (PublishDialogueNode(advanced, response) &&
                                     dialogueSystem.CommitChoice(
                                         data.actorEntityID, data.sessionId, data.choiceId,
                                         destination->id, currentTick + 1))
                                 {
+                                    static_assert(std::is_nothrow_copy_assignable_v<Inventory>);
+                                    if (grantLoaners) actor->GetInventory() = stagedInventory;
                                     if (destination->kind == DialogueNodeKind::TERMINAL)
                                         dialogueSystem.Close(data.actorEntityID, data.sessionId);
                                     resultCode = CommandResultCode::ACCEPTED;
@@ -3668,7 +3735,8 @@ bool World::TryProcessShopTransaction(int actorEntityID, ShopSessionId sessionId
 {
     const ActiveShopSession *active = ValidateActiveShopSession(
         actorEntityID, sessionId, true);
-    if (active == nullptr || quantity <= 0 || itemType == ItemType::NONE)
+    if (active == nullptr || quantity <= 0 || itemType == ItemType::NONE ||
+        EmergencyToolRecovery::IsLoaner(itemType))
         return false;
     const ActiveShopSession session = *active;
     const ShopDefinition *shop = ShopDefinitionDatabase::TryGet(session.shopId);
@@ -3729,6 +3797,12 @@ bool World::PublishDialogueNode(const ActiveDialogueSession &session,
         {
             if (!IsValidDialogueChoiceId(choice.id) || choice.text.empty())
                 return false;
+            if (choice.id == DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS &&
+                (!EmergencyToolRecovery::IsMissing(InspectEmergencyTool(
+                    session.actorEntityID, ToolType::AXE)) ||
+                 !EmergencyToolRecovery::IsMissing(InspectEmergencyTool(
+                    session.actorEntityID, ToolType::PICKAXE))))
+                continue;
             eventChoices.push_back({choice.id, choice.text});
         }
     }
