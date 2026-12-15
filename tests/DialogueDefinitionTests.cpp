@@ -56,8 +56,8 @@ int main()
                     "Welcome points to explanation");
         test.Expect(explanation->nextNodeId == DialogueNodeId::DEVELOPMENT_GUIDE_TOPIC_PROMPT,
                     "Explanation points to topic prompt");
-        test.Expect(prompt->kind == DialogueNodeKind::CHOICE && prompt->choices.size() == 2,
-                    "Topic prompt has two authored choices");
+        test.Expect(prompt->kind == DialogueNodeKind::CHOICE && prompt->choices.size() == 3,
+                    "Topic prompt has three authored choices");
         test.Expect(prompt->choices[0].id == DialogueChoiceId::DEVELOPMENT_GUIDE_GATHERING &&
                         prompt->choices[1].id == DialogueChoiceId::DEVELOPMENT_GUIDE_COMBAT,
                     "Choice order is deterministic");

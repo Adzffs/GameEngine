@@ -81,7 +81,7 @@ namespace
     }
 
     StarterJourney::Guidance ToolHint(const Player &player, StarterJourney::Guidance guide,
-        StarterJourney::RecoverySources sources)
+        StarterJourney::RecoverySources sources, const CraftingSessionSnapshot *crafting)
     {
         using Destination = StarterJourney::Destination;
         const bool wood = guide.destination == Destination::NORMAL_TREE;
@@ -120,6 +120,10 @@ namespace
             return hint("Withdraw your " + ItemDatabase::Get(stored).GetName(),
                 "Take it out of the bank, then left-click it in your bag.", Destination::BANK);
         }
+        for (auto type : ItemDatabase::GetAllItemTypes())
+            if (usable(type) && Carried(player, type, crafting) > 0)
+                return hint("Recover your crafting tool",
+                    "Return crafting items to your bag, then equip your tool.", Destination::NONE);
         // Use the same capacity and ownership checks for the requested tool
         // and for a different gathering tool that can fund its replacement.
         const auto recoverTool = [&](const auto &matches, bool forFunding)
@@ -254,6 +258,9 @@ namespace
             return hint(title, "Withdraw your " + ItemDatabase::Get(otherStored).GetName() +
                 " to gather items to sell.", Destination::BANK);
         }
+        for (auto type : ItemDatabase::GetAllItemTypes())
+            if (otherUsable(type) && Carried(player, type, crafting) > 0)
+                return hint(title, "Return your crafting tool to your bag, then gather items to sell.", Destination::NONE);
         for (const auto type : {ItemType::LOG, ItemType::COPPER_ORE, ItemType::TIN_ORE, ItemType::COAL})
         {
             const auto *sale = ShopDefinitionDatabase::TryGetEntry(ShopId::DEVELOPMENT_GUIDE_SUPPLIES, type);
@@ -264,7 +271,48 @@ namespace
                 " to sell to Mara toward your replacement.", Destination::BANK);
         }
         if (auto recovery = recoverTool(otherUsable, true)) return *recovery;
-        return hint(title, "No known tool or funding source in your bag or bank. A replacement still needs coins; no free tool is granted.", Destination::NONE);
+        // Mara's emergency-loan candidate values all shop-saleable holdings,
+        // not just raw gathering outputs. Surface those routes before suggesting
+        // a loan request; never sell or grant anything from a guidance query.
+        const auto saleable = [](ItemType type)
+        {
+            const auto *sale = ShopDefinitionDatabase::TryGetEntry(ShopId::DEVELOPMENT_GUIDE_SUPPLIES, type);
+            return sale && sale->sellPrice && *sale->sellPrice > 0;
+        };
+        if (auto recovery = recoverTool([&](ItemType type)
+            { return type == ItemType::COINS || saleable(type); }, false))
+            return *recovery;
+        for (auto type : ItemDatabase::GetAllItemTypes())
+        {
+            if (type != ItemType::COINS && !saleable(type)) continue;
+            if (Carried(player, type, crafting) > bag.GetItemAmount(type) &&
+                !player.GetEquipment().IsEquipped(type))
+                return hint(title, "Return crafting supplies to your bag to use or sell them.", Destination::NONE);
+        }
+        for (auto type : ItemDatabase::GetAllItemTypes())
+        {
+            if (!saleable(type)) continue;
+            const auto *sale = ShopDefinitionDatabase::TryGetEntry(ShopId::DEVELOPMENT_GUIDE_SUPPLIES, type);
+            if (bag.HasItem(type))
+            {
+                Inventory trial = bag;
+                if (trial.TryApplyTransactionAtomically({{type, 1}}, {{ItemType::COINS, *sale->sellPrice}}))
+                    return hint(title, "If you have spare " + ItemDatabase::Get(type).GetName() +
+                        ", sell it to Mara. Keep equipment you need.", Destination::GUIDE);
+            }
+            if (player.GetBank().GetItemAmount(type) > 0)
+            {
+                if (!bag.CanAddItem(type, 1)) return freeSpace();
+                return hint(title, "Withdraw spare " + ItemDatabase::Get(type).GetName() +
+                    " if you want to sell it to Mara.", Destination::BANK);
+            }
+            if (player.GetEquipment().IsEquipped(type))
+                return hint(title, "If you can spare equipped gear, unequip and sell it to Mara. Keep gear you need.", Destination::GUIDE);
+        }
+        if (!bag.CanAddItem(basic, 1)) return freeSpace();
+        return hint("Ask Mara about lost tools",
+            "No known tool or funding source. Talk to Mara; if offered, choose 'I have lost both gathering tools.'",
+            Destination::GUIDE);
     }
 }
 
@@ -485,7 +533,7 @@ static Guidance Lesson(const Player &player, const CraftingSessionSnapshot *craf
         if (quest->state == QuestState::ACTIVE)
             return ToolHint(player, {"Finish Gathering Basics, then return to Mara",
                 "Normal Logs gathered " + Progress(quest->progress, definition->requiredAmount),
-                "Only successful gathering after accepting counts.", Destination::NORMAL_TREE}, sources);
+                "Only successful gathering after accepting counts.", Destination::NORMAL_TREE}, sources, crafting);
         if (quest->state == QuestState::READY_TO_COMPLETE &&
             !player.GetInventory().CanAddItem(definition->rewardItem, definition->rewardAmount))
             return {"Make room for your quest reward", "Gathering Basics is ready to claim.",
@@ -497,7 +545,7 @@ static Guidance Lesson(const Player &player, const CraftingSessionSnapshot *craf
     case TutorialStep::COMPLETE:
         return DescribeNextQuest(player, crafting, sources);
     }
-    return ToolHint(player, std::move(guide), sources);
+    return ToolHint(player, std::move(guide), sources, crafting);
 }
 
 Guidance Describe(const Player &player, const CraftingSessionSnapshot *crafting, RecoverySources sources)
@@ -629,5 +677,5 @@ StarterJourney::Guidance StarterJourney::DescribeNextQuest(const Player &player,
         break;
     }
     }
-    return ToolHint(player, std::move(guide), sources);
+    return ToolHint(player, std::move(guide), sources, crafting);
 }

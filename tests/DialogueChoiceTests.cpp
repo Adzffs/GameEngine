@@ -56,7 +56,7 @@ int main()
                 "Unknown choice fails safely");
     if (prompt != nullptr)
     {
-        test.ExpectEqual(prompt->choices.size(), std::size_t{2}, "Prompt has exactly two choices");
+        test.ExpectEqual(prompt->choices.size(), std::size_t{3}, "Prompt has three authored choices");
         test.Expect(prompt->choices[0].text == "Tell me about gathering." &&
                         prompt->choices[0].destinationNodeId ==
                             DialogueNodeId::DEVELOPMENT_GUIDE_GATHERING_RESPONSE,
@@ -86,7 +86,7 @@ int main()
         test.Expect(!ContentValidator::ValidateDialogueDefinition(badContinue).IsValid(),
                     "Continue node with choices is rejected");
         DialogueDefinition shortChoice = *authored;
-        shortChoice.nodes[2].choices.pop_back();
+        shortChoice.nodes[2].choices.resize(1);
         test.Expect(!ContentValidator::ValidateDialogueDefinition(shortChoice).IsValid(),
                     "Choice node with fewer than two choices is rejected");
         DialogueDefinition badTerminal = *authored;
@@ -145,6 +145,43 @@ int main()
         brokenCombatPath.nodes[4].nextNodeId.reset();
         test.Expect(!ContentValidator::ValidateDialogueDefinition(brokenCombatPath).IsValid(),
                     "One branch without a terminal path rejects the whole graph");
+    }
+
+    {
+        World world;
+        Player *stranded = CreateAdjacentPlayer(world);
+        stranded->GetInventory() = Inventory{};
+        const auto session = ReachPrompt(world, *stranded);
+        test.Expect(world.GetNpcTalkEvents()[0].choices.size() == 3,
+            "Stranded player sees emergency option");
+        for (int i = 0; i < 2; ++i)
+            world.EnqueueCommand(DialogueChooseCommand{stranded->GetID(), session,
+                DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS});
+        world.Update();
+        test.ExpectEqual(stranded->GetInventory().GetItemAmount(ItemType::LOANED_AXE),
+            1, "Exactly one loaned axe granted");
+        test.ExpectEqual(stranded->GetInventory().GetItemAmount(ItemType::LOANED_PICKAXE),
+            1, "Exactly one loaned pickaxe granted");
+        const auto again = ReachPrompt(world, *stranded);
+        world.EnqueueCommand(DialogueChooseCommand{stranded->GetID(), again,
+            DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS});
+        world.Update();
+        test.ExpectEqual(stranded->GetInventory().GetItemAmount(ItemType::LOANED_AXE),
+            1, "New session cannot duplicate owned loaner");
+    }
+    {
+        World world;
+        Player *funded = CreateAdjacentPlayer(world);
+        funded->GetInventory() = Inventory{};
+        funded->GetInventory().AddItem(ItemType::COINS, 25);
+        const auto session = ReachPrompt(world, *funded);
+        world.EnqueueCommand(DialogueChooseCommand{funded->GetID(), session,
+            DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS});
+        world.Update();
+        test.ExpectEqual(funded->GetInventory().GetItemAmount(ItemType::LOANED_AXE),
+            0, "Affordable Bronze alternative prevents loaner grant");
+        test.ExpectEqual(funded->GetInventory().GetItemAmount(ItemType::COINS),
+            25, "Denied request preserves funds");
     }
 
     World invalidThenValid;

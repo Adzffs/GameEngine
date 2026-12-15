@@ -7,6 +7,9 @@
 #include "../src/Content/ContentValidator.h"
 #include "../src/Core/ContentStartupValidation.h"
 #include "../src/Item/ItemDatabase.h"
+#include "../src/Persistence/PersistenceTokenCodec.h"
+#include "../src/Shop/ShopDefinitionDatabase.h"
+#include "../src/Tutorial/EmergencyToolRecovery.h"
 #include "../src/Recipe/CraftingRecipeMatcher.h"
 #include "../src/Recipe/RecipeDatabase.h"
 #include "../src/Requirement/Requirement.h"
@@ -115,6 +118,29 @@ namespace
 int main()
 {
     TestContext test;
+    for (const auto item : {ItemType::LOANED_AXE, ItemType::LOANED_PICKAXE})
+    {
+        const auto &definition = ItemDatabase::Get(item);
+        const auto &bronze = ItemDatabase::Get(EmergencyToolRecovery::VisualEquivalent(item));
+        const auto token = PersistenceTokenCodec::TryGetItemToken(item);
+        test.Expect(definition.GetItemType() == item && !definition.IsStackable() &&
+            definition.GetToolType() == bronze.GetToolType() && definition.IsEquippable() &&
+            definition.GetRequiredSkillLevel() == bronze.GetRequiredSkillLevel() &&
+            definition.GetActionDurationTicks() > bronze.GetActionDurationTicks(),
+            "Loaners are distinct, basic, slower tools");
+        test.Expect(token && PersistenceTokenCodec::TryParseItemToken(*token) == item,
+            "Loaner persistence token round-trips");
+        for (const auto shop : ShopDefinitionDatabase::GetAllShopIds())
+            test.Expect(ShopDefinitionDatabase::TryGetEntry(shop, item) == nullptr,
+                "Loaners are not present in any shop");
+        for (const auto recipe : RecipeDatabase::GetAllRecipeTypes())
+        {
+            const auto &definition = RecipeDatabase::Get(recipe);
+            test.Expect(definition.GetOutputItem() != item, "Recipes cannot create loaners");
+            for (const auto &ingredient : definition.GetIngredients())
+                test.Expect(ingredient.itemType != item, "Recipes cannot consume loaners");
+        }
+    }
 
     {
         ContentValidationReport report =
@@ -141,7 +167,7 @@ int main()
 
         test.ExpectEqual(
             static_cast<int>(itemTypes.size()),
-            23,
+            25,
             "Every registered item type is enumerated");
         test.ExpectEqual(
             static_cast<int>(resourceTypes.size()),

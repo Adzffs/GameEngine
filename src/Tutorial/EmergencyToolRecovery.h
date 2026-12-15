@@ -1,6 +1,8 @@
 #pragma once
 
 #include "../Item/ToolType.h"
+#include "../Inventory/ItemType.h"
+#include <cstdint>
 
 namespace EmergencyToolRecovery
 {
@@ -16,6 +18,35 @@ namespace EmergencyToolRecovery
         INVENTORY_FULL,
         MISSING_USABLE_TOOL
     };
+
+    constexpr bool IsLoaner(ItemType item)
+    {
+        return item == ItemType::LOANED_AXE || item == ItemType::LOANED_PICKAXE;
+    }
+
+    // Presentation only: never substitute Bronze identity in inventory or saves.
+    constexpr ItemType VisualEquivalent(ItemType item)
+    {
+        if (item == ItemType::LOANED_AXE) return ItemType::BRONZE_AXE;
+        if (item == ItemType::LOANED_PICKAXE) return ItemType::BRONZE_PICKAXE;
+        return item;
+    }
+
+    constexpr bool IsMissing(Preflight result)
+    {
+        return result == Preflight::MISSING_USABLE_TOOL ||
+               result == Preflight::INVENTORY_FULL;
+    }
+
+    // Cap the deduction without multiplying unbounded owned quantities.
+    constexpr int RemainingCost(int remaining, std::int64_t quantity, int unitPrice)
+    {
+        if (remaining <= 0) return 0;
+        if (quantity <= 0 || unitPrice <= 0) return remaining;
+        const auto needed = (static_cast<std::int64_t>(remaining) + unitPrice - 1) / unitPrice;
+        if (quantity >= needed) return 0;
+        return remaining - static_cast<int>(quantity * unitPrice);
+    }
 
     constexpr bool IsGatheringFamily(ToolType family)
     {

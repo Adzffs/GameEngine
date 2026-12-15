@@ -51,7 +51,9 @@ namespace
         std::pair{ItemType::DEVELOPER_GODSWORD, std::string_view{"DEVELOPER_GODSWORD"}},
         std::pair{ItemType::WOODEN_SHIELD, std::string_view{"WOODEN_SHIELD"}},
         std::pair{ItemType::WOODEN_PLANKS, std::string_view{"WOODEN_PLANKS"}},
-        std::pair{ItemType::HEALING_TONIC, std::string_view{"HEALING_TONIC"}}};
+        std::pair{ItemType::HEALING_TONIC, std::string_view{"HEALING_TONIC"}},
+        std::pair{ItemType::LOANED_AXE, std::string_view{"LOANED_AXE"}},
+        std::pair{ItemType::LOANED_PICKAXE, std::string_view{"LOANED_PICKAXE"}}};
 
     constexpr std::array SKILL_MAPPINGS{
         std::pair{SkillType::ATTACK, std::string_view{"ATTACK"}},
