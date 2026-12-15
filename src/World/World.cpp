@@ -1,4 +1,5 @@
 #include "World.h"
+#include "LegacyRecoveryClaim.h"
 #include "../AI/MonsterAISystem.h"
 #include <iostream>
 #include "Distance.h"
@@ -2337,6 +2338,9 @@ void World::ProcessPlayerRecoveryPiles()
         if (!owner->GetInventory().TryAddItemsAtomically(
                 pile->second.items))
         {
+            if (TryClaimOversizedRecoveryPile(owner->GetInventory(), pile->second.items))
+                Logger::Game("[RECOVERY] Player " + std::to_string(owner->GetID()) +
+                    " recovered part of an oversized legacy pile");
             ++pile;
             continue;
         }

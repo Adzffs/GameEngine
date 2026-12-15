@@ -13,6 +13,9 @@
 #include "../src/World/Development/DevelopmentWorldContent.h"
 #include "../src/World/Object/Station/CraftingStation.h"
 #include "../src/World/World.h"
+#include "../src/World/LegacyRecoveryClaim.h"
+#include "../src/Persistence/PlayerSaveFileStore.h"
+#include "../src/Persistence/PlayerSaveState.h"
 
 #include <memory>
 #include <cstdint>
@@ -340,6 +343,114 @@ namespace
         world.Update();
         test.Expect(bag.GetItemAmount(log) == 27 && bag.GetItemAmount(coins) == 10,
             "An additional tick cannot duplicate the claim");
+    }
+
+    void CheckOversizedLegacyRecovery(TestContext &test)
+    {
+        constexpr auto log = ItemType::LOG;
+        constexpr auto axe = ItemType::BRONZE_AXE;
+        constexpr auto pick = ItemType::BRONZE_PICKAXE;
+        constexpr auto coins = ItemType::COINS;
+
+        // A normal pile must not become a partial claim simply because the
+        // player's current bag cannot hold it.
+        Inventory occupied;
+        test.Expect(occupied.AddItem(log, 27), "Prepare a nearly full bag");
+        std::vector<ItemAmount> normal{{axe, 1}, {pick, 1}};
+        test.Expect(!TryClaimOversizedRecoveryPile(occupied, normal) &&
+            !occupied.HasItem(axe) && normal.size() == 2,
+            "A normal recovery pile retains its all-or-nothing policy");
+
+        std::vector<ItemAmount> invalid{{log, 30}, {coins, std::numeric_limits<int>::max()}, {coins, 1}};
+        Inventory empty;
+        test.Expect(!TryClaimOversizedRecoveryPile(empty, invalid) &&
+            !empty.HasItem(log) && invalid.size() == 3,
+            "An unrepresentable legacy pile is rejected before any transfer");
+
+        std::filesystem::path directory;
+        for (int suffix = 0; suffix < 100; ++suffix)
+        {
+            const auto candidate = std::filesystem::temp_directory_path() /
+                ("gameengine_legacy_pile_" + std::to_string(suffix));
+            if (std::filesystem::create_directory(candidate))
+            {
+                directory = candidate;
+                break;
+            }
+        }
+        test.Expect(!directory.empty(), "Reserve a disposable legacy save directory");
+        if (directory.empty()) return;
+        struct Cleanup
+        {
+            std::filesystem::path path;
+            ~Cleanup() { std::error_code error; std::filesystem::remove_all(path, error); }
+        } cleanup{directory};
+        const auto savePath = directory / "player.save";
+
+        World source(71U);
+        const int sourceID = source.CreatePlayer(PlayerInitializationMode::FRESH_START);
+        auto *original = GetPlayer(source, sourceID);
+        if (!original) { test.Expect(false, "Create legacy fixture player"); return; }
+        original->GetTutorialState().TryRestore(TutorialStep::GATHER_LOG, false);
+        test.Expect(original->GetInventory().RemoveItem(axe, 1) &&
+            original->GetInventory().RemoveItem(pick, 1), "Move both tools into the legacy pile");
+        auto data = PlayerSaveState::Capture(*original);
+        data.recoveryPile = {true, 10, 10, 100, {{log, 30}, {axe, 1}, {pick, 1}}};
+        const bool saved = PlayerSaveFileStore::Save(savePath, data).IsSuccess();
+        test.Expect(saved, "Persist an old valid v13 save with a 32-slot pile");
+        if (!saved) return;
+
+        World world(71U, 72U, 73U);
+        const auto loaded = world.LoadOrCreatePlayerFromFile(savePath);
+        auto *player = GetPlayer(world, loaded.GetPlayerEntityID());
+        test.Expect(loaded.IsSuccess() && player != nullptr, "Load oversized legacy pile");
+        if (!loaded.IsSuccess() || !player) return;
+        const int id = player->GetID();
+        const auto *pile = world.GetPlayerRecoveryPile(id);
+        if (!pile) { test.Expect(false, "Legacy pile exists"); return; }
+        const int expiry = pile->expiryTick;
+        player->GetPosition().SetPosition(pile->position.GetX(), pile->position.GetY());
+        world.Update();
+        test.Expect(player->GetInventory().GetItemAmount(log) == 28 &&
+            PileAmount(world, id, log) == 2 && PileAmount(world, id, axe) == 1 &&
+            PileAmount(world, id, pick) == 1,
+            "First trip takes only fitting items and leaves both tools recoverable");
+        pile = world.GetPlayerRecoveryPile(id);
+        test.Expect(pile && pile->expiryTick == expiry, "Partial claim does not refresh expiry");
+        world.Update();
+        test.Expect(player->GetInventory().GetItemAmount(log) == 28 &&
+            PileAmount(world, id, log) == 2, "Full bag cannot claim the remainder or duplicate items");
+        const int timeLeft = expiry - world.GetCurrentTick();
+        const bool checkpoint = world.SavePlayerToFile(id, savePath).IsSuccess();
+        test.Expect(checkpoint, "Save after partial recovery");
+        if (!checkpoint) return;
+
+        World reloaded(71U, 72U, 73U);
+        const auto resumed = reloaded.LoadOrCreatePlayerFromFile(savePath);
+        auto *restored = GetPlayer(reloaded, resumed.GetPlayerEntityID());
+        test.Expect(resumed.IsSuccess() && restored != nullptr, "Reload after first recovery trip");
+        if (!resumed.IsSuccess() || !restored) return;
+        const int restoredID = restored->GetID();
+        pile = reloaded.GetPlayerRecoveryPile(restoredID);
+        test.Expect(pile && pile->expiryTick - reloaded.GetCurrentTick() == timeLeft &&
+            restored->GetInventory().GetItemAmount(log) == 28 &&
+            PileAmount(reloaded, restoredID, log) == 2,
+            "Save/reload preserves the remainder, claimed items and expiry separately");
+        if (!pile) return;
+        test.Expect(restored->GetBank().TryRestore({{log, 28}}) &&
+            restored->GetInventory().RemoveItem(log, 28), "Stage storage between recovery trips");
+        restored->GetPosition().SetPosition(pile->position.GetX(), pile->position.GetY());
+        reloaded.Update();
+        test.Expect(reloaded.GetPlayerRecoveryPile(restoredID) == nullptr &&
+            restored->GetBank().GetItemAmount(log) == 28 &&
+            restored->GetInventory().GetItemAmount(log) == 2 &&
+            restored->GetInventory().GetItemAmount(axe) == 1 &&
+            restored->GetInventory().GetItemAmount(pick) == 1,
+            "Second trip reclaims both original tools and conserves all 30 logs");
+        reloaded.Update();
+        test.Expect(restored->GetInventory().GetItemAmount(axe) == 1 &&
+            restored->GetInventory().GetItemAmount(pick) == 1,
+            "Another tick cannot grant the tools again");
     }
 
     CombatRatings MakeRatings(
@@ -906,5 +1017,6 @@ int main()
     CheckStarterDeathProtection(test);
     CheckRecoveryPileQuantityRoundTrip(test);
     CheckRecoveryPileSlotCapacity(test);
+    CheckOversizedLegacyRecovery(test);
     return test.Finish();
 }
