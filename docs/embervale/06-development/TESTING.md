@@ -218,7 +218,7 @@ Rechecked master, both roadmap versions, 13 open PRs and issues #52/#53; the thr
 
 ### Death recovery refresh — 15 December 2026
 
-The latest review snapshot is [`662c179c6eeefac8c34bb66edb79d8c64c535771`](https://github.com/Adzffs/GameEngine/commit/662c179c6eeefac8c34bb66edb79d8c64c535771), tree `de57cf32f324514c8ddad922d1df683f682826d6`. It supersedes the December 14 documentation-corrected snapshot for current acceptance. Master is still `756d207d2715360289841c0b59c1b92e35f62670`. All 13 open PRs (including Burger's separate #51 proposal) and issues #52/#53 were inspected; all PRs were reported mergeable before this update. No other runtime/evidence pin changed.
+The earlier death-recovery review snapshot was [`662c179c6eeefac8c34bb66edb79d8c64c535771`](https://github.com/Adzffs/GameEngine/commit/662c179c6eeefac8c34bb66edb79d8c64c535771), tree `de57cf32f324514c8ddad922d1df683f682826d6`. It supersedes the December 14 documentation-corrected snapshot for current acceptance. Master is still `756d207d2715360289841c0b59c1b92e35f62670`. All 13 open PRs (including Burger's separate #51 proposal) and issues #52/#53 were inspected; all PRs were reported mergeable before this update. No other runtime/evidence pin changed.
 
 #60 advanced from `22c6fd9e6a738ce2cc75f586c86b73c6cb98a00a` to `56440f84ef82a322544bffacccf06aa783059172` in four commits. Exactly three existing paths changed: `src/World/World.cpp`, `tests/EntityDeathEventTests.cpp` and the starter combat recovery report. Before applying them, verified all three prior leaf identities (mode/type/blob) against the old combined snapshot; after applying, compared all 1,211 leaves against the expected map and verified the published branch ref. No overlap or additional changes. The review branch is a synthetic snapshot, not a merge candidate. Keep it separate from master.
 
@@ -229,6 +229,44 @@ python tools/run_headless_review.py ../embervale-review-2026-12-15 ../embervale-
 ```
 
 For a genuine native merge, fetch the same PR refs as in the documentation-corrected command above; substitute only the #60 pin with `56440f84ef82a322544bffacccf06aa783059172`, use a new destination, and set `--expected-tree de57cf32f324514c8ddad922d1df683f682826d6`. Recheck the required headless registrations, especially EntityDeathEventTests, then exercise two successive deaths, capacity-bound retention, protected tools, save/reload and complete recovery in the actual world. The previous #60 isolated arithmetic evidence is not a production test result. J2 legacy no-tools recovery and C1 remain open; no roadmap status advanced. Native GitHub checkout still failed DNS on 15 December. No integrated compilation, CTest, Windows package or gameplay was performed for this refresh. No CI changes, no money spent.
+
+### Current combined checkpoint — emergency tool preflight, 15 December 2026
+
+The current immutable [review snapshot](https://github.com/Adzffs/GameEngine/commit/0179d72d2d73a389120b5bfdae7c13998fb09b46) has tree `e3500ad1688870cbc8e53272e6aa74f483d80243` and supersedes all earlier pins for current acceptance. The default branch remains `756d207d2715360289841c0b59c1b92e35f62670`; #50 is unchanged. #55 now includes oversized-pile guidance and alternate recoverable tool funding. #60 now includes partial legacy pile recovery and the read-only emergency tool ownership preflight. Re-enumerated complete non-truncated trees of #50 and the ten included children at the exact pins below, checking changed leaf identity (path/mode/type/SHA) and file/directory collisions. All 54 changed leaves were disjoint across the children; all 1,213 resulting leaves matched the readback tree. Nine paths changed since the prior synthetic snapshot (three #55 and six #60, including two new headers); the published review branch ref was read back at the new SHA. #51 (Burger's proposed non-canon worldbuilding) and #61 (review tools) remain excluded from runtime. This is a synthetic source-tree snapshot, not a native merge or release. Do not merge it.
+
+For a clean single-checkout review, run from outside the tooling checkout:
+
+```bash
+git clone --branch review/river-crossing-combined-2026-12-14 --single-branch https://github.com/Adzffs/GameEngine.git embervale-review-preflight
+git -C embervale-review-preflight checkout --detach 0179d72d2d73a389120b5bfdae7c13998fb09b46
+```
+
+From the #61 tooling checkout, run:
+
+```bash
+python tools/run_headless_review.py ../embervale-review-preflight ../embervale-headless-evidence-preflight 0179d72d2d73a389120b5bfdae7c13998fb09b46 e3500ad1688870cbc8e53272e6aa74f483d80243 --jobs 2
+```
+
+For a real local merge (from #61 tooling checkout in a clean clone):
+
+```bash
+git fetch origin refs/pull/50/head refs/pull/58/head refs/pull/57/head refs/pull/55/head refs/pull/59/head refs/pull/60/head refs/pull/54/head refs/pull/56/head refs/pull/62/head refs/pull/63/head refs/pull/64/head
+python tools/prepare_integration.py . ../embervale-combined-review-preflight \
+  aad4cfaa9417199308292e3c44545c8e47769544 \
+  fb6a6e04d6634719c954af90756c137438b482fd \
+  fb19d1c1ca68fc306ff929cdb4b914f42a22f63f \
+  3f6d347fe649eaa2c7e476c1ac021f81e70fb56e \
+  f7b75248c14c0abefc29a3504746df63f41598a5 \
+  0289a8fef39f785b2d2e77768c1a9b979fc68836 \
+  ce8d3743fe51910819c40cf9c805102817db1a04 \
+  3c675b6f18ca0a0ea3a63d1a1013ee39b1c7d0e1 \
+  51f8df44050d099aa1b8158bccc3d1d7fa25d33d \
+  e79b8065438286c3ca76d96b2c5f5ebc241ac17c \
+  a406722b30aabcb839447fce3f51280beffef91c \
+  --expected-tree e3500ad1688870cbc8e53272e6aa74f483d80243
+```
+
+Priority acceptance: run EntityDeathEventTests and StarterLessonSafetyTests on this exact candidate; reproduce partial claims and tool funding, compare preflight outcomes for live ownership, expired/foreign recovery and full bags, and exercise the normal starter route. The preflight is not an item grant or a client-visible recovery mechanic. J2 is open for exhausted saves, explicit Mara issuance, non-saleable definitions, funding, persistence and anti-duplication enforcement. C1/#53 and #52 remain open. Native GitHub checkout was retried and failed DNS; neither the real Git merge, combined build, production tests, Windows package nor gameplay has been executed here. Source-tree verification and the isolated #60 probe do not establish an accepted game. No CI changes or money spent.
 
 ## 4. Studio coverage already present and still required
 
