@@ -4,6 +4,8 @@
 #include "../src/Entity/Monster/Monster.h"
 #include "../src/NPC/NPC.h"
 #include "../src/Player/Player.h"
+#include "../src/Combat/IntroductoryCombatAuthorization.h"
+#include "../src/Combat/MeleeEngagementSystem.h"
 
 #include <memory>
 #include <type_traits>
@@ -117,6 +119,37 @@ namespace
         auto *target = dynamic_cast<Monster *>(manager.GetEntityByID(targetID));
         test.Expect(target != nullptr, "Private target registered");
         if (!target) return;
+        test.Expect(AllowsIntroductoryCombat(owner, target) &&
+                        AllowsIntroductoryCombat(target, owner),
+                    "Bound private peers authorized in both directions");
+        test.Expect(!AllowsIntroductoryCombat(other, target) &&
+                        !AllowsIntroductoryCombat(target, other) &&
+                        !AllowsIntroductoryCombat(nullptr, target),
+                    "Foreign or absent peers denied in both directions");
+        MeleeEngagementSystem engagements;
+        test.Expect(!engagements.RequestEngagement(otherID, targetID, 5, manager) &&
+                        !engagements.RequestEngagement(targetID, otherID, 5, manager),
+                    "Foreign engagements rejected before insertion");
+        test.Expect(engagements.RequestEngagement(ownerID, targetID, 5, manager),
+                    "Owner engagement admitted");
+        test.Expect(owner->GetTutorialState().TryRestore(TutorialStep::LOOT_AND_BANK, false),
+                    "Simulate a stale tutorial checkpoint");
+        test.Expect(!AllowsIntroductoryCombat(owner, target) &&
+                        !AllowsIntroductoryCombat(target, owner),
+                    "Stale checkpoint denies attack and retaliation");
+        const auto stale = engagements.Evaluate(manager);
+        test.Expect(stale.size() == 1 &&
+                        stale.front().type == MeleeEngagementIntentType::CLEAR_ENGAGEMENT &&
+                        stale.front().clearReason == MeleeEngagementClearReason::CANCELLED &&
+                        !engagements.HasEngagement(ownerID),
+                    "Queued engagement loses authorization and is erased");
+        test.Expect(owner->GetTutorialState().TryRestore(TutorialStep::SAFE_COMBAT, false),
+                    "Restore eligible checkpoint for remaining fixture");
+        owner->ApplyDamage(owner->GetCurrentHealth());
+        test.Expect(!AllowsIntroductoryCombat(owner, target) &&
+                        !AllowsIntroductoryCombat(target, owner),
+                    "Dead owner cannot attack or receive retaliation");
+        owner->RestoreHealthToFull();
         test.ExpectEqual(targetID, firstCandidate, "Uses next authoritative ID");
         test.Expect(target->GetIntroductoryOwnerID() == ownerID, "Exact owner tag");
         test.Expect(target->AllowsCombatWith(ownerID) && !target->AllowsCombatWith(otherID),
@@ -143,7 +176,13 @@ namespace
                     "Other player eligible for own lesson");
         const int otherTargetID = create(otherID);
         test.Expect(otherTargetID > targetID, "Independent owner receives distinct target");
+        const auto *otherTarget = manager.GetEntityByID(otherTargetID);
+        test.Expect(!AllowsIntroductoryCombat(target, otherTarget),
+                    "Two private monsters cannot engage");
         test.ExpectEqual(target->ApplyDamage(2), 2, "Damage applies to private target");
+        test.Expect(!AllowsIntroductoryCombat(owner, target) &&
+                        !AllowsIntroductoryCombat(target, owner),
+                    "Uncommitted HP mismatch denies both directions");
         test.Expect(state.RecordCommittedDamage(TutorialStep::SAFE_COMBAT, ownerID,
                     targetID, 6, 4, 10, 2) == IntroductoryEncounterState::DamageCommit::DAMAGED,
                     "Committed damage updates owner budget");
@@ -162,6 +201,9 @@ namespace
         test.Expect(shared != nullptr, "Shared monster fixture exists");
         if (shared)
         {
+            test.Expect(AllowsIntroductoryCombat(other, shared) &&
+                            AllowsIntroductoryCombat(shared, other),
+                        "Ordinary combat is unaffected by private authorization");
             shared->ApplyDamage(5);
             shared->RestoreHealthToFull();
             test.Expect(!shared->GetIntroductoryOwnerID() && shared->AllowsCombatWith(otherID) &&

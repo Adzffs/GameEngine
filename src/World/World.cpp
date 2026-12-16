@@ -37,6 +37,7 @@
 #include "../Reward/RewardTableRegistry.h"
 #include "../Combat/Combatant.h"
 #include "../Combat/MeleeCombatFeedback.h"
+#include "../Combat/IntroductoryCombatAuthorization.h"
 #include "../Requirement/RequirementEvaluator.h"
 #include "../StatusEffect/StatusEffectValidation.h"
 #include <array>
@@ -1057,6 +1058,9 @@ bool World::QueueMeleeEngagementRequest(
 
         return false;
     }
+
+    if (!AllowsIntroductoryCombat(attackerEntity, defenderEntity))
+        return false;
 
     // Decline a voluntary lesson fight before cancelling any session or
     // movement. Retaliation and the eventual reward commit remain independent.
@@ -3968,6 +3972,12 @@ ActionValidationResult World::ValidateMeleeAttackAction(
             "Defender is not alive"};
     }
 
+    if (!AllowsIntroductoryCombat(attackerEntity, defenderEntity))
+    {
+        return {false, ActionCancelReason::REQUIREMENTS_FAILED,
+                "That practice encounter is not available to you"};
+    }
+
     int distanceX = std::abs(
         attackerEntity->GetPosition().GetX() -
         defenderEntity->GetPosition().GetX());
@@ -4998,6 +5008,9 @@ void World::TryStartMonsterRetaliation(
     {
         return;
     }
+
+    if (!AllowsIntroductoryCombat(monster, player))
+        return;
 
     ClearPendingMovementForEntity(monsterEntityID);
 
