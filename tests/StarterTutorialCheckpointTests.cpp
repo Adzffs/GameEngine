@@ -4,6 +4,8 @@
 #include "../src/NPC/NPC.h"
 #include "../src/Quest/QuestSystem.h"
 #include "../src/Tutorial/StarterJourney.h"
+#include "../src/Tutorial/IntroductoryMosslingPlacement.h"
+#include "../src/Entity/Monster/Monster.h"
 
 namespace
 {
@@ -32,6 +34,64 @@ namespace
 int main()
 {
     TestContext test;
+    {
+        using namespace IntroductoryMosslingPlacement;
+        const auto walkable = [](Tile tile) {
+            return tile.first >= 0 && tile.first < 8 && tile.second >= 0 && tile.second < 8;
+        };
+        const auto free = [](Tile) { return true; };
+        const auto first = Find({3, 3}, {3, 3}, walkable, free);
+        test.Expect(first == Tile{3, 1}, "Cardinal search has deterministic north-first tie-breaking");
+        test.Expect(!Find({0, 0}, {7, 7}, walkable, free), "Outside activation radius");
+        test.Expect(!Find({3, 3}, {3, 3}, walkable, [](Tile) { return false; }),
+            "No available placement fails without a target");
+        const auto isolated = [](Tile tile) { return tile == Tile{1, 1} || tile == Tile{3, 3}; };
+        test.Expect(!Find({1, 1}, {3, 3}, isolated, free), "Unreachable anchor area does not spawn");
+        test.Expect(!Find({3, 3}, {4, 4}, [](Tile tile) { return tile == Tile{3, 3}; }, free),
+            "Blocked authored anchor fails closed");
+    }
+    {
+        World world(79U);
+        auto &player = *dynamic_cast<Player *>(world.GetEntityByID(
+            world.CreatePlayer(PlayerInitializationMode::FRESH_START)));
+        player.GetTutorialState().TryRestore(TutorialStep::SAFE_COMBAT, false);
+        const auto practiceID = [&]() {
+            int id = 0;
+            int count = 0;
+            for (const auto &entity : world.GetEntities())
+            {
+                const auto *monster = dynamic_cast<const Monster *>(entity.get());
+                if (!monster || monster->GetIntroductoryOwnerID() != player.GetID()) continue;
+                ++count;
+                id = monster->GetID();
+            }
+            test.Expect(count <= 1, "At most one practice target per owner");
+            return id;
+        };
+        player.GetPosition().SetPosition(19, 3);
+        world.Update();
+        test.Expect(practiceID() == 0, "Practice target does not spawn across the settlement");
+        player.GetPosition().SetPosition(6, 1);
+        world.Update();
+        const int id = practiceID();
+        test.Expect(id > 0, "Approaching authored Mossling area spawns practice target");
+        if (id > 0)
+        {
+            const auto *target = dynamic_cast<const Monster *>(world.GetEntityByID(id));
+            test.Expect(target && target->GetCurrentHealth() == 10 &&
+                target->GetMaximumHealth() == 10, "Practice target begins with ten HP");
+            test.Expect(target && world.GetMap().IsValidPosition(
+                target->GetPosition().GetX(), target->GetPosition().GetY()),
+                "Practice target is on valid terrain");
+        }
+        world.Update();
+        test.Expect(practiceID() == id, "Repeated ticks do not create or replace a practice target");
+        world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+        world.Update();
+        test.Expect(practiceID() == 0, "Multi-actor world retires practice target pending visibility support");
+        world.Update();
+        test.Expect(practiceID() == 0, "Multi-actor world cannot respawn a practice target");
+    }
     {
         World world(71U);
         auto &first = *dynamic_cast<Player *>(world.GetEntityByID(world.CreatePlayer(PlayerInitializationMode::FRESH_START)));

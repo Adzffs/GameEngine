@@ -38,6 +38,7 @@
 #include "../Combat/Combatant.h"
 #include "../Combat/MeleeCombatFeedback.h"
 #include "../Combat/IntroductoryCombatAuthorization.h"
+#include "../Tutorial/IntroductoryMosslingPlacement.h"
 #include "../Requirement/RequirementEvaluator.h"
 #include "../StatusEffect/StatusEffectValidation.h"
 #include <array>
@@ -2121,10 +2122,15 @@ void World::Update()
 
 void World::ProcessTutorialProgress()
 {
+    Player *soloPlayer = nullptr;
+    std::size_t playerCount = 0;
     for (const auto &owner : entityManager.GetEntities())
     {
         Player *player = dynamic_cast<Player *>(owner.get());
-        if (player == nullptr || player->GetTutorialState().IsCompleted()) continue;
+        if (player == nullptr) continue;
+        ++playerCount;
+        soloPlayer = player;
+        if (player->GetTutorialState().IsCompleted()) continue;
         const TutorialStep step = player->GetTutorialState().GetStep();
         bool complete = false;
         switch (step)
@@ -2180,7 +2186,9 @@ void World::ProcessTutorialProgress()
         const auto *monster = dynamic_cast<const Monster *>(entity.get());
         if (!monster || !monster->GetIntroductoryOwnerID()) continue;
         const auto *owner = entityManager.GetEntityByID(*monster->GetIntroductoryOwnerID());
-        if (!AllowsIntroductoryCombat(owner, monster))
+        // The current raw entity collection has no viewer-specific filtering.
+        // Keep the first playable candidate solo-only until that exists.
+        if (playerCount != 1 || !AllowsIntroductoryCombat(owner, monster))
             retiredPracticeTargets.push_back(monster->GetID());
     }
     for (int targetID : retiredPracticeTargets)
@@ -2200,6 +2208,41 @@ void World::ProcessTutorialProgress()
         // Preserve this tick's committed combat and death event receipts.
         RemoveEntity(targetID);
     }
+
+    // Spawn only after all entity iteration and retirement have finished.
+    // Stay in the authored passive Mossling area, not beside a bank, furnace
+    // or arbitrary player location. Imported maps supply their own anchor.
+    if (playerCount != 1 || !soloPlayer || !soloPlayer->IsAlive() ||
+        soloPlayer->GetTutorialState().GetStep() != TutorialStep::SAFE_COMBAT)
+        return;
+    const int ownerID = soloPlayer->GetID();
+    for (const auto &entity : entityManager.GetEntities())
+    {
+        const auto *monster = dynamic_cast<const Monster *>(entity.get());
+        if (monster && monster->GetIntroductoryOwnerID() == ownerID)
+            return;
+    }
+
+    const auto *spawn = TryGetStarterSpawn(NpcSpawnId::PASSIVE_DEVELOPMENT_SPAWN);
+    if (!spawn || spawn->npcType != NpcType::PASSIVE_DEVELOPMENT_MONSTER)
+        return;
+    using IntroductoryMosslingPlacement::Tile;
+    const Tile ownerTile{soloPlayer->GetPosition().GetX(), soloPlayer->GetPosition().GetY()};
+    const Tile anchor{spawn->spawnPosition.GetX(), spawn->spawnPosition.GetY()};
+    const auto tile = IntroductoryMosslingPlacement::Find(ownerTile, anchor,
+        [&](Tile candidate) {
+            return map.IsValidPosition(candidate.first, candidate.second);
+        },
+        [&](Tile candidate) {
+            if (map.GetBuildingAt(candidate.first, candidate.second)) return false;
+            return std::none_of(entityManager.GetEntities().begin(), entityManager.GetEntities().end(),
+                [&](const auto &entity) {
+                    return entity->GetPosition().GetX() == candidate.first &&
+                        entity->GetPosition().GetY() == candidate.second;
+                });
+        });
+    if (tile)
+        entityManager.CreateIntroductoryMossling(ownerID, tile->first, tile->second);
 }
 
 void World::ProcessGroundItemPickups()
