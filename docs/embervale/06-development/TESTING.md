@@ -320,7 +320,7 @@ Acceptance obligations (not executed): run the whole headless suite, including C
 
 Use the [recovery authority evidence](STARTER_COMBAT_RECOVERY_2026-11-20.md) and [starter guidance evidence](playtest-research-2026-12-10/starter-journey.md) for isolated checks and design caveats. Native GitHub checkout retried and failed DNS on 15 December; no native merge, production compilation, test execution, Windows package or gameplay verified in this refresh. The earlier isolated probes are not integrated evidence. J2 / #52 remains open; C1 / #53 is next after recovery verification. No lore, CI or roadmap completion changes. No money spent.
 
-### Current combined checkpoint — Practice Mossling, 16 December 2026 (supersedes earlier pins)
+### Previous combined checkpoint — Practice Mossling, 16 December 2026
 
 The immutable [review snapshot](https://github.com/Adzffs/GameEngine/commit/e2f0cf8482105d01f7d0fb68263e1896e8735b44) has tree `372051cae0341502bfd2b4ecd4ff5f1660d66946`. Master remains `756d207d2715360289841c0b59c1b92e35f62670`. Inspected both roadmap versions, all 13 open PRs and both open standalone issues. The ten runtime/evidence siblings remain stacked on #50. #51 (Burger's proposed non-canon worldbuilding) and #61 tooling remain excluded from the runtime tree.
 
@@ -363,6 +363,28 @@ Native GitHub access was retried on 16 December with `git ls-remote` and failed 
 The pinned headless runner now requires `StarterTutorialCheckpointTests` (registered in the combined candidate CMakeLists.txt; contains owner lifecycle regressions from #56). This raises the minimum required inventory from 15 to 16 without replacing full headless discovery. The runner refuses ignored/untracked source files and assume-unchanged/skip-worktree index flags before and after its commands; ordinary `git status` alone misses those cases. Python subprocesses suppress bytecode generation to avoid introducing ignored caches. See [Git ls-files](https://git-scm.com/docs/git-ls-files) and [Git update-index](https://git-scm.com/docs/git-update-index). Use a fresh full checkout and an external evidence/build directory; do not delete existing saves or ignored files to satisfy the gate. The check is not a hermetic build or a defense against concurrent or deliberately concealed modifications.
 
 Verified exact original runner/test blob IDs (`dd7cf1f982e3754a9c004c48f5716444ff9dac39`, `c8def01684c4de948b13955e3326ace47d7b1d58`). On Linux, Python 3.13.5, Git 2.47.3 and CMake/CTest 3.31.6, the extended disposable-repository suite failed against the old runner (four failures, one cascading existing-output error), then passed 12/12 with the fix, including both index flags and ignored files introduced by a subprocess. Command: `python -m unittest discover -s tests -p 'test_run_headless_review.py' -v`. New tested blobs: `71efd57210d262f9424053ad2a93a33e95c19702` and `6be1be2d78d16dacc46270678da9c4d54594711d`. These are tool fixtures, not Embervale runtime tests. Native GitHub DNS still prevents checkout; #52/#53 and QA-002/REL-002 stay open, combined runtime pin unchanged, #51 proposed lore untouched. Next: run the actual combined acceptance build; do not interpret a fixture pass as a playable build.
+
+
+### Current combined checkpoint — partial encounter persistence regression, 16 December 2026 (supersedes earlier pins)
+
+The [immutable review snapshot](https://github.com/Adzffs/GameEngine/commit/81650318a65ae10b92d58de0f25fe6a681ccb6dc) has tree `313821ba9aa6b4e6dd4781a9425eaff5b76beb22`. It changes only the WorldPlayerPersistenceTests fixture and its combat evidence document from the preceding Practice Mossling snapshot; all 1,217 leaf identities match the previous tree with those two replacements from #56. No production source, asset or save-format change.
+
+From a clean separate runtime checkout of `review/river-crossing-combined-2026-12-14`:
+
+```sh
+git -C embervale-review-partial checkout --detach 81650318a65ae10b92d58de0f25fe6a681ccb6dc
+```
+
+From the #61 tooling checkout (use a fresh external evidence directory):
+
+```sh
+python tools/run_headless_review.py ../embervale-review-partial ../embervale-headless-evidence-partial 81650318a65ae10b92d58de0f25fe6a681ccb6dc 313821ba9aa6b4e6dd4781a9425eaff5b76beb22 --jobs 2
+```
+
+For the genuine local merge use the earlier loaner command with #56 replaced by `b739843f266494e12879c96dda725c2364a80b4f`, a fresh destination, and `--expected-tree 313821ba9aa6b4e6dd4781a9425eaff5b76beb22`. Other nine sibling heads and #50 remain unchanged; #51 is excluded. The synthetic branch is not a merge candidate.
+
+The existing `WorldPlayerPersistenceTests` target is registered as headless in CMake. Its new fixture uses the real World save and load APIs, checks a one-HP remaining budget, a different owner/target identity, canonical bytes and absence of idle respawn duplication. The fixture seeds a matching damage commit; it does not measure combat RNG or XP. Run that test as part of the full headless inventory and retain the receipt. Native checkout still fails DNS; no production test was executed, and #52/#53 and QA-002/REL-002 remain open. The preceding isolated tooling results apply only to the unchanged runner, not this game fixture.
+
 
 ## 4. Studio coverage already present and still required
 
