@@ -15,6 +15,8 @@ option(
     ON
 )
 
+option(GAMEENGINE_BUILD_3D "Build the experimental Windows 3D preview" OFF)
+
 set(GAMEENGINE_DEFAULT_BUILD_GRAPHICS_TESTS ${GAMEENGINE_BUILD_CLIENT})
 option(
     GAMEENGINE_BUILD_GRAPHICS_TESTS
@@ -25,6 +27,7 @@ option(
 if(
     GAMEENGINE_BUILD_CLIENT
     OR GAMEENGINE_BUILD_GRAPHICS_TESTS
+    OR GAMEENGINE_BUILD_3D
 )
     find_package(SDL3 REQUIRED CONFIG)
 endif()
@@ -358,6 +361,10 @@ if(GAMEENGINE_BUILD_CLIENT)
 endif()
 
 include(CTest)
+
+if(GAMEENGINE_BUILD_3D)
+    add_subdirectory(src/Preview3D)
+endif()
 
 function(add_gameengine_headless_test target source)
     add_executable(${target}
