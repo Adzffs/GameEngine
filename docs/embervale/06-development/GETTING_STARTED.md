@@ -1,5 +1,7 @@
 # Getting started with GameEngine and Embervale
 
+**Optional Windows 3D preview** · [Build, run and test the renderer and camera](preview-3d-2026-12-16/README.md). This separate target uses the district map without player saves. The existing game and headless builds keep their defaults.
+
 **Windows character branch · 11 December 2026** · [Play and save safely](../05-game/CONTROLS_AND_RECOVERY.md) · [Verified configurations](../01-current-state/CURRENT_STATUS.md#executed-checks)
 
 The character features in this guide are on `feature/character-workshop`. A default clone of `master` at the time of review does not include them. The [launcher candidate](./RIVER_CROSSING_LAUNCHER_2026-12-11.md) requires SDL 3.4 or newer. For the previous save safety ZIP, use `Play Embervale.cmd`. Keep only one saved session open per slot.

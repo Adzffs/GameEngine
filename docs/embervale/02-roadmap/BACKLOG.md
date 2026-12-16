@@ -2,7 +2,7 @@
 
 **16 December · [Low-poly 3D migration](LOW_POLY_3D.md)** · [R4 client work](#low-poly-3d-client) · [R6 release work](#low-poly-3d-release)
 
-The [district review](../06-development/visual-review-2026-12-16/README.md) supplies the 2D comparison. The 17 additions below keep all original IDs and statuses. Sprite-specific work stays recorded for the fallback. Direct new production art to the 3D pilot.
+The [district review](../06-development/visual-review-2026-12-16/README.md) supplies the 2D comparison. The 17 additions below retain the original planning IDs. Sprite-specific work stays recorded for the fallback. Direct new production art to the 3D pilot.
 
 **16 December 2026** · [Work order](MASTER_ROADMAP.md#16-current-executable-work-order) · [Current evidence](../01-current-state/CURRENT_STATUS.md) · [Machine-readable records](BACKLOG.json)
 
@@ -16,7 +16,7 @@ P0 protects integrity or a prerequisite. P1 is required for the named milestone.
 
 | Work | Current bounded result | Remaining acceptance |
 |---|---|---|
-| Low-poly 3D | Owner selected the direction. QA-006 has the [recorded 2D reference](../01-current-state/EVIDENCE_LEDGER.md#low-poly-migration-baseline). | Capture resolved inputs, prototype rendering and deliver the first playable bank visit. |
+| Low-poly 3D | QA-006 has the [2D reference](../01-current-state/EVIDENCE_LEDGER.md#low-poly-migration-baseline). ENG-009 and ENG-011 have a [native preview](../06-development/preview-3d-2026-12-16/README.md). | Capture resolved inputs, connect the camera to live ticks, import the rig and demonstrate the first playable bank visit. |
 | Player integrity | ENG-003, ENG-004 and GAME-009 cover failed-primary preservation, inventory overflow and crafting escrow. [S1–S2 fixes](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) add exclusive local sessions and recovery copies on the character branch. | [S3 and J1–J3](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) need final package checks, a full starter replay and device review. |
 | Windows verification | [Previous save safety build](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) passed 132 Windows CTest checks including 103 headless. Python ran 81 with two skips. | [Earlier builds](../01-current-state/EVIDENCE_LEDGER.md) retain their own results. Real hardware and fresh-player checks remain open. |
 | Player actions | REL-004 complete: original melee/equipment plus current Mining/audio are combined | ART-005 quality remains deferred; human/device acceptance stays open |
@@ -33,7 +33,7 @@ P0 protects integrity or a prerequisite. P1 is required for the named milestone.
 
 ## Next work
 
-Begin QA-006 and ENG-009 in parallel. Then demonstrate GAME-013 before wider production. Follow [the work order](MASTER_ROADMAP.md#16-current-executable-work-order) and retain the [original cases](../06-development/playtest-research-2026-12-10/README.md) as regression tests. A reference image cannot complete an implementation task.
+Continue QA-006 and ENG-009 alongside the preview camera checks for ENG-011. Then demonstrate GAME-013 before wider production. Follow [the work order](MASTER_ROADMAP.md#16-current-executable-work-order) and retain the [original cases](../06-development/playtest-research-2026-12-10/README.md) as regression tests. A reference image cannot complete an implementation task.
 
 View [R0](#r0) · [R1](#r1) · [R2](#r2) · [R3](#r3) · [R4](#r4) · [R5](#r5) · [R6](#r6) · [R7](#r7) · [R8](#r8) · [R9](#r9) · [R10](#r10)
 
@@ -138,9 +138,9 @@ View [R0](#r0) · [R1](#r1) · [R2](#r2) · [R3](#r3) · [R4](#r4) · [R5](#r5) 
 |---|---|---|---|---|---|
 | QA-006 | P0 | Freeze the district gameplay baseline | In progress | None | Reproduce the district manifest, story and reload results. Archive input cases for movement, service use and combat with the build identity. |
 | ENG-008 | P0 | Separate input and presentation from simulation | Planned | QA-006 | Run the 2D client and headless tests through shared intent and read-only state boundaries. Preserve command order and once-only events during catch-up. |
-| ENG-009 | P0 | Prove an optional 3D client on native hardware | Planned | None | Build the old client and headless configuration independently. Draw a depth-tested mesh with a movable camera in a separate target and handle missing GPU support cleanly. |
+| ENG-009 | P0 | Prove an optional 3D client on native hardware | In progress | None | Build the old client and headless configuration independently. Draw a depth-tested mesh with a movable camera in a separate target and handle missing GPU support cleanly. |
 | ART-008 | P1 | Prove a repeatable low-poly model pipeline | Planned | ENG-009 | Validate and round-trip one tree, modular wall and animated actor with origin, scale, bounds, materials, licences and safe fallback for bad assets. |
-| ENG-011 | P0 | Make camera rotation and world picking reliable | Planned | ENG-008, ENG-009 | Four headings and both zoom limits select the expected tile, actor or station through cutaways. UI clicks and stale targets never leak to world actions. |
+| ENG-011 | P0 | Make camera rotation and world picking reliable | In progress | ENG-008, ENG-009 | Four headings and both zoom limits select the expected tile, actor or station through cutaways. UI clicks and stale targets never leak to world actions. |
 | GAME-013 | P1 | Walk from spawn to the staffed bank in 3D | Planned | ART-008, ENG-011 | In temporary play use the district spawn, speak to Mara, enter the bank, deposit and withdraw one tool and exit. Match 2D balances, queued commands and final position. |
 | WORLD-005 | P1 | Build the low-poly district and interiors | Planned | GAME-013 | Account for the full district map, all doors, service positions, resource states and bridge approaches with matching collision and no false paths. |
 | ART-009 | P1 | Rig the traveller and the complete cast | Planned | GAME-013 | Verify the modular traveller, saved looks, six residents, teller and all creature families at near and far zoom with stable foot and attachment placement. |

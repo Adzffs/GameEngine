@@ -2,7 +2,7 @@
 
 **Next milestone · Low-poly 3D River Crossing** · [Migration plan](docs/embervale/02-roadmap/LOW_POLY_3D.md) · [Seven concept views](docs/embervale/05-game/low-poly-3d/README.md) · [Work order](docs/embervale/02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Backlog](docs/embervale/02-roadmap/BACKLOG.md#low-poly-3d-client)
 
-The current playable build is 2D. The first planned 3D demo follows the same character from spawn to Mara and the staffed bank, using the existing game rules. The [architecture proposal](docs/embervale/07-decisions/ADR_022_LOW_POLY_CLIENT.md) keeps the 2D client available during migration.
+**[Run the Windows 3D camera preview](docs/embervale/06-development/preview-3d-2026-12-16/README.md)** · Orbit, zoom, walk the district and inspect nine locations. The preview runs without a save. Dialogue, banking, combat and quests still use the 2D game. The [architecture proposal](docs/embervale/07-decisions/ADR_022_LOW_POLY_CLIENT.md) keeps the 2D client available during migration.
 
 <details>
 <summary>Preview the low-poly art direction · concept only</summary>

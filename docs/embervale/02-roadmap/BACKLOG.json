@@ -1931,12 +1931,16 @@
       "milestone": "R4",
       "priority": "P0",
       "title": "Prove an optional 3D client on native hardware",
-      "status": "planned",
+      "status": "in_progress",
       "dependencies": [],
       "acceptance": "Build the old client and headless configuration independently. Draw a depth-tested mesh with a movable camera in a separate target and handle missing GPU support cleanly.",
-      "notes": "Record backend, shader delivery, load times and device evidence before choosing the backend.",
+      "notes": "Windows Direct3D 12 preview and isolated package tested on one RTX 3080 Ti. Repeat on a second GPU and scaled display before production selection.",
       "github_issue": null,
-      "evidence": []
+      "evidence": [
+        "docs/embervale/06-development/preview-3d-2026-12-16/README.md",
+        "src/Preview3D/Renderer.cpp",
+        "src/Preview3D/Scene.hlsl"
+      ]
     },
     {
       "id": "ART-008",
@@ -1957,15 +1961,19 @@
       "milestone": "R4",
       "priority": "P0",
       "title": "Make camera rotation and world picking reliable",
-      "status": "planned",
+      "status": "in_progress",
       "dependencies": [
         "ENG-008",
         "ENG-009"
       ],
       "acceptance": "Four headings and both zoom limits select the expected tile, actor or station through cutaways. UI clicks and stale targets never leak to world actions.",
-      "notes": "Include high-DPI resizing, overlapping targets, minified distant objects and obstructing roofs.",
+      "notes": "Static picking and overlay checks pass in the native preview. Shared live commands, stale targets and physical high-DPI input remain open.",
       "github_issue": null,
-      "evidence": []
+      "evidence": [
+        "docs/embervale/06-development/preview-3d-2026-12-16/README.md",
+        "src/Preview3D/CameraTests.cpp",
+        "src/Preview3D/Main.cpp"
+      ]
     },
     {
       "id": "GAME-013",

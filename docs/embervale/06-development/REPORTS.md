@@ -1,5 +1,7 @@
 # Development reports by subject
 
+**16 December · [3D renderer and camera](preview-3d-2026-12-16/README.md)** · Native preview, nine viewpoints, controls, build commands and test evidence.
+
 **16 December · 3D planning.** [Source and baseline evidence](../01-current-state/EVIDENCE_LEDGER.md#low-poly-migration-baseline) · [Concept studies and prompts](../05-game/low-poly-3d/README.md) · [Architecture proposal](../07-decisions/ADR_022_LOW_POLY_CLIENT.md) · [First playable target](../02-roadmap/LOW_POLY_3D.md)
 
 **16 December · [River Crossing visual review](visual-review-2026-12-16/README.md)** covers terrain, district navigation, the staffed bank, resident idle animation, HUD, matched captures and acceptance work.

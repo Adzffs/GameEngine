@@ -4,7 +4,7 @@
 
 **Owner direction** · Move Embervale to low-poly 3D using the [seven visual references](../05-game/low-poly-3d/README.md).
 
-**Proposed architecture** · Retain the simulation and implement a separate client target in small steps. The GPU backend, model pipeline, camera controls and performance budgets are proposals. ENG-009 must produce native evidence before a backend becomes an implementation decision. No implementation commit exists yet.
+**Proposed architecture** · Retain the simulation and implement a separate client target in small steps. [The first experiment](../06-development/preview-3d-2026-12-16/README.md) uses SDL GPU with Direct3D 12 on Windows. This is an implementation choice for the opt-in preview. Production backend selection, imported models, final controls and performance targets remain open.
 
 ## Why this boundary
 

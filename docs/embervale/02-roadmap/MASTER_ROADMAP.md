@@ -258,6 +258,8 @@ These are aspirations, not promised release dates. Keep features that reinforce 
 
 ## 16. Current executable work order
 
+**16 December · [3D renderer and camera running on Windows](../06-development/preview-3d-2026-12-16/README.md).** The native experiment covers part of orders 1 and 2. Next, record the comparison inputs and replace the temporary traveller with a shared game session. Check the imported rig, stale selections and high-DPI input before taking the bank route through gameplay.
+
 **Low-poly 3D is the active direction.** The [delivery plan](LOW_POLY_3D.md) owns the route, scope and checklists. Track status in the [backlog](BACKLOG.md#low-poly-3d-client). Earlier 2D art suggestions are reference material. Resolve shared bugs and fallback regressions as needed.
 
 | Order | Outcome | Evidence required to continue |

@@ -18,6 +18,10 @@ The [11 December follow-up](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) 
 
 This ledger is the factual boundary for the documentation pack. A roadmap can describe ambitious future work while this file remains conservative about what exists and what was verified.
 
+## Low-poly camera preview
+
+**16 December 2026 · Windows Release** · [Source, native checks and ten GPU captures](../06-development/preview-3d-2026-12-16/README.md). ENG-009 and ENG-011 have a separate Direct3D 12 preview. The window resize and camera checks passed on an RTX 3080 Ti. A forced driver mismatch exited cleanly. This evidence covers static targets and preview movement. Live commands, moving targets, physical high-DPI checks and multi-device performance remain open.
+
 ## Low-poly migration baseline
 
 **16 December 2026 · Windows Debug.** Rechecked the existing client at [fe7fc6f](https://github.com/Adzffs/GameEngine/commit/fe7fc6f764d4b94b66fbc9e1ef41e0adb8191ad4) on the River Crossing playtest branch for [QA-006](../02-roadmap/BACKLOG.md#low-poly-3d-client). This is separate from the older master and character-branch snapshots below.
