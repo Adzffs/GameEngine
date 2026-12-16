@@ -78,6 +78,42 @@ inline void Nature(SDL_Renderer *r, Map &map, int x, int y, Uint64 tick)
     p.box(wing, -3, 1, 2, 0xffefb8);
 }
 
+inline void Counter(SDL_Renderer *r, float x, float y, bool staffed)
+{
+    const Detail p(r,x,y);
+    if (!staffed)
+    {
+        p.box(-7,-27,14,16,0x36557a);
+        p.box(-5,-35,10,10,0xda995d);
+        p.box(-5,-36,10,3,0x4c3635);
+    }
+    // Oak and brass teller window. The document and coins face the customer.
+    for (int u : {-19,14})
+    {
+        p.box(u,-42,6,43,0x35252a);
+        p.box(u+1,-41,3,39,0x915332);
+        p.box(u+1,-36,1,30,0xe6a560);
+        p.box(u,-20,6,3,0xe5b458);
+    }
+    p.box(-21,-46,42,7,0x40272a);
+    p.box(-20,-45,40,2,0xf0bf66);
+    p.box(-19,-42,38,2,0x935632);
+    p.box(-21,-13,42,16,0x392329);
+    p.box(-19,-8,38,9,0x93532f);
+    for (int u : {-17,-5,7}) p.box(u,-7,10,6,0x632f24);
+    p.box(-22,-15,44,6,0xbc773d);
+    p.box(-22,-11,44,1,0xf3bf74);
+    p.box(-12,-16,10,5,0xffdc90);
+    p.box(-10,-14,5,1,0x8d5d47);
+    for (int i : {3,8})
+    {
+        p.box(i,-16,4,4,0xa3572b);
+        p.box(i,-17,4,2,0xffdc63);
+    }
+    p.box(-3,-8,6,7,0x294971);
+    p.box(-1,-6,2,3,0xffcc66);
+}
+
 inline void Room(SDL_Renderer *r, const Building &b, Uint64 tick)
 {
     if (b.width < 5 || b.height < 4) return;
@@ -144,7 +180,7 @@ inline void Room(SDL_Renderer *r, const Building &b, Uint64 tick)
         p.box(w - 14, -11, 6, 3, 0x599741);
         p.box(w - 17, -19, 5, 5, 0xffcc72);
     }
-    if (w >= 128)
+    if (w >= 128 && !bank)
     {
         p.box(w / 2 - 22, 2, 44, 16, 0x482b29);
         p.box(w / 2 - 20, 0, 40, 13, 0xb56b3e);

@@ -1,5 +1,11 @@
 # Playable world candidates
 
+## Current district playtest
+
+[District snapshot](river-crossing.districts.json) · [District map](river-crossing.districts.svg) · [Placement review](../../docs/embervale/06-development/visual-review-2026-12-16/README.md)
+
+Pass `--districts` to the Windows packager to use this map. It is staged under the launcher's existing blockout filename. Walk in through (33,25) to the counter (33,21). The forge yard has its furnace at (67,49) and workbench at (71,49). Use a fresh slot in a separate folder. The following geography belongs to the older blockout.
+
 ## River Crossing
 
 [World snapshot](river-crossing.blockout.json) · [Map overview](river-crossing.overview.svg) ·

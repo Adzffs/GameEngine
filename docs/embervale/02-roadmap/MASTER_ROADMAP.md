@@ -256,6 +256,16 @@ These are aspirations, not promised release dates. Keep features that reinforce 
 
 ## 16. Current executable work order
 
+**District playtest · 16 December** · [Visual review and production order](../06-development/visual-review-2026-12-16/README.md#production-order-and-exit-checks) · [Evidence](../06-development/visual-review-2026-12-16/README.md#verification-record)
+
+The district build now has a staffed bank, a regrouped forge, softened terrain joins, layered residents and a compact HUD. Run the first visit again with the new service positions. Keep the original save checks in force.
+
+1. Measure whether a fresh player finds Mara, the bank, both forge tools and the guide unaided. Verify deposit, withdrawal, close and recovery after reload before adding more services.
+2. Finish river and bridge joins. Test scalable text on the densest bank and quest states, then extend to dialogue, trade, crafting, launcher and recovery. Keep rendering and hit regions together.
+3. Differentiate the cast, buildings and encounter silhouettes. Record actual play from spawn through both boss encounters, death and return with the intended display and audio hardware. Keep ART-005 acceptance open.
+
+The table below remains the cross-project release sequence. The visual work supplies evidence for those gates.
+
 **16 December update:** Use the [integrated review and game plan](../06-development/RIVER_CROSSING_REVIEW_2026-12-16.md) for current Windows evidence, remaining acceptance work and the proposed story route. The timings below are from earlier revisions.
 
 The [research IDs](../06-development/playtest-research-2026-12-10/README.md) track playtest findings. The [save safety build](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) addresses S1 and S2 for local sessions. S3 and J1–J3 now have [source changes and focused tests](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md). Rebuild the pinned source, verify the ZIP and repeat both routes before judging pacing.

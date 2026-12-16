@@ -2,6 +2,7 @@
 #include "CharacterPalette.h"
 #include "../Content/Assets/WorldArtResources.h"
 #include <cmath>
+#include <map>
 #include <stdexcept>
 #include <string>
 
@@ -93,6 +94,7 @@ struct CharacterFitPreview::Source
     struct Layers { Surface body, tunic, full, knee; };
     SDL_Renderer *renderer;
     CharacterHeldItems heldItems;
+    std::map<decltype(CharacterAppearance::ids), std::shared_ptr<const Painted>> residents;
     std::array<std::optional<Layers>, ByFacing.size()> layers;
     Source(SDL_Renderer *target, const std::filesystem::path &root) : renderer(target), heldItems(target, root)
     {
@@ -123,41 +125,62 @@ void CharacterFitPreview::Dress(const Look &appearance)
 {
     if (!appearance.Valid()) throw std::invalid_argument("Unknown appearance");
     if (layers.front() && look == appearance) return;
-    using namespace CharacterPalette;
-    const auto &ids = appearance.ids;
     decltype(layers) fresh;
     for (int i = 0; i < static_cast<int>(layers.size()); ++i)
-    {
-        const auto &base = *source->layers[i];
-        auto *pants = ids[Look::Length] ? base.knee.get() : base.full.get();
-        const int width = base.body->w;
-        Surface composed(SDL_CreateSurface(width, CellHeight, SDL_PIXELFORMAT_ARGB8888), SDL_DestroySurface);
-        if (!composed) throw std::runtime_error(SDL_GetError());
-        for (int y = 0; y < CellHeight; ++y)
-        {
-            auto *out = Row(composed.get(), y);
-            const auto *body = Row(base.body.get(),y), *legs = Row(pants,y), *top = Row(base.tunic.get(),y);
-            for (int x = 0; x < width; ++x)
-            {
-                constexpr Uint32 mask = 0xffffff;
-                if (top[x] >> 24) out[x] = 0xff000000u | Dye(top[x]&mask, Shirts[0], Shirts[ids[Look::Tunic]]);
-                else if (legs[x] >> 24) out[x] = 0xff000000u | Dye(legs[x]&mask, Pants[0], Pants[ids[Look::Trousers]]);
-                else out[x] = (body[x] & ~mask) | SkinColour(body[x]&mask, ids[Look::Skin]);
-            }
-        }
-        for (int x = 0; x < width; x += CellWidth) HairLayer(composed.get(),x,i,appearance);
-        auto painted = std::make_shared<Painted>();
-        const int idle = ByFacing[i]->idle.columns.front();
-        for (int y = 0; y < CellHeight; ++y)
-            std::copy_n(Row(composed.get(),y) + idle*CellWidth, CellWidth, painted->standing.data()+y*CellWidth);
-        painted->texture.reset(SDL_CreateTextureFromSurface(source->renderer,composed.get()), SDL_DestroyTexture);
-        if (!painted->texture || !SDL_SetTextureScaleMode(painted->texture.get(),SDL_SCALEMODE_NEAREST) ||
-            !SDL_SetTextureBlendMode(painted->texture.get(),SDL_BLENDMODE_BLEND))
-            throw std::runtime_error(SDL_GetError());
-        fresh[i] = std::move(painted);
-    }
+        fresh[i] = PaintDirection(i, appearance);
     layers.swap(fresh);
     look = appearance;
+}
+
+std::shared_ptr<const CharacterFitPreview::Painted> CharacterFitPreview::PaintDirection(int i, const Look &appearance)
+{
+    using namespace CharacterPalette;
+    const auto &ids = appearance.ids;
+    const auto &base = *source->layers[i];
+    auto *pants = ids[Look::Length] ? base.knee.get() : base.full.get();
+    const int width = base.body->w;
+    Surface composed(SDL_CreateSurface(width, CellHeight, SDL_PIXELFORMAT_ARGB8888), SDL_DestroySurface);
+    if (!composed) throw std::runtime_error(SDL_GetError());
+    for (int y = 0; y < CellHeight; ++y)
+    {
+        auto *out = Row(composed.get(), y);
+        const auto *body = Row(base.body.get(),y), *legs = Row(pants,y), *top = Row(base.tunic.get(),y);
+        for (int x = 0; x < width; ++x)
+        {
+            constexpr Uint32 mask = 0xffffff;
+            if (top[x] >> 24) out[x] = 0xff000000u | Dye(top[x]&mask, Shirts[0], Shirts[ids[Look::Tunic]]);
+            else if (legs[x] >> 24) out[x] = 0xff000000u | Dye(legs[x]&mask, Pants[0], Pants[ids[Look::Trousers]]);
+            else out[x] = (body[x] & ~mask) | SkinColour(body[x]&mask, ids[Look::Skin]);
+        }
+    }
+    for (int x = 0; x < width; x += CellWidth) HairLayer(composed.get(),x,i,appearance);
+    auto painted = std::make_shared<Painted>();
+    const int idle = ByFacing[i]->idle.columns.front();
+    for (int y = 0; y < CellHeight; ++y)
+        std::copy_n(Row(composed.get(),y) + idle*CellWidth, CellWidth, painted->standing.data()+y*CellWidth);
+    painted->texture.reset(SDL_CreateTextureFromSurface(source->renderer,composed.get()), SDL_DestroyTexture);
+    if (!painted->texture || !SDL_SetTextureScaleMode(painted->texture.get(),SDL_SCALEMODE_NEAREST) ||
+        !SDL_SetTextureBlendMode(painted->texture.get(),SDL_BLENDMODE_BLEND))
+        throw std::runtime_error(SDL_GetError());
+    return painted;
+}
+
+bool CharacterFitPreview::DrawResident(float footX, float footY, const Look &appearance, Uint64 tick)
+{
+    if (!appearance.Valid()) return false;
+    auto [it, inserted] = source->residents.try_emplace(appearance.ids);
+    if (inserted)
+    {
+        try { it->second = PaintDirection(0, appearance); }
+        catch (const std::exception &e) { SDL_Log("Resident art unavailable: %s", e.what()); }
+    }
+    if (!it->second) return false;
+    const auto &idle = ByFacing[0]->idle;
+    const int column = ColumnAt(idle, tick % idle.milliseconds);
+    constexpr float size = 0.6f;
+    const SDL_FRect src{float(column * CellWidth), 0, float(CellWidth), float(CellHeight)};
+    const SDL_FRect dest{footX - PivotX * size, footY - PivotY * size, CellWidth * size, CellHeight * size};
+    return SDL_RenderTexture(source->renderer, it->second->texture.get(), &src, &dest);
 }
 
 void CharacterFitPreview::Adopt(CharacterFitPreview &preview) noexcept

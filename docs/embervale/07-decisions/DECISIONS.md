@@ -1,5 +1,7 @@
 # Design decisions and architecture decision register
 
+**16 December · District banking.** The owner requested a bank in place of the outdoor chest. The [district implementation and review](../06-development/visual-review-2026-12-16/README.md) put one clickable teller and counter inside the countinghouse using the existing bank session. Elia keeps her conversations outside. The shared station target avoids competing dialogue and storage interactions. The exact art direction and wayfinding still require playtest feedback.
+
 **Purpose:** Preserve why choices were made and distinguish agreed direction from implementation proposals.\
 **Updated:** 22 November 2026; earlier decisions retain their implementation/evidence scope. Use the [ADR template](../08-templates/ADR_TEMPLATE.md) for decisions that need more detail.
 

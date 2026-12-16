@@ -1,5 +1,7 @@
 # Embervale handbook
 
+**16 December** · [Visual review, research, banking and next art passes](06-development/visual-review-2026-12-16/README.md) · [Current district map](../../content/worlds/river-crossing.districts.svg)
+
 [Phase 4 district life and player animation fix](06-development/DISTRICT_LIFE_2026-12-16.md)
 
 [Phase 2 story route and completion evidence](06-development/RIVER_CROSSING_STORY_2026-12-16.md)

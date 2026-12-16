@@ -1,5 +1,7 @@
 # Implementation backlog
 
+[16 December district evidence and next checks](../06-development/visual-review-2026-12-16/README.md) connect ART-001 to ART-003, ART-005 to ART-007, ENG-007, GAME-005, QA-003 and QA-005 to the review scenes. Human acceptance and text scaling remain open. The pilot adds evidence without changing task status.
+
 **11 December 2026** · [Work order](MASTER_ROADMAP.md#16-current-executable-work-order) · [Current evidence](../01-current-state/CURRENT_STATUS.md) · [Machine-readable records](BACKLOG.json)
 
 ## How to use this backlog

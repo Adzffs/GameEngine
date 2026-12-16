@@ -21,6 +21,8 @@ public:
     bool WearsKneePants() const { return look.ids[CharacterAppearance::Length] != 0; }
     const CharacterAppearance &Appearance() const { return look; }
     void Dress(const CharacterAppearance &appearance);
+    // South-facing town residents share the player's layers, never the player's motion or profile.
+    bool DrawResident(float footX, float footY, const CharacterAppearance &look, Uint64 tick);
     void Adopt(CharacterFitPreview &preview) noexcept;
     static bool SupportsFacing(int facing);
     void Draw(float groundX, float groundY, const CharacterPose &pose, float travelled, Uint64 tick);
@@ -35,6 +37,7 @@ private:
         CharacterCell standing;
     };
     std::shared_ptr<Source> source;
+    std::shared_ptr<const Painted> PaintDirection(int facing, const CharacterAppearance &appearance);
     std::array<std::shared_ptr<const Painted>, CharacterFit::ByFacing.size()> layers{};
     CharacterAppearance look;
     float scale;

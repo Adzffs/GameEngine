@@ -119,6 +119,17 @@ int main()
     test.Expect(actor.has_value(), "Ordinary launches load the layered player");
     if (!actor) return test.Finish();
     CharacterFitPreview reference(*actor, 0.6f);
+    const auto look = actor->Appearance();
+    std::set<std::uint64_t> residents;
+    for (int shirt : {1,2,3,4})
+    {
+        SDL_SetRenderDrawColor(renderer,30,40,50,255);
+        SDL_RenderClear(renderer);
+        test.Expect(actor->DrawResident(80,88,{{2,1,4,shirt,1,0}},0), "Town clothing renders");
+        residents.insert(Capture(test,renderer));
+    }
+    test.Expect(residents.size() == 4 && actor->Appearance() == look,
+        "Distinct resident palettes leave the player appearance unchanged");
     std::set<std::uint64_t> idleDirections;
     for (int facing = 0; facing < 8; ++facing)
     {

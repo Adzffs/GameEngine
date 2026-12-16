@@ -1,5 +1,7 @@
 # River Crossing districts · Phase 3
 
+Historical layout. The [later district visual build](visual-review-2026-12-16/README.md) moves banking indoors, repositions both forge services and revises paths and the quarry. See the [updated map](../../../content/worlds/river-crossing.districts.svg) when testing the current package.
+
 Start in an empty slot in the separate Phase 3 Windows folder. Choose **Try without saving** for a temporary character. Keep the earlier playtest folder and saves intact. The new map changes terrain under some old positions, and migrating a character between maps has not been tested.
 
 ## Finding your way

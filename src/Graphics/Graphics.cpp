@@ -1,6 +1,7 @@
 #include "Graphics.h"
 #include "DistrictSprites.h"
 #include "DistrictLife.h"
+#include "RiverHud.h"
 #include <iostream>
 #include "../World/Map.h"
 #include "../World/World.h"
@@ -30,7 +31,7 @@
 
 namespace
 {
-    constexpr SDL_FRect TutorialPanel{18.0f, 78.0f, 560.0f, 104.0f};
+    constexpr SDL_FRect TutorialPanel = RiverHud::objective;
     std::vector<std::string> WrapGuideLines(const std::vector<std::string> &lines, std::size_t width)
     {
         std::vector<std::string> wrapped;
@@ -1301,40 +1302,43 @@ void Graphics::HandleBankPanelClick(float screenX, float screenY)
 void Graphics::DrawBankPanel()
 {
     const SDL_FRect panel{220.0f, 54.0f, 840.0f, 612.0f};
-    SDL_SetRenderDrawColor(renderer, 28, 25, 20, 250);
-    SDL_RenderFillRect(renderer, &panel);
-    SDL_SetRenderDrawColor(renderer, 196, 166, 92, 255);
-    SDL_RenderRect(renderer, &panel);
-    SDL_SetRenderDrawColor(renderer, 255, 242, 205, 255);
-    SDL_RenderDebugText(renderer, panel.x + 20.0f, panel.y + 20.0f, "BANK");
-    SDL_RenderDebugText(renderer, panel.x + 470.0f, panel.y + 112.0f, "INVENTORY");
-    const std::string search = "SEARCH: " + (bankSearch.empty() ? std::string("type to filter") : bankSearch);
-    SDL_RenderDebugText(renderer, panel.x + 280.0f, panel.y + 72.0f, search.c_str());
-    SDL_SetRenderDrawColor(renderer, 205, 205, 190, 255);
-    SDL_RenderDebugText(renderer, panel.x + 280.0f, panel.y + 94.0f,
-        "Type to filter | Backspace: delete | Esc: close");
+    using namespace RiverHud;
+    Frame(renderer,panel);
+    Icon(renderer,241,70,8);
+    Text(renderer,276,75,"River Crossing Bank",gold);
+    Box(renderer,240,104,796,2,edge);
+    Text(renderer,240,169,"Vault  /  Withdraw",gold);
+    Text(renderer,690,169,"Bag  /  Deposit",mint);
+    Box(renderer,490,118,326,28,ink);
+    const std::string search = bankSearch.empty() ? "Type to search" : bankSearch;
+    Text(renderer,500,125,search,bankSearch.empty() ? mint : ivory);
+    Text(renderer,500,150,"Backspace to edit    Esc to close",mint,1);
     const std::array<const char *, 4> labels{"1", "5", "10", "ALL"};
     const std::array<int, 4> quantities{1, 5, 10, -1};
     for (std::size_t index = 0; index < labels.size(); ++index)
     {
         const SDL_FRect button{panel.x + 20.0f + index * 58.0f,
             panel.y + 64.0f, 50.0f, 28.0f};
-        SDL_SetRenderDrawColor(renderer,
-            bankQuantityMode == quantities[index] ? 105 : 58,
-            bankQuantityMode == quantities[index] ? 88 : 55, 45, 255);
-        SDL_RenderFillRect(renderer, &button);
-        SDL_SetRenderDrawColor(renderer, 200, 174, 110, 255);
-        SDL_RenderRect(renderer, &button);
-        SDL_RenderDebugText(renderer, button.x + 16.0f, button.y + 10.0f, labels[index]);
+        const bool chosen = bankQuantityMode == quantities[index];
+        Frame(renderer,button,chosen);
+        Text(renderer,button.x+26-6*std::string_view(labels[index]).size(),button.y+7,labels[index],
+            chosen ? gold : ivory);
     }
     const SDL_FRect depositAll{panel.x + 610.0f, panel.y + 64.0f, 190.0f, 28.0f};
     const SDL_FRect close{panel.x + panel.w - 82.0f, panel.y + 14.0f, 64.0f, 28.0f};
-    SDL_SetRenderDrawColor(renderer, 64, 86, 58, 255);
-    SDL_RenderFillRect(renderer, &depositAll);
-    SDL_SetRenderDrawColor(renderer, 200, 174, 110, 255);
-    SDL_RenderRect(renderer, &depositAll); SDL_RenderRect(renderer, &close);
-    SDL_RenderDebugText(renderer, depositAll.x + 35.0f, depositAll.y + 10.0f, "DEPOSIT INVENTORY");
-    SDL_RenderDebugText(renderer, close.x + 12.0f, close.y + 10.0f, "CLOSE");
+    Frame(renderer,depositAll,true);
+    Frame(renderer,close);
+    Text(renderer,depositAll.x+28,depositAll.y+7,"Deposit bag");
+    Text(renderer,close.x+15,close.y+7,"Esc");
+    Box(renderer,660,166,2,468,edge);
+    Box(renderer,688,418,326,2,edge);
+    Text(renderer,690,446,"Banking",gold);
+    Text(renderer,690,474,"Choose an amount.");
+    Text(renderer,690,496,"Select a vault item to");
+    Text(renderer,690,518,"withdraw or a bag item");
+    Text(renderer,690,540,"to deposit.");
+    Text(renderer,690,576,"Deposit bag moves all",mint);
+    Text(renderer,690,598,"eligible items.",mint);
 
     std::vector<BankEntry> filtered;
     std::string query = bankSearch;
@@ -1359,6 +1363,11 @@ void Graphics::DrawBankPanel()
             SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
             SDL_RenderDebugText(renderer, slot.x + 3.0f, slot.y + 29.0f, text.c_str()); }
     };
+    if (filtered.empty())
+    {
+        Icon(renderer,413,291,8);
+        Text(renderer,308,330,bankSearch.empty() ? "Your vault is empty" : "No matching items",mint);
+    }
     for (std::size_t index = 0; index < filtered.size(); ++index)
         drawItem(filtered[index].itemType,
             SDL_FRect{panel.x + 20.0f + (index % 8) * 50.0f,
@@ -1422,8 +1431,6 @@ void Graphics::DrawActionProgress(
     constexpr float panelWidth = 320.0f;
     constexpr float panelHeight = 42.0f;
     constexpr float barPadding = 10.0f;
-    constexpr float barHeight = 10.0f;
-
     const float panelX =
         (static_cast<float>(WindowWidth) -
          panelWidth) /
@@ -1434,78 +1441,11 @@ void Graphics::DrawActionProgress(
         panelHeight -
         18.0f;
 
-    SDL_FRect panel{panelX, panelY, panelWidth, panelHeight};
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        25,
-        25,
-        25,
-        235);
-
-    SDL_RenderFillRect(renderer, &panel);
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        180,
-        180,
-        180,
-        255);
-
-    SDL_RenderRect(renderer, &panel);
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        255,
-        255,
-        255,
-        255);
-
-    SDL_RenderDebugText(
-        renderer,
-        panelX + barPadding,
-        panelY + 7.0f,
-        activeAction->GetName().c_str());
-
-    SDL_FRect barBackground{
-        panelX + barPadding,
-        panelY + 25.0f,
-        panelWidth - barPadding * 2.0f,
-        barHeight};
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        65,
-        65,
-        65,
-        255);
-
-    SDL_RenderFillRect(renderer, &barBackground);
-
-    SDL_FRect barFill{
-        barBackground.x,
-        barBackground.y,
-        barBackground.w *
-            activeAction->GetProgress(),
-        barBackground.h};
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        80,
-        190,
-        90,
-        255);
-
-    SDL_RenderFillRect(renderer, &barFill);
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        210,
-        210,
-        210,
-        255);
-
-    SDL_RenderRect(renderer, &barBackground);
+    RiverHud::Frame(renderer,{panelX,panelY,panelWidth,panelHeight});
+    const std::string action = activeAction->GetName();
+    RiverHud::Text(renderer,panelX+barPadding,panelY+7,action,RiverHud::ivory,action.size() > 25 ? 1 : 2);
+    RiverHud::Meter(renderer,panelX+barPadding,panelY+24,panelWidth-2*barPadding,
+        activeAction->GetProgress(),0x408c77,0x96ddad);
 }
 
 bool Graphics::HandleSidePanelClick(
@@ -2857,28 +2797,13 @@ void Graphics::DrawMinimap(
     constexpr int columns = 30;
     constexpr int rows = 22;
     constexpr float minimapTileSize = 7.0f;
-    constexpr SDL_FRect panel{1030.0f, 18.0f, 230.0f, 188.0f};
-    constexpr SDL_FRect mapBounds{1040.0f, 42.0f, 210.0f, 154.0f};
-    minimapOriginX = std::clamp(
-        playerX - columns / 2,
-        0,
-        std::max(0, map.GetWidth() - columns));
-    minimapOriginY = std::clamp(
-        playerY - rows / 2,
-        0,
-        std::max(0, map.GetHeight() - rows));
-    minimapOriginX = std::clamp(playerX - columns / 2, 0,
-        std::max(0, map.GetWidth() - columns));
-    minimapOriginY = std::clamp(playerY - rows / 2, 0,
-        std::max(0, map.GetHeight() - rows));
-
-    SDL_SetRenderDrawColor(renderer, 17, 21, 23, 238);
-    SDL_RenderFillRect(renderer, &panel);
-    SDL_SetRenderDrawColor(renderer, 164, 139, 87, 255);
-    SDL_RenderRect(renderer, &panel);
-    SDL_SetRenderDrawColor(renderer, 235, 225, 202, 255);
-    SDL_RenderDebugText(renderer, panel.x + 10.0f, panel.y + 10.0f,
-        "AREA MAP - CLICK TO WALK");
+    constexpr SDL_FRect mapBounds = RiverHud::mapArea;
+    minimapOriginX = std::clamp(playerX - columns / 2, 0, std::max(0, map.GetWidth() - columns));
+    minimapOriginY = std::clamp(playerY - rows / 2, 0, std::max(0, map.GetHeight() - rows));
+    RiverHud::Frame(renderer,RiverHud::chart);
+    RiverHud::Text(renderer,1043,23,"Area map",RiverHud::gold);
+    RiverHud::Text(renderer,1156,27,"Click to walk",RiverHud::mint,1);
+    RiverHud::Icon(renderer,1232,19,9);
 
     for (int localY = 0; localY < rows; ++localY)
     {
@@ -3044,7 +2969,7 @@ Graphics::WorldHoverTarget Graphics::PickSpriteObject(float worldX, float worldY
         {
             const bool furnace = it->stationType == StationType::FURNACE, bank = it->stationType == StationType::BANK;
             return {WorldHoverTargetType::STATION, it->id, bounds,
-                furnace ? "Furnace" : (bank ? "Bank chest" : "Crafting table"),
+                furnace ? "Furnace" : (bank ? "Bank counter" : "Crafting table"),
                 furnace ? "Smelt" : (bank ? "Bank" : "Craft")};
         }
         return {WorldHoverTargetType::RESOURCE, it->id, bounds,
@@ -3661,7 +3586,7 @@ Graphics::WorldHoverTarget Graphics::ResolveWorldHoverTarget(
             const bool furnace = station.GetStationType() == StationType::FURNACE;
             const bool bank = station.GetStationType() == StationType::BANK;
             return {WorldHoverTargetType::STATION, station.GetID(), bounds,
-                furnace ? "Furnace" : (bank ? "Bank chest" : "Crafting table"),
+                furnace ? "Furnace" : (bank ? "Bank counter" : "Crafting table"),
                 furnace ? "Smelt" : (bank ? "Bank" : "Craft")};
         }
     }
@@ -3917,6 +3842,27 @@ void Graphics::DrawNpc(const Entity &value)
         npc->GetNpcType() == NpcType::DEVELOPMENT_GUIDE;
     if (isMara && worldArtEnabled && forestSprites.DrawMara(
             npc->GetPosition().GetX(), npc->GetPosition().GetY(), SceneryTick())) return;
+#ifdef EMBERVALE_CHARACTER_FIT
+    if (worldArtEnabled && characterFit && npc)
+    {
+        std::optional<CharacterAppearance> look;
+        switch (npc->GetNpcType())
+        {
+        case NpcType::ELIA_REED: look = CharacterAppearance{{1,2,0,2,3,0}}; break;
+        case NpcType::NESSA_THORNE: look = CharacterAppearance{{2,2,2,0,2,1}}; break;
+        case NpcType::TORREN_ASH: look = CharacterAppearance{{3,1,1,1,0,0}}; break;
+        case NpcType::BRANN_DEEPWELL: look = CharacterAppearance{{0,1,4,3,1,0}}; break;
+        case NpcType::SERA_FLINT: look = CharacterAppearance{{4,2,3,4,1,0}}; break;
+        default: break;
+        }
+        if (look)
+        {
+            const float x = npcRectangle.x + 11, y = npcRectangle.y + 19;
+            forestSprites.DrawCharacterShadow(x,y);
+            if (characterFit->DrawResident(x,y,*look,SceneryTick() + 433u * unsigned(npc->GetNpcType()))) return;
+        }
+    }
+#endif
     if (worldArtEnabled && npc && DistrictSprites::Villager(renderer, npcRectangle, npc->GetNpcType(), SceneryTick())) return;
     const bool isTorren = npc != nullptr &&
         npc->GetNpcType() == NpcType::TORREN_ASH;
@@ -4178,36 +4124,16 @@ void Graphics::DrawCombatTargetPanel(
     const bool aggressive = displayed->HasAggressionDefinition();
     const bool incoming =
         displayed->GetAggressionTargetEntityID() == localPlayerID;
-    const SDL_FRect panel{300.0f, 18.0f, 360.0f, 60.0f};
-    SDL_SetRenderDrawColor(renderer, 20, 24, 28, 235);
-    SDL_RenderFillRect(renderer, &panel);
-    SDL_SetRenderDrawColor(renderer,
-        incoming ? 235 : 220,
-        incoming ? 80 : 178,
-        incoming ? 65 : 75,
-        255);
-    SDL_RenderRect(renderer, &panel);
+    const SDL_FRect panel{304,18,360,60};
+    RiverHud::Frame(renderer,panel);
     const std::string name = displayed->GetIntroductoryOwnerID() ? "Practice Mossling" :
         definition == nullptr ? "Enemy" : definition->name;
-    const std::string heading = name + "  Lv " + std::to_string(level) +
-        "  " + (aggressive ? "AGGRESSIVE" : "PASSIVE");
-    SDL_RenderDebugText(renderer, panel.x + 12.0f, panel.y + 12.0f,
-        heading.c_str());
-    const SDL_FRect healthBackground{
-        panel.x + 12.0f, panel.y + 36.0f, panel.w - 24.0f, 12.0f};
-    SDL_SetRenderDrawColor(renderer, 53, 35, 38, 255);
-    SDL_RenderFillRect(renderer, &healthBackground);
-    SDL_FRect healthFill = healthBackground;
-    healthFill.w *= CalculateHealthRatio(
-        displayed->GetCurrentHealth(), displayed->GetMaximumHealth());
-    SDL_SetRenderDrawColor(renderer, 190, 58, 65, 255);
-    SDL_RenderFillRect(renderer, &healthFill);
-    if (incoming)
-    {
-        SDL_SetRenderDrawColor(renderer, 255, 225, 185, 255);
-        SDL_RenderDebugText(renderer, panel.x + panel.w - 96.0f,
-            panel.y + 12.0f, "INCOMING!");
-    }
+    const auto heading = name + "  Lv " + std::to_string(level);
+    RiverHud::Text(renderer,317,29,heading,RiverHud::ivory,heading.size() > 22 ? 1 : 2);
+    RiverHud::Text(renderer,588,33,incoming ? "Incoming!" : aggressive ? "Aggressive" : "Passive",
+        incoming ? 0xff996e : RiverHud::gold,1);
+    RiverHud::Meter(renderer,317,52,334,CalculateHealthRatio(displayed->GetCurrentHealth(),
+        displayed->GetMaximumHealth()),0xb63b40,0xf78c63);
 }
 
 void Graphics::DrawMonsterHealthBars(
@@ -4411,7 +4337,22 @@ void Graphics::DrawStations(
 
 void Graphics::DrawStation(const CraftingStation &station)
 {
-    if (worldArtEnabled && forestSprites.DrawStation(station.GetStationType(), station.GetX(), station.GetY())) return;
+    if (station.GetStationType() == StationType::BANK)
+    {
+        const float x = station.GetX() * TileSize + 16, y = station.GetY() * TileSize + 24;
+        bool staffed = false;
+#ifdef EMBERVALE_CHARACTER_FIT
+        if (worldArtEnabled && characterFit)
+            staffed = characterFit->DrawResident(x,y+1,CharacterAppearance{{2,1,4,2,1,0}},SceneryTick());
+#endif
+        DistrictLife::Counter(renderer,x,y,staffed);
+        return;
+    }
+    if (worldArtEnabled)
+    {
+        forestSprites.DrawCharacterShadow(station.GetX()*TileSize+16, station.GetY()*TileSize+24);
+        if (forestSprites.DrawStation(station.GetStationType(), station.GetX(), station.GetY())) return;
+    }
     float tileX =
         static_cast<float>(
             station.GetX() * TileSize);
@@ -4531,22 +4472,7 @@ void Graphics::DrawStation(const CraftingStation &station)
         break;
     }
 
-    case StationType::BANK:
-    {
-        SDL_SetRenderDrawColor(renderer, 94, 62, 32, 255);
-        SDL_FRect chest{tileX + 3.0f, tileY + 10.0f,
-            TileSize - 6.0f, TileSize - 13.0f};
-        SDL_RenderFillRect(renderer, &chest);
-        SDL_SetRenderDrawColor(renderer, 210, 171, 67, 255);
-        SDL_RenderRect(renderer, &chest);
-        SDL_FRect band{tileX + 3.0f, tileY + 16.0f,
-            TileSize - 6.0f, 4.0f};
-        SDL_RenderFillRect(renderer, &band);
-        SDL_FRect lock{tileX + 14.0f, tileY + 17.0f, 5.0f, 7.0f};
-        SDL_RenderFillRect(renderer, &lock);
-        break;
-    }
-
+    case StationType::BANK: // Handled above in both rendering modes.
     case StationType::NONE:
     default:
         break;
@@ -4906,8 +4832,8 @@ Graphics::SidePanelLayout Graphics::GetSidePanelLayout() const
     constexpr float panelHeight = 348.0f;
     constexpr float panelMargin = 20.0f;
     constexpr float contentInset = 10.0f;
-    constexpr float tabWidth = 45.0f;
-    constexpr float tabHeight = 30.0f;
+    constexpr float tabWidth = 53.0f;
+    constexpr float tabHeight = 48.0f;
     constexpr float tabGap = 2.0f;
     constexpr float tabOffset = 4.0f;
 
@@ -4942,16 +4868,9 @@ SDL_FRect Graphics::GetSidePanelRectangle() const
 void Graphics::DrawSidePanelFrame(const char *title, float headingYOffset)
 {
     const SidePanelLayout layout = GetSidePanelLayout();
-    SDL_SetRenderDrawColor(renderer, 24, 27, 31, 245);
-    SDL_RenderFillRect(renderer, &layout.panelBounds);
-    SDL_SetRenderDrawColor(renderer, 164, 139, 87, 255);
-    SDL_RenderRect(renderer, &layout.panelBounds);
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    SDL_RenderDebugText(
-        renderer,
-        layout.contentBounds.x,
-        layout.panelBounds.y + headingYOffset,
-        title);
+    RiverHud::Frame(renderer,layout.panelBounds);
+    RiverHud::Text(renderer,layout.contentBounds.x+3,layout.panelBounds.y+headingYOffset,
+        title,RiverHud::gold,std::string_view(title).size() > 25 ? 1 : 2);
 }
 
 void Graphics::DrawSkills(const Player &player)
@@ -5279,134 +5198,56 @@ void Graphics::DrawSidePanelTabs()
         SidePanelTab::SETTINGS};
 
     const std::array<const char *, 6> labels{
-        "SKILL",
-        "QUEST",
-        "BAG",
-        "GEAR",
-        "BOOK",
-        "SET"};
-
-    for (std::size_t tabIndex = 0;
-         tabIndex < tabs.size();
-         tabIndex++)
+        "Skills", "Quests", "Bag", "Gear", "Book", "Options"};
+    for (std::size_t i = 0; i < tabs.size(); ++i)
     {
-        const SDL_FRect &tabRectangle = layout.tabBounds[tabIndex];
-
-        if (sidePanelOpen && selectedTab == tabs[tabIndex])
-        {
-            SDL_SetRenderDrawColor(
-                renderer,
-                146,
-                104,
-                48,
-                255);
-        }
-        else
-        {
-            SDL_SetRenderDrawColor(
-                renderer,
-                35,
-                39,
-                44,
-                255);
-        }
-
-        SDL_RenderFillRect(
-            renderer,
-            &tabRectangle);
-
-        SDL_SetRenderDrawColor(
-            renderer,
-            164,
-            139,
-            87,
-            255);
-
-        SDL_RenderRect(
-            renderer,
-            &tabRectangle);
-
-        SDL_SetRenderDrawColor(
-            renderer,
-            255,
-            255,
-            255,
-            255);
-
-        SDL_RenderDebugText(
-            renderer,
-            tabRectangle.x + 3.0f,
-            tabRectangle.y + 11.0f,
-            labels[tabIndex]);
+        const auto &b = layout.tabBounds[i];
+        const bool selected = sidePanelOpen && selectedTab == tabs[i];
+        RiverHud::Frame(renderer,b,selected || IsPointInsideRectangle(mouseX, mouseY, b));
+        RiverHud::Icon(renderer,b.x+15,b.y+7,static_cast<int>(i));
+        const std::string_view caption = labels[i];
+        RiverHud::Text(renderer,b.x+27-3*caption.size(),b.y+33,caption,selected ? RiverHud::gold : RiverHud::ivory,1);
     }
 }
 
 void Graphics::DrawWorldHud(const Player &player,
     const StarterJourney::Guidance &guidance, const std::string &destination)
 {
-    const float healthRatio = CalculateHealthRatio(
-        player.GetCurrentHealth(), player.GetMaximumHealth());
-    const std::string hp = "HP " + std::to_string(player.GetCurrentHealth()) +
-        "/" + std::to_string(player.GetMaximumHealth());
-    // SDL debug text uses eight-pixel cells at the default render scale.
-    const float panelWidth = std::max(190.0f, 125.0f + 8.0f * static_cast<float>(hp.size()) + 12.0f);
-    const SDL_FRect panel{18.0f, 18.0f, panelWidth, 52.0f};
-    SDL_SetRenderDrawColor(renderer, 20, 24, 28, 225);
-    SDL_RenderFillRect(renderer, &panel);
-    SDL_SetRenderDrawColor(renderer, 164, 139, 87, 255);
-    SDL_RenderRect(renderer, &panel);
+    using namespace RiverHud;
+    Frame(renderer, vitals);
+    Icon(renderer,28,25,6);
+    Icon(renderer,28,49,7);
+    const auto hp = std::to_string(player.GetCurrentHealth()) + "/" + std::to_string(player.GetMaximumHealth());
+    const auto stamina = std::to_string(player.GetRunStamina()) + "%";
+    const float ratio = CalculateHealthRatio(player.GetCurrentHealth(), player.GetMaximumHealth());
+    Meter(renderer,57,30,109,ratio,ratio < .3f ? 0xe33a38 : 0xb63b40,0xf78c63);
+    Meter(renderer,57,54,109,player.GetRunStamina()/100.f,0x408c77,0x96ddad);
+    Text(renderer,176,29,hp,ivory,hp.size() <= 9 ? 2 : 1);
+    Text(renderer,176,53,player.IsRunningEnabled() ? "RUN" : "WALK",mint);
+    Text(renderer,232,53,stamina,mint);
 
-    SDL_SetRenderDrawColor(renderer, 235, 225, 202, 255);
-    const SDL_FRect barBackground{30.0f, 31.0f, 105.0f, 8.0f};
-    SDL_SetRenderDrawColor(renderer, 45, 31, 34, 255);
-    SDL_RenderFillRect(renderer, &barBackground);
-    SDL_FRect barFill = barBackground;
-    barFill.w *= healthRatio;
-    SDL_SetRenderDrawColor(renderer,
-        healthRatio < 0.30f ? 220 : 174,
-        healthRatio < 0.30f ? 55 : 57,
-        healthRatio < 0.30f ? 45 : 63, 255);
-    SDL_RenderFillRect(renderer, &barFill);
-    SDL_SetRenderDrawColor(renderer, 235, 225, 202, 255);
-    SDL_RenderDebugText(renderer, 143.0f, 30.0f, hp.c_str());
-
-    const std::string run = std::string(player.IsRunningEnabled() ? "RUN " : "WALK ") +
-        std::to_string(player.GetRunStamina()) + "%  [R]";
-    SDL_SetRenderDrawColor(renderer,
-        player.IsRunningEnabled() ? 126 : 180,
-        player.IsRunningEnabled() ? 210 : 180,
-        player.IsRunningEnabled() ? 120 : 180,
-        255);
-    SDL_RenderDebugText(renderer, 30.0f, 48.0f, run.c_str());
-
-    if (!player.GetTutorialState().IsCompleted() || guidance.questId != QuestId::NONE)
+    if (displayedJourneyActive)
     {
-        const int step = static_cast<int>(player.GetTutorialState().GetStep());
-        const SDL_FRect objectivePanel = TutorialPanel;
-        SDL_SetRenderDrawColor(renderer, 20, 24, 28, 220);
-        SDL_RenderFillRect(renderer, &objectivePanel);
-        SDL_SetRenderDrawColor(renderer, 190, 151, 78, 255);
-        SDL_RenderRect(renderer, &objectivePanel);
-        SDL_SetRenderDrawColor(renderer, 250, 226, 170, 255);
-        const std::string heading = player.GetTutorialState().IsCompleted() ? "NEXT QUEST  [H / CLICK: DETAILS]" :
-            "NEXT STEP " + std::to_string(step + 1) + "/10  [H / CLICK: PLAN]";
-        SDL_RenderDebugText(renderer, 30.0f, 90.0f, heading.c_str());
-        if (!player.GetTutorialState().IsCompleted())
+        Frame(renderer,TutorialPanel);
+        const std::string stage = player.GetTutorialState().IsCompleted() ? "Quest" :
+            "Step " + std::to_string(static_cast<int>(player.GetTutorialState().GetStep()) + 1) + "/10";
+        Text(renderer,32,96,stage,gold);
+        Text(renderer,272,96,"[H] Plan",mint);
+        const bool arrival = !player.GetTutorialState().IsCompleted() &&
+            static_cast<int>(player.GetTutorialState().GetStep()) == 0;
+        auto lines = WrapGuideLines({arrival ? "Right-click Mara to talk" : guidance.objective}, 28);
+        if (lines.size() == 1)
         {
-            SDL_SetRenderDrawColor(renderer, 151, 223, 195, 255);
-            SDL_RenderDebugText(renderer, 321.0f, 90.0f, guidance.basicQuests.c_str());
+            Text(renderer,32,120,lines.front());
+            const auto hint = destination.substr(0, destination.find(" |"));
+            if (!hint.empty() && hint.size() < 56) Text(renderer,32,138,hint,mint,1);
         }
-        SDL_SetRenderDrawColor(renderer, 235, 225, 202, 255);
-        SDL_RenderDebugText(renderer, 30.0f, 108.0f, guidance.objective.c_str());
-        SDL_RenderDebugText(renderer, 30.0f, 126.0f, guidance.progress.c_str());
-        SDL_RenderDebugText(renderer, 30.0f, 144.0f, guidance.instruction.c_str());
-        SDL_SetRenderDrawColor(renderer, 150, 205, 220, 255);
-        SDL_RenderDebugText(renderer, 30.0f, 162.0f, destination.c_str());
+        else if (lines.size() >= 2)
+        {
+            Text(renderer,32,115,lines[0]);
+            Text(renderer,32,132,lines.size() == 2 ? lines[1] : lines[1].substr(0,25) + "...");
+        }
     }
-
-    SDL_SetRenderDrawColor(renderer, 235, 225, 202, 220);
-    SDL_RenderDebugText(renderer, 18.0f, WindowHeight - 20.0f,
-                        "Click to move/interact   H: Guide   Esc: Close");
 }
 
 void Graphics::DrawGameGuide(const StarterJourney::Guidance &guidance, const std::string &destination,
@@ -5420,14 +5261,10 @@ void Graphics::DrawGameGuide(const StarterJourney::Guidance &guidance, const std
     SDL_RenderFillRect(renderer, &shade);
 
     const SDL_FRect panel{310.0f, 126.0f, 660.0f, 458.0f};
-    SDL_SetRenderDrawColor(renderer, 25, 29, 32, 252);
-    SDL_RenderFillRect(renderer, &panel);
-    SDL_SetRenderDrawColor(renderer, 190, 151, 78, 255);
-    SDL_RenderRect(renderer, &panel);
-
-    SDL_SetRenderDrawColor(renderer, 250, 226, 170, 255);
-    SDL_RenderDebugText(renderer, 350.0f, 160.0f,
-                        guidance.questId != QuestId::NONE ? "YOUR NEXT QUEST" : "WELCOME TO EMBERVALE");
+    RiverHud::Frame(renderer,panel);
+    RiverHud::Text(renderer,350,154,guidance.questId != QuestId::NONE ?
+        "Your next quest" : "Welcome to Embervale",RiverHud::gold);
+    RiverHud::Text(renderer,350,177,"Click to move    Right-click to interact    R to run    Esc to close",RiverHud::mint,1);
     SDL_SetRenderDrawColor(renderer, 225, 225, 215, 255);
     if (guidance.questId != QuestId::NONE)
     {
@@ -5526,39 +5363,7 @@ void Graphics::DrawAxeIcon(
         return;
     }
 
-    SDL_FRect handleRectangle{
-        x + size * 0.45f,
-        y + size * 0.20f,
-        size * 0.14f,
-        size * 0.62f};
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        130,
-        80,
-        35,
-        255);
-
-    SDL_RenderFillRect(
-        renderer,
-        &handleRectangle);
-
-    SDL_FRect axeHeadRectangle{
-        x + size * 0.24f,
-        y + size * 0.16f,
-        size * 0.54f,
-        size * 0.25f};
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        headRed,
-        headGreen,
-        headBlue,
-        255);
-
-    SDL_RenderFillRect(
-        renderer,
-        &axeHeadRectangle);
+    RiverHud::Tool(renderer,x,y,size,unsigned((headRed << 16) | (headGreen << 8) | headBlue),false);
 }
 
 void Graphics::DrawMeleeGearIcon(
@@ -5720,39 +5525,7 @@ void Graphics::DrawPickaxeIcon(
         return;
     }
 
-    SDL_FRect handleRectangle{
-        x + size * 0.46f,
-        y + size * 0.24f,
-        size * 0.12f,
-        size * 0.60f};
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        130,
-        80,
-        35,
-        255);
-
-    SDL_RenderFillRect(
-        renderer,
-        &handleRectangle);
-
-    SDL_FRect pickaxeHeadRectangle{
-        x + size * 0.16f,
-        y + size * 0.16f,
-        size * 0.68f,
-        size * 0.18f};
-
-    SDL_SetRenderDrawColor(
-        renderer,
-        headRed,
-        headGreen,
-        headBlue,
-        255);
-
-    SDL_RenderFillRect(
-        renderer,
-        &pickaxeHeadRectangle);
+    RiverHud::Tool(renderer,x,y,size,unsigned((headRed << 16) | (headGreen << 8) | headBlue),true);
 }
 
 void Graphics::DrawBarIcon(
@@ -6408,7 +6181,7 @@ void Graphics::DrawEquipment(
     SDL_SetRenderDrawColor(renderer,
         hasWeapon ? 120 : 225, hasWeapon ? 210 : 105, 90, 255);
     SDL_RenderDebugText(renderer, summaryX, panelY + 154.0f,
-        hasWeapon ? "Weapon: READY" : "Weapon: MISSING");
+        hasWeapon ? "Weapon ready" : "No weapon");
     SDL_SetRenderDrawColor(renderer,
         foodCount > 0 ? 120 : 225, foodCount > 0 ? 210 : 150, 90, 255);
     const std::string food = "Food: " + std::to_string(foodCount);
@@ -6805,16 +6578,11 @@ void Graphics::DrawQuestRows(const std::vector<QuestPresentation> &quests)
         SDL_SetRenderDrawColor(renderer, 255, 215, 100, 255);
         SDL_RenderDebugText(renderer, row.titlePosition.x, row.titlePosition.y,
             quest.title.c_str());
-        const std::string state = GetQuestStateLabel(quest.state) + " | " +
-            GetQuestCategoryLabel(quest.category) + " | " +
-            GetQuestRewardLabel(quest);
-        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-        SDL_RenderDebugText(renderer, row.statePosition.x, row.statePosition.y,
-            state.c_str());
+        const std::string state = GetQuestStateLabel(quest.state) + " / " +
+            GetQuestCategoryLabel(quest.category) + " / " + GetQuestRewardLabel(quest);
+        RiverHud::Text(renderer,row.statePosition.x,row.statePosition.y,state,RiverHud::mint,1);
         const std::string progress = GetQuestProgressLabel(quest);
-        SDL_RenderDebugText(renderer, row.progressPosition.x,
-            row.progressPosition.y,
-            progress.c_str());
+        RiverHud::Text(renderer,row.progressPosition.x,row.progressPosition.y,progress,RiverHud::ivory,1);
     }
     SDL_SetRenderClipRect(renderer, nullptr);
     if (hovered != nullptr && !stationMenuOpen && !gameGuideVisible &&
@@ -6928,7 +6696,9 @@ void Graphics::Render(
     auto tutorialGuidance = StarterJourney::Describe(player,
         craftingSessionSnapshot ? &*craftingSessionSnapshot : nullptr, {recoveryPile, &groundItems});
     const auto *practice = StarterJourney::SelectPracticeTarget(tutorialGuidance, player, entities);
-    displayedJourneyActive = !player.GetTutorialState().IsCompleted() || tutorialGuidance.questId != QuestId::NONE;
+    displayedJourneyActive = (!player.GetTutorialState().IsCompleted() || tutorialGuidance.questId != QuestId::NONE) &&
+        !gameGuideVisible && !stationMenuOpen && !dialoguePresentationState.IsOpen() &&
+        !shopPresentationState.IsOpen() && deathRecoveryTicksRemaining < 0 && selectedCombatTargetID < 0;
     recipeActionActive =
         activeAction != nullptr &&
         activeAction->GetType() == ActionType::RECIPE;
@@ -6991,15 +6761,20 @@ void Graphics::Render(
     SDL_SetRenderClipRect(renderer, nullptr);
     const auto tutorialDestination = TutorialDestination(tutorialGuidance,
         player, entities, resources, stations, false, practice);
-    DrawWorldHud(player, tutorialGuidance, tutorialDestination);
+    if (!stationMenuOpen && !gameGuideVisible && !shopPresentationState.IsOpen())
+        DrawWorldHud(player, tutorialGuidance, tutorialDestination);
     DrawCombatTargetPanel(
         entities, selectedCombatTargetID, player.GetID());
     DrawProgressionFeedback();
-    DrawMinimap(map, entities, resources, stations, playerX, playerY,
-        recoveryPileX, recoveryPileY);
-    DrawSidePanelTabs();
+    if (!stationMenuOpen && !shopPresentationState.IsOpen() && !dialoguePresentationState.IsOpen() &&
+        !gameGuideVisible && deathRecoveryTicksRemaining < 0)
+    {
+        DrawMinimap(map, entities, resources, stations, playerX, playerY, recoveryPileX, recoveryPileY);
+        DrawSidePanelTabs();
+    }
 
-    if (sidePanelOpen) switch (selectedTab)
+    if (sidePanelOpen && !stationMenuOpen && !gameGuideVisible &&
+        !shopPresentationState.IsOpen() && !dialoguePresentationState.IsOpen()) switch (selectedTab)
     {
     case SidePanelTab::INVENTORY:
         DrawInventory(inventory, &equipment, &player);

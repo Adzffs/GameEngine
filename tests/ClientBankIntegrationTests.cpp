@@ -1,5 +1,6 @@
 #include "TestSupport.h"
 #include "../src/Core/Engine.h"
+#include "../src/Content/Import/StarterWorldRuntimeInput.h"
 #include "../src/Player/Player.h"
 #include <variant>
 
@@ -49,10 +50,12 @@ namespace
     }
 }
 
-int main()
+int main(int argc, char **argv)
 {
     TestContext test;
     EngineConfiguration configuration;
+    if (argc == 2)
+        configuration.starterWorldSnapshot = StarterWorldImport::LoadFile(argv[1]);
     configuration.newPlayerMode = PlayerInitializationMode::FRESH_START;
     Engine engine(configuration);
     if (!EngineTestAccess::Initialize(engine))
@@ -64,7 +67,17 @@ int main()
     for (const auto &station : world.GetStations())
         if (station.GetStationType() == StationType::BANK) { bank = &station; break; }
     if (!bank) { test.Expect(false, "Bank exists in the authored fixture"); return test.Finish(); }
-    player.GetPosition().SetPosition(bank->GetX() - 1, bank->GetY());
+    if (argc == 2)
+    {
+        const auto *room = world.GetMap().GetBuildingAt(bank->GetX(),bank->GetY());
+        test.Expect(room && room->id == "building.countinghouse.001" &&
+            bank->GetX() == room->x + room->doorOffset, "Counter faces the bank entrance");
+        if (!room) return test.Finish();
+        for (int y = bank->GetY()+1; y <= room->y+room->height; ++y)
+            test.Expect(world.GetMap().IsValidPosition(bank->GetX(),y), "Clear route from street to counter");
+        player.GetPosition().SetPosition(bank->GetX(),bank->GetY()+1);
+    }
+    else player.GetPosition().SetPosition(bank->GetX() - 1, bank->GetY());
     world.QueueStationInteraction(player.GetID(), bank->GetID());
     world.Update();
     StationType opened = StationType::NONE;

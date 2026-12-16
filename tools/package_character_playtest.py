@@ -158,7 +158,7 @@ def checked_build_assets(build, root, stage=None):
         if data != (root / relative).read_bytes():
             raise RuntimeError(f'Output differs from source: {relative}')
         # The shared build also contains historical atlas fixtures for the art tests.
-        if stage is not None and relative.name not in {'player.png', 'axes.png', 'pickaxes.png', 'equipment.png'}:
+        if stage is not None and relative.name not in {'player.png', 'axes.png', 'pickaxes.png', 'equipment.png', 'bank.png'}:
             # Stage the verified bytes, not a second read of mutable build output.
             target = stage / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -190,17 +190,22 @@ def package(build, prefix, output, districts=False):
             snapshot = json.loads((stage / WORLD).read_text(encoding='utf-8'))
             (stage / 'River Crossing.svg').write_text(
                 render(snapshot, 'River Crossing / Districts'), encoding='utf-8')
-            guide = """River Crossing  /  Phase 4
+            guide = """River Crossing  /  Visual review build
 Extract to a new writable folder. Start in an empty slot for this map.
 Keep earlier saves in their original folder. Open River Crossing.svg
 in a browser for a map with coordinates when you hover over markers.
 
     Red banners     Mara, north of the starting road
-    Blue banners    Elia and the bank, east of Mara
+    Blue banners    Bank entrance (33,25), east of Mara
     Green banners   Nessa, south of Mara near the logging trail
     Purple banners  Sera, across the northern bridge
     Rust banners    Brann, east of the workshop
 
+Walk through the bank doorway, then click the staffed counter (33,21).
+Select a quantity and click a bag item to deposit or a vault item to
+withdraw. Type to search. Esc closes the bank. Elia is outside.
+The furnace (67,49) and workbench (71,49) flank the forge entrance.
+Press H for the full objective, route, material costs and controls.
 Cross the southern bridge from the logging trail to reach the mines.
 The stone rings southeast of the quarry mark dangerous territory.
 

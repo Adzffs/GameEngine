@@ -1,5 +1,9 @@
 # Current project status
 
+**16 December · District visual build** · [Review and follow-up plan](../06-development/visual-review-2026-12-16/README.md) · [Map](../../../content/worlds/river-crossing.districts.svg)
+
+The Windows district package replaces the chest with a staffed indoor bank, relocates both forge stations and updates the ground, villagers and HUD. All 143 CTest entries passed on rerun. Three software captures of each of 21 scenes matched. Five story routes completed. New-player wayfinding, display scaling, native GPU and audio review are still open. Use an empty slot or temporary character in a separate folder. Earlier results below predate this change.
+
 **16 December candidate** · [Current review, test evidence and priorities](../06-development/RIVER_CROSSING_REVIEW_2026-12-16.md). This branch integrates the launcher, starter fixes, Practice Mossling, slot arithmetic checks and historical migrations. The following 11 December assessment is historical.
 
 **11 December 2026** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)

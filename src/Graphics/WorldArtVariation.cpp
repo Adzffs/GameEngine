@@ -181,7 +181,7 @@ void WorldArtVariation::Prepare(Map &world, const std::vector<ResourceNode> &res
             if (waterDepth >= 2) waterMask |= 1 << corner;
         }
         cell.water = waterMask * 3 + static_cast<int>(h % 3);
-        cell.stone = ore[i] <= 5 && settlement[i] > 4 ? 9 + h % 3 :
+        cell.stone = ore[i] <= 8 && settlement[i] > 3 && !world.GetBuildingAt(x,y) ? 9 + h % 3 :
             (settlement[i] < 4 ? 0 : cell.wildness > 0.55f ? 3 : 6) + h % 3;
         const bool land = ground == TileType::GRASS || ground == TileType::DIRT;
         if (land && !world.GetBuildingAt(x, y) && cell.canopy > 0.05f &&

@@ -1,5 +1,7 @@
 # Phase 4 · District life and player consistency
 
+The [later resident and banking report](visual-review-2026-12-16/README.md) supersedes the five villager idle descriptions and texture count below. Keep this record for the original player regression and Phase 4 results.
+
 Baseline [331febb](https://github.com/Adzffs/GameEngine/commit/331febb6dc7d3095dd3c666fcb68b6ceff7e92ae) on the River Crossing playtest branch. Use the [district guide](RIVER_DISTRICTS_2026-12-16.md) for the map and packaging command. Extract the new ZIP into a separate folder. Older packages retain their original executables.
 
 ## Player regression

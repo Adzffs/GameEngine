@@ -46,8 +46,8 @@ class PlaytestPackageAssetsTests(unittest.TestCase):
                              checked_build_assets(self.build, ROOT, stage))
         self.assertEqual(original, (stage / victim).read_bytes())
         self.assertNotEqual(original, (self.build / victim).read_bytes())
-        retired = {p for p in self.expected if p.name in {'player.png', 'axes.png', 'pickaxes.png', 'equipment.png'}}
-        self.assertEqual(len(retired), 7)
+        retired = {p for p in self.expected if p.name in {'player.png', 'axes.png', 'pickaxes.png', 'equipment.png', 'bank.png'}}
+        self.assertEqual(len(retired), 8)
         for relative in retired:
             self.assertFalse((stage / relative).exists())
         for relative in self.expected - retired:

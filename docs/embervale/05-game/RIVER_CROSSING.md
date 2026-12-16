@@ -1,5 +1,7 @@
 # River Crossing: geography and settlement blockout
 
+**Use the [district map](../../../content/worlds/river-crossing.districts.svg) for the latest district package.** Its [bank and forge route](../06-development/visual-review-2026-12-16/README.md#a-short-walk-to-test) uses a bank door at (33,25), a counter at (33,21), a furnace at (67,49) and a workbench at (71,49). The notes and coordinates below document the older blockout.
+
 **10 December 2026** · [Playable schema-4 candidate](../../../content/worlds/river-crossing.blockout.json) · [Launch and authoring](../../../content/worlds/README.md)
 
 The first workshop and playable routes are present. Navigation, recognition of landmarks and human pacing still need observation.

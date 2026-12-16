@@ -1,5 +1,7 @@
 # Controls and save recovery
 
+**16 December district build.** Start in a separate folder with an empty slot or **Try without saving**. Keep older saves separate. Click the current objective or press **H** for the longer plan. Look for blue banners east of Mara. Enter **BANK** at (33,25) and click the teller or counter at (33,21). Choose 1, 5, 10 or all. Select an item on the right to deposit or on the left to withdraw. **Deposit bag** moves eligible items. Type to filter, use Backspace to edit and Esc to leave. The furnace and workbench stand either side of **FORGE**. [See the route and windows](../06-development/visual-review-2026-12-16/README.md).
+
 **River Crossing · Windows character branch · 11 December 2026** · [Build from source](../06-development/GETTING_STARTED.md) · [F4 and appearance](../06-development/CHARACTER_APPEARANCE_2026-12-10.md)
 
 ## Start a session

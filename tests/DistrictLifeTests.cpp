@@ -49,9 +49,27 @@ int main()
         test.Expect(pose(0, boots) == pose(2000, boots), "Boots stay planted");
     }
     auto &sprites = GraphicsTestAccess::Sprites(graphics);
+    test.Expect(sprites.HitStation(StationType::BANK,2,2,80,58) &&
+                sprites.HitStation(StationType::BANK,2,2,80,83) &&
+                !sprites.HitStation(StationType::BANK,2,2,105,84),
+                "Teller and desk point at the same bank without grabbing the next tile");
     test.Expect(pixels([&] { sprites.DrawMara(2, 2, 0); }) != pixels([&] { sprites.DrawMara(2, 2, 2500); }),
                 "Mara lifts her shoulders");
     Map map(8, 8);
+    for (int y=0; y<8; ++y) for (int x=0; x<8; ++x) map.SetTileType(x,y,TileType::GRASS);
+    map.SetTileType(2,2,TileType::DIRT);
+    const auto edge = [&] {
+        sprites.PrepareWorld(map,{},{},{});
+        return pixels([&] { sprites.DrawGround(map,2,2); });
+    };
+    const auto island = edge();
+    test.Expect(island != blank && island == edge(), "A road end has stable pixels");
+    map.SetTileType(3,2,TileType::DIRT);
+    test.Expect(island != edge() && map.IsValidPosition(2,2), "Connecting a road changes the fringe only");
+    map.SetTileType(2,2,TileType::STONE);
+    const auto paving = edge();
+    map.SetTileType(3,2,TileType::STONE);
+    test.Expect(paving != edge(), "A stone-to-stone seam drops the exposed verge");
     map.SetTileType(0, 0, TileType::GRASS);
     auto nature = [&](int time) { return pixels([&] { DistrictLife::Nature(r, map, 0, 0, time); }); };
     test.Expect(nature(0) != nature(1970) && nature(0) == nature(6200), "Rabbit hops and returns");

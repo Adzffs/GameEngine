@@ -1,5 +1,6 @@
 #include "../Tutorial/EmergencyToolRecovery.h"
 #include "ForestSprites.h"
+#include "RiverHud.h"
 #include "../World/Map.h"
 #include "../World/Object/Resource/ResourceNode.h"
 #include "../World/Object/Station/StationType.h"
@@ -187,7 +188,6 @@ void ForestSprites::InitializeCatalogue(SDL_Renderer *target,
         if (frame.id == "resource.tree.normal.depleted") stump = &frame;
         if (frame.id == "character.mara.idle") mara = &frame;
         if (frame.id == "station.furnace.idle") furnace = &frame;
-        if (frame.id == "station.bank.idle") bank = &frame;
         if (frame.id == "station.crafting_table.idle") craftingTable = &frame;
         constexpr std::array<std::string_view, 16> walls{"front", "back", "west", "east", "window-front", "window-west",
             "window-east", "doorway", "corner-nw", "corner-ne", "corner-sw", "corner-se",
@@ -254,7 +254,8 @@ void ForestSprites::InitializeCatalogue(SDL_Renderer *target,
 #ifdef EMBERVALE_CHARACTER_FIT
         // Historical atlas tests still load these in isolation. Live clients use layered art.
         const std::string_view file = expected.filename;
-        if (file == "player.png" || file == "axes.png" || file == "pickaxes.png" || file == "equipment.png") continue;
+        if (file == "player.png" || file == "axes.png" || file == "pickaxes.png" ||
+            file == "equipment.png" || file == "bank.png") continue;
 #endif
         SDL_Surface *surface = nullptr;
         std::string reason = "no matching supported PNG";
@@ -376,10 +377,87 @@ bool ForestSprites::DrawGround(Map &map, int x, int y) const
                           static_cast<unsigned int>(y) * 19349663U) % grass.size();
     const auto &cell = variation.At(x, y);
     const auto *grassFrame = Available(variedGrass[cell.grass]) ? variedGrass[cell.grass] : grass[variant];
+    // Cut the upper material back to the neighbouring ground. Samples are
+    // anchored to shared world edges, so connected runs keep the same contour.
+    const auto blendEdges = [&] {
+        const auto ground = [&](int u, int v) {
+            return map.IsInBounds(u,v) ? map.GetGroundType(u,v) : type;
+        };
+        const bool paving = type == TileType::STONE;
+        const auto exposed = [&](TileType other) {
+            return other == TileType::GRASS || (paving && other == TileType::DIRT);
+        };
+        const auto hash = WorldArtVariation::Hash;
+        for (int side = 0; side < 4; ++side)
+        {
+            const bool vertical = side % 2 != 0, far = side == 1 || side == 2;
+            const int u = vertical ? 0 : 1, v = 1-u;
+            const int nx = x + v * (far ? 1 : -1), ny = y + u * (far ? 1 : -1);
+            const auto neighbour = ground(nx,ny);
+            if (!exposed(neighbour)) continue;
+            const bool grassEdge = neighbour == TileType::GRASS;
+            const auto *under = grassEdge ? grassFrame : variedPaths[cell.path*17+16];
+            if (!Available(under)) continue;
+            const bool first = exposed(ground(x-u,y-v)), last = exposed(ground(x+u,y+v));
+            const int across = vertical ? x : y;
+            const int along = vertical ? y : x;
+            for (int k=0; k<16; ++k)
+            {
+                const int t = k * 2, global = 16 * along + k;
+                const auto h = hash(global,across,side+24);
+                const int field = hash(global/4,across,side+56) % 4;
+                const int corner = std::max(first ? 7-k : 0, last ? k-8 : 0);
+                const int depth = std::min(14,(paving ? 1 : 3) + field + int(h%3) + corner*corner/5);
+                const float a = far ? 32 - depth : 0;
+                const float dx = vertical ? a : t, dy = vertical ? t : a;
+                const float w = vertical ? depth : 2, height = vertical ? 2 : depth;
+                const SDL_FRect crop{under->source.x+dx,under->source.y+dy,w,height};
+                const SDL_FRect dest{tile.x+dx,tile.y+dy,w,height};
+                SDL_RenderTexture(renderer,images[under->image].texture,&crop,&dest);
+                const auto mark = [&](int offset, unsigned color, int length) {
+                    const int z = far ? 32 - depth - offset - length : depth + offset;
+                    RiverHud::Box(renderer,tile.x+(vertical?z:t),tile.y+(vertical?t:z),
+                        vertical?length:2,vertical?2:length,color);
+                };
+                if (paving)
+                {
+                    mark(0,grassEdge ? 0x555536 : 0x7d6749,1);
+                    if (h%4 == 0) mark(1,0x999374,1);
+                }
+                else
+                {
+                    mark(0,field<2 ? 0x807544 : 0x897947,2);
+                    mark(2,h%2 ? 0xa28554 : 0x96784c,1);
+                }
+                if (grassEdge && h%5==0) mark(-1,h%3 ? 0x707937 : 0x879547,2+h%3);
+                if (h%7==1) mark(4,h%2 ? 0xc2a46d : 0x886b46,1);
+            }
+        }
+    };
     if (type == TileType::GRASS)
     {
         if (!Draw(grassFrame, tile)) return false;
         DressGround(cell, tile);
+        // Carry the path across re-entrant corners. Only the outer margin
+        // changes, leaving the centre of every walkable tile untouched.
+        const auto road = [&](int u, int v) {
+            return map.IsInBounds(u,v) && map.GetGroundType(u,v) == TileType::DIRT;
+        };
+        for (const int sx : {-1,1}) for (const int sy : {-1,1})
+        {
+            if (!road(x+sx,y) || !road(x,y+sy) || !road(x+sx,y+sy)) continue;
+            const auto *earth = variedPaths[cell.path * 17 + 16];
+            if (!Available(earth)) continue;
+            for (int j=0; j<7; ++j)
+            {
+                const float w = 1 + (7-j)*(7-j)/4;
+                const float u = sx < 0 ? 0 : 32-w, v = sy < 0 ? 2*j : 30-2*j;
+                const SDL_FRect crop{earth->source.x+u,earth->source.y+v,w,2};
+                const SDL_FRect dest{tile.x+u,tile.y+v,w,2};
+                SDL_RenderTexture(renderer,images[earth->image].texture,&crop,&dest);
+                RiverHud::Box(renderer,tile.x+(sx<0 ? w : u-2),dest.y,2,2,0x907949);
+            }
+        }
         return true;
     }
     if (type == TileType::STONE)
@@ -409,40 +487,16 @@ bool ForestSprites::DrawGround(Map &map, int x, int y) const
                 if (!Draw(floor, coverage, &source)) return false;
             }
         }
+        if (!building) blendEdges();
         DressGround(cell, tile);
         return true;
     }
     if (type == TileType::WATER) return DrawWater(map, x, y, tile, variant);
     if (type != TileType::DIRT) return false;
-    const auto dirt = [&map](int tx, int ty)
-    {
-        if (!map.IsInBounds(tx, ty)) return false;
-        const auto ground = map.GetGroundType(tx, ty);
-        // Roads meet water cuts and stone floors at the boundary without a grass seam.
-        return ground == TileType::DIRT || ground == TileType::WATER || ground == TileType::STONE;
-    };
-    const bool north = dirt(x, y - 1), east = dirt(x + 1, y);
-    const bool south = dirt(x, y + 1), west = dirt(x - 1, y);
-    const int mask = (north ? 1 : 0) | (east ? 2 : 0) | (south ? 4 : 0) | (west ? 8 : 0);
-    const bool transparentPaths = Available(variedPaths[cell.path * 17 + mask]) &&
-        Available(variedPaths[cell.path * 17 + 16]) && Available(grassFrame);
-    if (!transparentPaths && (!Available(paths[mask]) || !Available(paths[15]))) return false;
-    if (transparentPaths && !Draw(grassFrame, tile)) return false;
-    const std::array<bool, 4> interior{{
-        north && west && dirt(x - 1, y - 1), north && east && dirt(x + 1, y - 1),
-        south && west && dirt(x - 1, y + 1), south && east && dirt(x + 1, y + 1)}};
-    // Fill interior quarters on wide roads; only exposed corners retain grass.
-    for (int quarter = 0; quarter < 4; ++quarter)
-    {
-        const float qx = static_cast<float>((quarter % 2) * 16);
-        const float qy = static_cast<float>((quarter / 2) * 16);
-        const auto *frame = transparentPaths ? variedPaths[cell.path * 17 + (interior[quarter] ? 16 : mask)] :
-            interior[quarter] ? paths[15] : paths[mask];
-        const SDL_FRect source{frame->source.x + (interior[quarter] && !transparentPaths ? 8.0f : qx),
-            frame->source.y + (interior[quarter] && !transparentPaths ? 8.0f : qy), 16.0f, 16.0f};
-        const SDL_FRect destination{tile.x + qx, tile.y + qy, 16.0f, 16.0f};
-        if (!Draw(frame, destination, &source)) return false;
-    }
+    const auto *road = variedPaths[cell.path * 17 + 16];
+    if (!Available(road)) road = paths[15];
+    if (!Draw(road, tile)) return false;
+    blendEdges();
     DressGround(cell, tile);
     return true;
 }
@@ -491,6 +545,22 @@ bool ForestSprites::DrawWater(Map &map, int x, int y, const SDL_FRect &tile, std
         const SDL_FRect source{frame->source.x + qx, frame->source.y + qy, 16.0f, 16.0f};
         const SDL_FRect destination{tile.x + qx, tile.y + qy, 16.0f, 16.0f};
         if (!Draw(frame, destination, &source)) return false;
+        if (bankFamily == 0 && (horizontal || vertical))
+        {
+            // Bank plants grow on the soil lip. Leave bridge mouths clear.
+            const unsigned seed = WorldArtVariation::Hash(x,y,quarter+48);
+            if (seed % 3 == 0) continue;
+            const int inset = 3 + seed%9;
+            const PixelDetail tuft(renderer,tile.x+(horizontal ? (dx<0 ? 3 : 28) : qx+inset),
+                tile.y+(vertical ? (dy<0 ? 6 : 30) : qy+inset));
+            tuft.Box(-3,0,7,2,0x384f35);
+            for (int i=-2; i<=2; i+=2)
+            {
+                const int h = 2 + (seed >> (i+3))%6;
+                tuft.Box(i,1-h,2,h,0x5e792f);
+                tuft.Box(i,1-h,1,h-1,0x97a64b);
+            }
+        }
     }
     return true;
 }
@@ -593,7 +663,39 @@ bool ForestSprites::DrawBuildingRoof(const Building &b, const SDL_FRect &player,
             const SDL_FRect dest{bounds.x + xs[section] + x, bounds.y + 16, w, 32};
             if (!Draw(frame, dest, &source, alpha)) return false;
         }
-    if (alpha == 255) DrawCrest(renderer, b);
+    if (alpha == 255)
+    {
+        const PixelDetail roof(renderer,bounds.x,bounds.y);
+        // Chimneys break the roof rhythm on occupied, heated buildings.
+        if (b.id == "building.workshop.001" || b.id == "building.bakery.001" ||
+            b.id == "building.inn.001" || b.id == "building.lodge.001")
+        {
+            const float left = b.id == "building.workshop.001" ? 77 : bounds.w-55;
+            roof.Box(left-2,35,28,6,0x49312a);
+            roof.Box(left,2,22,36,0x38292a);
+            for (int k=0; k<5; ++k)
+            {
+                roof.Box(left+1,5+6*k,19,5,k%2 ? 0xb07553 : 0x995036);
+                roof.Box(left+1,5+6*k,1,5,0xe3ad78);
+                roof.Box(left+(k%2 ? 6 : 12),5+6*k,1,5,0x674135);
+                roof.Box(left+16,5+6*k,5,5,0x6f4133);
+            }
+            roof.Box(left-3,-3,28,10,0x392e2e);
+            roof.Box(left-2,-2,26,6,0xd3a16e);
+            roof.Box(left+1,-1,20,4,0x352629);
+            roof.Box(left-2,5,26,1,0x8c5238);
+        }
+        DrawCrest(renderer, b);
+    }
+    if (alpha == 255 && (b.id == "building.countinghouse.001" || b.id == "building.workshop.001"))
+    {
+        const bool isBank = b.id == "building.countinghouse.001";
+        const float cx = (b.x + b.doorOffset) * 32 + 16, cy = (b.y+b.height)*32-97;
+        const float width = isBank ? 92 : 86;
+        RiverHud::Frame(renderer,{cx-width/2,cy,width,32});
+        if (isBank) RiverHud::Icon(renderer,cx-37,cy+5,8);
+        RiverHud::Text(renderer,cx-(isBank ? 11 : 29),cy+9,isBank ? "Bank" : "Forge",RiverHud::gold);
+    }
     return true;
 }
 
@@ -773,7 +875,7 @@ const ForestSprites::Frame *ForestSprites::StationFrame(StationType type) const
     switch (type)
     {
     case StationType::FURNACE: return furnace;
-    case StationType::BANK: return bank;
+    case StationType::BANK: return nullptr;
     case StationType::CRAFTING_TABLE: return craftingTable;
     default: return nullptr;
     }
@@ -794,6 +896,11 @@ bool ForestSprites::HitMara(int tileX, int tileY, float worldX, float worldY, Ui
 
 bool ForestSprites::HitStation(StationType type, int tileX, int tileY, float worldX, float worldY) const
 {
+    if (type == StationType::BANK)
+    {
+        const float dx = std::abs(worldX - (tileX * 32 + 16)), dy = worldY - (tileY * 32 + 24);
+        return (dy >= -15 && dy < 3 && dx < 22) || (dy >= -46 && dy < -15 && dx < 20);
+    }
     return Hit(StationFrame(type), tileX, tileY, worldX, worldY);
 }
 

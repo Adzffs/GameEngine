@@ -37,7 +37,7 @@ int main(int argc, char **argv)
     try
     {
         if (argc < 3)
-            throw std::invalid_argument("Usage: EmbervaleRenderPreview WORLD.json OUTPUT.png [--basic] [--deplete-trees] [--deplete-rocks] [--focus X Y] [--zoom 1|1.5] [--condition new|weathered|repaired] [--walk-to X Y [--walk-via X Y] | --chop X Y | --mine X Y | --melee X Y] [--weapon bronze-sword|godsword|bronze-axe|iron-axe|steel-axe|bronze-pickaxe|iron-pickaxe|steel-pickaxe|unarmed] [--shield] [--frames N] [--fit-outfit full|knee] [--fit-scale world|native] [--frames-to NEW_DIRECTORY]");
+            throw std::invalid_argument("Usage: EmbervaleRenderPreview WORLD.json OUTPUT.png [--basic] [--still-scenery] [--guide | --tab 1..6 | --bank-panel] [--deplete-trees] [--deplete-rocks] [--focus X Y] [--zoom 1|1.5] [--condition new|weathered|repaired] [--walk-to X Y [--walk-via X Y] | --chop X Y | --mine X Y | --melee X Y] [--weapon bronze-sword|godsword|bronze-axe|iron-axe|steel-axe|bronze-pickaxe|iron-pickaxe|steel-pickaxe|unarmed] [--shield] [--frames N] [--fit-outfit full|knee] [--fit-scale world|native] [--frames-to NEW_DIRECTORY]");
         const auto input = std::filesystem::path(reinterpret_cast<const char8_t *>(argv[1]));
         const auto output = std::filesystem::path(reinterpret_cast<const char8_t *>(argv[2]));
         std::error_code equivalentError;
@@ -57,12 +57,22 @@ int main(int argc, char **argv)
         std::optional<std::filesystem::path> sequence;
         float zoom = 1.0f;
         bool stillScenery = false;
+        bool bankPanel = false;
+        std::optional<int> tab;
+        bool guide = false;
         int frames = 0, condition = -1;
         for (int index = 3; index < argc; ++index)
         {
             const std::string_view option = argv[index];
             if (option == "--basic") basic = true;
             else if (option == "--still-scenery") stillScenery = true;
+            else if (option == "--bank-panel") bankPanel = true;
+            else if (option == "--guide") guide = true;
+            else if (option == "--tab" && index + 1 < argc)
+            {
+                tab = Coordinate(argv[++index]);
+                if (*tab < 1 || *tab > 6) throw std::invalid_argument("Choose tab 1 to 6");
+            }
             else if (option == "--condition" && index + 1 < argc)
             {
                 const std::string_view value = argv[++index];
@@ -140,6 +150,8 @@ int main(int argc, char **argv)
             }
             else throw std::invalid_argument("Unknown or incomplete preview option");
         }
+        if (static_cast<int>(bankPanel) + static_cast<int>(guide) + static_cast<int>(tab.has_value()) > 1)
+            throw std::invalid_argument("Select one panel fixture at a time");
         if (fitScale && !fitOutfit) throw std::invalid_argument("Fit scale requires a fit outfit");
         if (fitOutfit && basic) throw std::invalid_argument("Character comparison requires world art");
         if (sequence && (sequence->empty() || !frames)) throw std::invalid_argument("Frame export requires a new directory and --frames N");
@@ -224,6 +236,30 @@ int main(int argc, char **argv)
         if (stillScenery) graphics.FreezeScenery();
         if (!basic)
             graphics.EnableCharacterFitPreview("assets/embervale/custom-character-pilot", fitOutfit == "knee", fitScale == "native");
+        if (bankPanel)
+        {
+            for (const auto &station : world.GetStations())
+                if (station.GetStationType() == StationType::BANK)
+                    world.QueueStationInteraction(playerID, station.GetID());
+            world.Update();
+            StationType opened = StationType::NONE;
+            if (!world.ConsumeOpenedStation(playerID, opened) || opened != StationType::BANK)
+                throw std::invalid_argument("Focus next to an accessible bank counter");
+            graphics.OpenStationMenu(opened);
+            graphics.SynchronizeBank(playerID,world.GetBankSession(playerID),player->GetBank());
+        }
+        if (guide) graphics.ShowGameGuide();
+        if (tab)
+        {
+            SDL_Event click{};
+            click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+            click.button.button = SDL_BUTTON_LEFT;
+            click.button.x = 955 + 55 * (*tab - 1);
+            click.button.y = 672;
+            if (!SDL_PushEvent(&click)) throw std::runtime_error(SDL_GetError());
+            bool running = true;
+            graphics.ProcessEvents(running);
+        }
         // A capture sequence uses a private 25-Hz clock for the presentation.
         constexpr Uint64 firstTick = 1000;
         graphics.SetCaptureTick(firstTick);

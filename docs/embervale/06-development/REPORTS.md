@@ -1,5 +1,7 @@
 # Development reports by subject
 
+**16 December · [River Crossing visual review](visual-review-2026-12-16/README.md)** covers terrain, district navigation, the staffed bank, resident idle animation, HUD, matched captures and acceptance work.
+
 [Handbook](../README.md) · [Current build](../01-current-state/CURRENT_STATUS.md) · [Evidence ledger](../01-current-state/EVIDENCE_LEDGER.md) · [Development history](../01-current-state/DEVELOPMENT_HISTORY.md)
 
 Each report describes a particular build or experiment. Follow its source pin for reproduction. Use the current guides for instructions.

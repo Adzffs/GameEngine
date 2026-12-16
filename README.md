@@ -1,5 +1,9 @@
 # Embervale / GameEngine
 
+**District visual build · 16 December** · [Compare the art, bank and HUD](docs/embervale/06-development/visual-review-2026-12-16/README.md) · [District map](content/worlds/river-crossing.districts.svg) · [Next work](docs/embervale/02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order)
+
+Use the `--districts` package in its own folder and start with **Try without saving** or an empty slot. The blue-bannered bank has a teller inside. The forge tools flank its entrance. Press H for the full plan. Earlier packages and the historical blockout keep their own layouts.
+
 **Phase 4 · [District life and the player animation fix](docs/embervale/06-development/DISTRICT_LIFE_2026-12-16.md)** — The layered character now appears by default. Explore furnished rooms, watch wildlife and see combat results in motion.
 
 **Phase 3 · [Explore the River Crossing districts](docs/embervale/06-development/RIVER_DISTRICTS_2026-12-16.md)** — Follow the coloured banners, cross the timber bridges and find the quarry. The Windows packager accepts `--districts` for the new map.
@@ -16,11 +20,11 @@ Embervale is a local, tile-based RPG built in C++20 and SDL3. River Crossing is 
 
 | Goal | Start here |
 |---|---|
-| Play River Crossing | In the existing Windows ZIP run `Play Embervale.cmd`. With the new launcher choose **Slot 01** to resume an existing save. [First visit and controls](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md) |
+| Play River Crossing | Run `Play Embervale.cmd` or open `GameEngine.exe`. Use temporary play or a new slot for the district build. Resume a character in its original package folder. [First visit and controls](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md) |
 | Recover an interrupted save | In the new package, use `Recover Embervale.cmd`. [Recovery instructions](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md#recover-a-character) |
 | Build from this branch | [Setup and launch modes](docs/embervale/06-development/GETTING_STARTED.md). In a configured Windows checkout, `Play-RiverCrossing.cmd` opens character selection. |
 | Edit your appearance | Press **F4** in character mode. [Appearance, equipment and saves](docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md) |
-| Understand the game | [Overview](docs/embervale/00-overview/PROJECT_OVERVIEW.md) · [River Crossing](docs/embervale/05-game/RIVER_CROSSING.md) · [Playable map](content/worlds/river-crossing.overview.svg) |
+| Understand the game | [Overview](docs/embervale/00-overview/PROJECT_OVERVIEW.md) · [District map](content/worlds/river-crossing.districts.svg) · [Earlier blockout](docs/embervale/05-game/RIVER_CROSSING.md) |
 | Edit a world | [Studio walkthrough](docs/embervale/04-studio/VISUAL_WORLD_EDITOR.md) · [World files](content/worlds/README.md) |
 | Find a decision or a test result | [Decisions](docs/embervale/07-decisions/DECISIONS.md) · [Reports by subject](docs/embervale/06-development/REPORTS.md) · [Documentation audit](docs/embervale/06-development/DOCUMENTATION_REVIEW_2026-12-10.md) |
 

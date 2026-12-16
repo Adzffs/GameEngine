@@ -4,6 +4,13 @@ This log records changes on the branch where they appear. See [development histo
 
 ## Unreleased
 
+### 16 December 2026 · District visuals and banking
+
+- Move the district bank indoors. Replace the chest with a teller and counter, keep storage rules intact and align the furnace and workbench with the forge.
+- Soften path and paving joins, redraw the quarry, add entrance signs and use the layered idle for five residents and the attendant.
+- Bring the map, vitals, objective, tabs, actions and bank into one UI style. Keep longer instructions under H.
+- Add [matched screenshots, design research, open issues and verification](docs/embervale/06-development/visual-review-2026-12-16/README.md), a comparison viewer generator and tests for the indoor bank and panel rendering.
+
 ### 16 December 2026 · Phase 2
 
 - Fix missing kill credit for Fangs at the Gate and Heart of the Ash. New qualifying kills advance active quests on existing profiles.

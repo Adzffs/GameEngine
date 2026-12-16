@@ -347,14 +347,20 @@ int main()
                     pixels,
                     static_cast<int>(layout.panelBounds.x) - 2,
                     static_cast<int>(layout.panelBounds.y) + 2);
-                const Pixel body = ReadPixel(
+                const Pixel rivetEdge = ReadPixel(
                     pixels,
                     static_cast<int>(layout.panelBounds.x) + 2,
                     static_cast<int>(layout.panelBounds.y) + 2);
+                const Pixel body = ReadPixel(
+                    pixels,
+                    static_cast<int>(layout.panelBounds.x) + 8,
+                    static_cast<int>(layout.panelBounds.y) + 8);
                 test.Expect(outside.red == 5 && outside.green == 7 && outside.blue == 9,
                             "Quest render does not paint over the world outside the panel");
-                test.Expect(body.red == 24 && body.green == 27 && body.blue == 31,
-                            "Quest render draws the standard dark panel body");
+                test.Expect(rivetEdge.red == 21 && rivetEdge.green == 22 && rivetEdge.blue == 28,
+                            "Quest render draws the dark outline of the corner fitting");
+                test.Expect(body.red == 23 && body.green == 40 && body.blue == 43,
+                            "Quest render draws the teal enamel panel body");
                 test.Expect(HasYellowText(pixels, nativeView.titlePosition),
                             "Quest title is rendered inside the panel for every state");
                 SDL_DestroySurface(pixels);
@@ -369,13 +375,13 @@ int main()
         SDL_RenderClear(renderer);
         GraphicsTestAccess::DrawInventory(nativeGraphics, nativePlayer.GetInventory());
         SDL_Surface* inventoryPixels = SDL_RenderReadPixels(renderer, nullptr);
-        test.Expect(skillPixels != nullptr && inventoryPixels != nullptr &&
-                        ReadPixel(skillPixels,
-                            static_cast<int>(layout.panelBounds.x) + 2,
-                            static_cast<int>(layout.panelBounds.y) + 2).red == 24 &&
-                        ReadPixel(inventoryPixels,
-                            static_cast<int>(layout.panelBounds.x) + 2,
-                            static_cast<int>(layout.panelBounds.y) + 2).red == 24,
+        const auto hasPanelBody = [&layout](SDL_Surface* pixels) {
+            if (!pixels) return false;
+            const auto body = ReadPixel(pixels, static_cast<int>(layout.panelBounds.x) + 8,
+                                        static_cast<int>(layout.panelBounds.y) + 8);
+            return body.red == 23 && body.green == 40 && body.blue == 43;
+        };
+        test.Expect(hasPanelBody(skillPixels) && hasPanelBody(inventoryPixels),
                     "Skills, Inventory and Quests render the same runtime panel body");
         if (skillPixels != nullptr) SDL_DestroySurface(skillPixels);
         if (inventoryPixels != nullptr) SDL_DestroySurface(inventoryPixels);
