@@ -256,6 +256,8 @@ These are aspirations, not promised release dates. Keep features that reinforce 
 
 ## 16. Current executable work order
 
+**16 December update:** Use the [integrated review and game plan](../06-development/RIVER_CROSSING_REVIEW_2026-12-16.md) for current Windows evidence, remaining acceptance work and the proposed story route. The timings below are from earlier revisions.
+
 The [research IDs](../06-development/playtest-research-2026-12-10/README.md) track playtest findings. The [save safety build](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) addresses S1 and S2 for local sessions. S3 and J1–J3 now have [source changes and focused tests](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md). Rebuild the pinned source, verify the ZIP and repeat both routes before judging pacing.
 
 | Order | Work | Evidence needed to proceed |

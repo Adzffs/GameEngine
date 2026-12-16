@@ -1,5 +1,7 @@
 # Current project status
 
+**16 December candidate** · [Current review, test evidence and priorities](../06-development/RIVER_CROSSING_REVIEW_2026-12-16.md). This branch integrates the launcher, starter fixes, Practice Mossling, slot arithmetic checks and historical migrations. The following 11 December assessment is historical.
+
 **11 December 2026** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)
 
 Embervale is a playable local C++20 and SDL3 RPG with a map editor. River Crossing is the starter candidate. A complete uncoached visit, hardware review and wider release still need evidence.

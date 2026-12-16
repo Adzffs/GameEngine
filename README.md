@@ -2,11 +2,11 @@
 
 Embervale is a local, tile-based RPG built in C++20 and SDL3. River Crossing is the first playable region. Gather materials, craft equipment, meet villagers, complete quests and return to the bank. Embervale Studio is the companion map editor. Multiplayer is a future milestone.
 
-**Save safety update · 11 December 2026** · [Handbook](docs/embervale/README.md) · [Current status](docs/embervale/01-current-state/CURRENT_STATUS.md) · [Changelog](CHANGELOG.md)
+**River Crossing playtest · 16 December 2026** · [Review, verification and game plan](docs/embervale/06-development/RIVER_CROSSING_REVIEW_2026-12-16.md) · [Handbook](docs/embervale/README.md) · [Current status](docs/embervale/01-current-state/CURRENT_STATUS.md) · [Changelog](CHANGELOG.md)
 
 ## Start here
 
-**Close the game and back up the entire `saves` folder.** The [new launcher and starter fixes](docs/embervale/06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) are in source review. The [last verified Windows ZIP](docs/embervale/06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) still uses the earlier launch scripts.
+**Close the game and back up the entire `saves` folder.** Extract the 16 December candidate separately and open `GameEngine.exe` to choose a slot or temporary play. This branch writes version 14 saves. Keep an untouched copy for older builds. The 11 December ZIP and its results refer to earlier source.
 
 | Goal | Start here |
 |---|---|

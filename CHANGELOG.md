@@ -4,6 +4,12 @@ This log records changes on the branch where they appear. See [development histo
 
 ## Unreleased
 
+### 16 December 2026 · River Crossing integrated playtest
+
+- Combine the character launcher and appearance profiles, starter recovery, HUD, quest, packaging, progression, inventory and audio fixes.
+- Add the tutorial-only Practice Mossling and compare both opening routes across all three styles. Keep original saves backed up before using version 14.
+- Reconcile the older local save migration checks and slot overflow protection. See the [review and game plan](docs/embervale/06-development/RIVER_CROSSING_REVIEW_2026-12-16.md) for results and outstanding acceptance work.
+
 ### 11 December 2026 · River Crossing launcher candidate
 
 - Add three local slots, character previews, a temporary session and recovery in one menu. Slot 01 retains the original filename.
