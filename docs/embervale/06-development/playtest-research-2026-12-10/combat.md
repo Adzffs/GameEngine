@@ -227,3 +227,20 @@ Isolated post-publication check: the exact new authorization header (Git blob `f
 - Keep targets registered through reward handling and tutorial advancement, then retire invalid private targets from a collected ID list before tick return and publish cancellations. Retirement clears the binding without replenishing damage; death, skip, or ordinary-kill completion cannot keep a stale target active. A damage invariant mismatch suppresses XP and retires the invalid target, retaining only previously committed budget. No automatic spawn call was added; the factory remains inactive.
 - Coordination: inspected master and #50 roadmap section 16, #52/#53, open PRs #50/#51/#54–#64; #51 remains a proposal, unchanged. Four new exact World edit contexts also apply once to #60 at 97aeb31851f84d48248053eedc2d22ce31cad49d. That is a static context check, not combined build/merge proof. Native git ls-remote failed DNS again. Regression fixtures cover defeat before/after commit, owner/target/cap/step mismatches and retirement; production tests not run. Source-only increment: C1 remains open, no milestone advanced.
 - Next: automatic spawn placement/visibility, owner removal lifecycle and integrated same-tick/reload tests, including private vs shared damage, all styles, full bag, dead/skip and rewards, then refresh #61. No new save version, reward table, art, CI or live service changes.
+
+#### Isolated verification — 16 December
+
+Implementation: [c522724a](https://github.com/Adzffs/GameEngine/commit/c522724a1590cd3222b8325c356499586a14f462). Four source/test/documentation paths read back from GitHub. Master remained 756d207d2715360289841c0b59c1b92e35f62670; the current master tip is the 23 November shoulder-coverage correction, not the playable #50 candidate. The #51 head remains edb6d83c19c284bff6c7472bfdc4bc41e823e147.
+
+Isolated GCC 14.2/C++20 run with `-Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -O1`: **120,969 assertions passed**. The fixture linked the actual HealthPool implementation and included the actual TutorialState and IntroductoryEncounterState headers (no substitute types for these four source files). Git blob hashes matched exactly:
+
+| Source | Git blob |
+| --- | --- |
+| IntroductoryEncounterState.h | 8557dae45bfbedd9ec84c7fc0f64872781302937 |
+| TutorialState.h | 06006b32658a9b249cf4638686178470a59bde12 |
+| HealthPool.h | 031f752577041e59be94c5492c833524734a1f10 |
+| HealthPool.cpp | 65e88cd6d602196dc95649e7965e1fd15471ca40 |
+
+The standalone harness reproduced the prepare/apply/publish ordering for 430 clamp cases (HP 1–10; rolls −10 through 30 plus INT_MIN/INT_MAX), checked the defeat gate across three owner IDs, three target IDs, four observed HP values, three max-HP values and two steps, and exercised all 512 interrupted damage partitions with actual HealthPool damage, unbinding, value-state restoration, tutorial receipt and checkpoint ordering. The harness is not a compiled World test: actual RNG, action queue, skills, inventory/reward transactions, death events, renderer visibility, file store and native gameplay were not executed. Existing regression fixture changes are not compiled in their production target. The test used a temporary local harness rather than introducing a second permanent test framework.
+
+References: [OWASP transaction authorization, sections 2.1 and 2.8](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html) supports the final server-side validation gate; [std::clamp](https://en.cppreference.com/w/cpp/algorithm/clamp) requires ordered bounds, satisfied by the prior positive-health owner/target validation. The exact concrete HealthPool contract supplies the matching cap. Retire IDs only after vector iteration and keep the death/combat event receipts until the tick ends. The extra retirement scan is linear in entity count; before multiplayer scale-up use an authoritative active-encounter index rather than expanding full-world scans. Full compile and combined acceptance still required; no C1 milestone closure.
