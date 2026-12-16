@@ -472,3 +472,20 @@ Model: 100×100 flat ground, water/resource/station/wall cells blocked, south do
 Distances are minimum steps from fresh spawn to a cardinal neighbour, not a complete journey or measured time. The south approach is strategically important; keep both crossings traversable through art and scenery changes. The first fight's geometry does not justify moving the habitat or increasing spawn radii. Prioritize visible north/south crossing cues, clear bank frontage and workshop yard legibility, then observe actual journey backtracking before relocating services. No map, runtime, lore, save or CI changes. Burger's #51 remains separate proposed lore.
 
 Verification: ran the exact diagnostic function against the pinned authored JSON through a JavaScript runtime; seven explicit checks passed, including blocked-anchor negative case and unsupported schema rejection. Node CLI wrapper, full C++ pathfinder, actual combined compile and native gameplay remain unexecuted (native GitHub DNS failed again). The diagnostic is deliberately not an acceptance gate. #52/#53, QA-002/REL-002 and W1/W2 remain open. Next: obtain native combined build evidence and then compare actual starter journeys against these static measurements.
+
+
+### Current combined checkpoint — sibling test compatibility, 16 December 2026 (supersedes earlier build pins)
+
+The [review snapshot](https://github.com/Adzffs/GameEngine/commit/601e460de3139b3d9a678e2089771608c1d3ee72) has tree `518f4f128e0fda4091c2bdded779fa48b976f16f`. The three latest sibling fixes were missing from the prior snapshot: #56 disambiguates the placement Tile alias, #60 adds both loaner item tokens to the save-codec fixture, and #54 selects quest tabs using the current layout instead of obsolete dimensions. Apply their four unified-diff hunks to the prior combined snapshot (each original patch reproduced its exact sibling source and each context matched uniquely). Read back the shared save-codec fixture after publishing; verify all 1,217 leaf identities with exactly three test paths changed and the other 1,214 unchanged. No runtime, terrain, asset, or save-format change.
+
+From a fresh separate runtime checkout, then from the #61 tooling checkout:
+
+```sh
+git clone --branch review/river-crossing-combined-2026-12-14 --single-branch https://github.com/Adzffs/GameEngine.git embervale-review-sibling-tests
+git -C embervale-review-sibling-tests checkout --detach 601e460de3139b3d9a678e2089771608c1d3ee72
+python tools/run_headless_review.py ../embervale-review-sibling-tests ../embervale-headless-evidence-sibling-tests 601e460de3139b3d9a678e2089771608c1d3ee72 518f4f128e0fda4091c2bdded779fa48b976f16f --jobs 2
+```
+
+For the genuine local merge, use the earlier loaner command with #56 `dcf2847c5c17b40b6e4e5e54597425a635018914`, #60 `8aa821fb0f926c5097052205ea2aa1384a531e92`, #54 `0e679c00bdd6959c72eadf18905e3fec20800aed`, a fresh destination and `--expected-tree 518f4f128e0fda4091c2bdded779fa48b976f16f`. All other sibling heads and #50 match that command. Do not merge the synthetic review branch.
+
+Reviewed master 756d207d, both roadmap versions, all 13 open PRs, #52 and #53. #51 remains separate proposed lore. Native GitHub checkout retried and failed DNS; no native merge, game compilation, production regression execution or Windows/gameplay acceptance. The corrections are existing sibling work, not new feature implementations. QA-002, REL-002, C1 and W1/W2 remain open. Prioritize actual integrated compilation and both starter routes; avoid expanding the unverified runtime backlog. No CI changes.
