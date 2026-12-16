@@ -572,9 +572,13 @@ StarterJourney::Guidance StarterJourney::DescribeNextQuest(const Player &player,
     QuestPresentationState presentation;
     presentation.Synchronize(player.GetQuestJournal());
     const auto *quest = presentation.GetSuggestedQuest();
-    if (quest == nullptr)
-        return {"Choose your next adventure", "Try better tools or revisit the region's creatures.",
+    if (!quest && !std::all_of(presentation.GetQuests().begin(), presentation.GetQuests().end(),
+            [](const auto &entry) { return entry.state == QuestState::COMPLETED; }))
+        return {"Check your quest journal", "No quest is currently available.",
             "H keeps the starter material plan available.", Destination::NONE};
+    if (quest == nullptr)
+        return {"River Crossing complete", "The Cinder Warden has fallen. All local quests complete.",
+            "Bank your rewards or return to the workshop.", Destination::NONE};
     const auto &definition = *QuestDefinitionDatabase::TryGet(quest->id);
     Guidance guide{quest->title, quest->guidance, quest->objective,
         Destination::QUEST_NPC, definition.giver.npcType, quest->id};
@@ -617,6 +621,12 @@ StarterJourney::Guidance StarterJourney::DescribeNextQuest(const Player &player,
         return guide;
     }
     guide.instruction = QuestPresentationState::ProgressRule(definition.objectiveType);
+    if (quest->id == QuestId::HEART_OF_THE_ASH)
+    {
+        guide.instruction = "Take food and healing tonics. Mara sells both.";
+        guide.questDetails.insert(guide.questDetails.begin(),
+            "Sell spare shields to Mara for tonic money. Keep yours equipped.");
+    }
     switch (definition.objectiveType)
     {
     case QuestObjectiveType::TALK_TO_CHARACTER:

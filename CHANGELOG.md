@@ -4,6 +4,11 @@ This log records changes on the branch where they appear. See [development histo
 
 ## Unreleased
 
+### 16 December 2026 · Phase 2
+
+- Fix missing kill credit for Fangs at the Gate and Heart of the Ash. New qualifying kills advance active quests on existing profiles.
+- Add Warden preparation guidance, a completion message in the guide and [five story replays](docs/embervale/06-development/RIVER_CROSSING_STORY_2026-12-16.md) with independent reward and reload checks.
+
 ### 16 December 2026 · Phase 1
 
 - Show a V over the player's Practice Mossling. Suggest a regular passive Mossling when no practice target is available.

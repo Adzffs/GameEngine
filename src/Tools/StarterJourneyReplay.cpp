@@ -5,6 +5,9 @@
 #include "NPC/NPC.h"
 #include "NPC/NpcDefinitionDatabase.h"
 #include "Persistence/PlayerSaveTextCodec.h"
+#include "Quest/QuestDefinitionDatabase.h"
+#include "Tutorial/StarterJourney.h"
+#include "Shop/ShopDefinitionDatabase.h"
 
 #include <chrono>
 #include <filesystem>
@@ -191,10 +194,154 @@ namespace
             pendingCheckpoint});
         return {std::move(restored), player.GetID(), file};
     }
+    std::string StoryRoute(const StarterWorldExport::Snapshot &snapshot,
+        const std::filesystem::path &start, bool nessa, bool brann, bool recovered)
+    {
+        auto instance = NewWorld(snapshot);
+        auto &world = *instance;
+        const auto loaded = world.LoadOrCreatePlayerFromFile(start, PlayerInitializationMode::FRESH_START);
+        Require(loaded.WasLoadedFromFile(), "story checkpoint failed");
+        const int id = loaded.GetPlayerEntityID();
+        auto &player = Actor(world, id);
+        AuthoritativeReplay replay{world, player};
+        const auto mara = NpcType::DEVELOPMENT_GUIDE;
+        const auto sera = NpcType::SERA_FLINT;
+        const auto torren = NpcType::TORREN_ASH;
+        auto &bag = player.GetInventory();
+        auto state = [&](QuestId quest) {
+            const auto *record = player.GetQuestJournal().TryGet(quest);
+            Require(record != nullptr, "missing story quest");
+            return record->state;
+        };
+        auto talk = [&](NpcType who) {
+            const auto session = replay.Talk(Npc(world, who));
+            replay.Submit(DialogueCloseCommand{id, session});
+        };
+        auto accept = [&](QuestId quest, NpcType who) {
+            Require(state(quest) == QuestState::AVAILABLE, "story quest did not unlock");
+            const int npc = Npc(world, who);
+            const auto session = replay.Talk(npc);
+            replay.Submit(QuestAcceptCommand{id, npc, session, quest});
+            replay.Submit(DialogueCloseCommand{id, session});
+        };
+        auto claim = [&](QuestId quest, NpcType who, ItemType item, int amount) {
+            Require(state(quest) == QuestState::READY_TO_COMPLETE,
+                std::string("story objective incomplete: ") + QuestDefinitionDatabase::TryGet(quest)->name +
+                " progress " + std::to_string(player.GetQuestJournal().TryGet(quest)->progress));
+            const int npc = Npc(world, who);
+            const auto session = replay.Talk(npc);
+            const QuestCompleteCommand request{id, npc, session, quest};
+            const int before = bag.GetItemAmount(item);
+            replay.Submit(request);
+            Require(state(quest) == QuestState::COMPLETED && bag.GetItemAmount(item) == before + amount,
+                "incorrect story reward");
+            const auto earned = Owned(world, player);
+            Require(Command(replay, request) != CommandResultCode::ACCEPTED && Owned(world, player) == earned,
+                "repeated story claim paid twice");
+            replay.Submit(DialogueCloseCommand{id, session});
+        };
+        accept(QuestId::TRACKS_IN_THE_ASH, mara);
+        talk(sera);
+        claim(QuestId::TRACKS_IN_THE_ASH, mara, ItemType::COINS, 15);
+        accept(QuestId::SHIELD_OR_SHELTER, torren);
+        replay.OpenStation(BankStation(world), StationType::BANK);
+        auto session = world.GetBankSession(id)->sessionId;
+        replay.Submit(BankWithdrawCommand{id, session, player.GetBank().GetRevision(), ItemType::LOG, 2});
+        replay.Submit(BankCloseCommand{id, session});
+        auto craftShields = [&](int logs, int count) {
+            const auto &stations = world.GetStations();
+            const auto table = std::find_if(stations.begin(), stations.end(), [](const auto &station) {
+                return station.GetStationType() == StationType::CRAFTING_TABLE;
+            });
+            Require(table != stations.end(), "story requires a crafting table");
+            replay.OpenStation(table->GetID());
+            std::array<ItemType, 9> grid{};
+            grid[4] = ItemType::LOG;
+            for (int i = 0; i < logs; ++i) replay.Craft(grid);
+            const auto p = ItemType::WOODEN_PLANKS, e = ItemType::NONE;
+            for (int i = 0; i < count; ++i) replay.Craft({p,e,p,p,p,p,e,p,e});
+            replay.Submit(CloseStationCommand{id});
+        };
+        craftShields(2, 1);
+        claim(QuestId::SHIELD_OR_SHELTER, nessa ? NpcType::NESSA_THORNE : torren,
+            nessa ? ItemType::COOKED_MEAT : ItemType::COINS, nessa ? 3 : 25);
+        accept(QuestId::FANGS_AT_THE_GATE, sera);
+        replay.Submit(SetCombatStyleCommand{id, CombatStyle::AGGRESSIVE});
+        const auto food = ItemType::COOKED_MEAT;
+        const auto tonic = ItemType::HEALING_TONIC;
+        const int heal = ItemDatabase::Get(food).GetFoodDefinition()->healAmount;
+        const int tonicHeal = ItemDatabase::Get(tonic).GetFoodDefinition()->healAmount;
+        auto fight = [&](NpcType type) {
+            const int target = Npc(world, type);
+            auto &enemy = dynamic_cast<Monster &>(*world.GetEntityByID(target));
+            while (!enemy.IsAlive()) replay.Step();
+            const int startingHP = player.GetCurrentHealth(), startingFood = bag.GetItemAmount(food);
+            replay.Submit(AttackCommand{id, target});
+            for (int i = 0; enemy.IsAlive(); ++i)
+            {
+                Require(i < 3000, "story combat stalled");
+                if (player.GetCurrentHealth() <= player.GetMaximumHealth() - heal && bag.GetItemAmount(food))
+                    replay.Submit(UseInventoryItemCommand{id, replay.Slot(food)});
+                else if (player.GetCurrentHealth() <= player.GetMaximumHealth() - tonicHeal && bag.GetItemAmount(tonic))
+                    replay.Submit(UseInventoryItemCommand{id, replay.Slot(tonic)});
+                else replay.Step(true);
+                Require(player.IsAlive(), std::string("defeated fighting ") +
+                    NpcDefinitionDatabase::TryGet(type)->name + " foe HP " +
+                    std::to_string(enemy.GetCurrentHealth()) + " starting HP " +
+                    std::to_string(startingHP) + " food " + std::to_string(startingFood) +
+                    " tonics left " + std::to_string(bag.GetItemAmount(tonic)));
+            }
+        };
+        for (int n = 1; n <= 3; ++n)
+        {
+            fight(NpcType::AGGRESSIVE_DEVELOPMENT_MONSTER);
+            Require(player.GetQuestJournal().TryGet(QuestId::FANGS_AT_THE_GATE)->progress == n,
+                "each Ashfang must count exactly once");
+        }
+        claim(QuestId::FANGS_AT_THE_GATE, sera, food, 5);
+        accept(QuestId::HEART_OF_THE_ASH, mara);
+        const int guide = Npc(world, mara);
+        // Fund the expedition with gathered timber. Purchased logs cost more
+        // than the crafted shields sell for, so each batch starts in the woods.
+        replay.Equip(ItemType::BRONZE_AXE);
+        replay.Gather(ResourceType::NORMAL_TREE, ItemType::LOG, 15);
+        replay.Equip(ItemType::BRONZE_SWORD);
+        craftShields(15, 10);
+        const auto sale = replay.OpenShop(guide);
+        replay.Submit(ShopSellCommand{id, sale, ItemType::WOODEN_SHIELD, bag.GetItemAmount(ItemType::WOODEN_SHIELD)});
+        replay.Submit(ShopCloseCommand{id, sale});
+        Require(player.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD), "equipped shield lost");
+        const auto shop = replay.OpenShop(guide);
+        const auto *entry = ShopDefinitionDatabase::TryGetEntry(ShopId::DEVELOPMENT_GUIDE_SUPPLIES, tonic);
+        Require(entry && entry->buyPrice.value_or(0) > 0, "missing tonic price");
+        const int supplies = bag.GetItemAmount(ItemType::COINS) / *entry->buyPrice;
+        replay.Submit(ShopBuyCommand{id, shop, tonic, supplies});
+        replay.Submit(ShopCloseCommand{id, shop});
+        fight(NpcType::ELITE_DEVELOPMENT_MONSTER);
+        claim(QuestId::HEART_OF_THE_ASH, brann ? NpcType::BRANN_DEEPWELL : mara,
+            brann ? ItemType::STEEL_BAR : ItemType::COINS, brann ? 2 : 75);
+        if (brann) talk(mara);
+        PrivateSaves saves;
+        std::vector<SaveCheck> checks;
+        auto final = RoundTrip(replay, "story-final", snapshot, saves, checks);
+        auto &restored = Actor(*final.world, final.actorID);
+        Require(StarterJourney::DescribeNextQuest(restored).objective == "River Crossing complete",
+            "story conclusion missing after reload");
+        for (const auto &q : QuestDefinitionDatabase::GetAll())
+            Require(restored.GetQuestJournal().TryGet(q.id)->state == QuestState::COMPLETED,
+                "story quest missing after reload");
+        return "{\"shield\":" + Quote(nessa ? "Nessa" : "Torren") + ",\"final\":" +
+            Quote(brann ? "Brann" : "Mara") + ",\"after_recovery\":" + (recovered ? "true" : "false") +
+            ",\"tonics_bought\":" + std::to_string(supplies) +
+            ",\"tonics_left\":" + std::to_string(bag.GetItemAmount(tonic)) +
+            ",\"return_hp\":" + std::to_string(player.GetCurrentHealth()) +
+            ",\"story_ticks\":" + std::to_string(replay.ticks) + ",\"completed\":" +
+            std::to_string(QuestDefinitionDatabase::GetAll().size()) + "}";
+    }
 }
 
 StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &player,
-    const StarterWorldExport::Snapshot &snapshot, int preparedTicks)
+    const StarterWorldExport::Snapshot &snapshot, int preparedTicks, bool story)
 {
     PrivateSaves saves;
     AuthoritativeReplay replay{world, player, preparedTicks};
@@ -449,7 +596,7 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
     continued.Submit(DialogueCloseCommand{resumed.actorID, returnDialogue});
     checkpoint("return_safely_after_recovery", continued, 1);
     Require(foodUsed > 0 && healedCombatInjury, "no actual combat-injury food use was exercised");
-    RoundTrip(continued, "recovered", snapshot, saves, saveChecks);
+    const auto recovered = RoundTrip(continued, "recovered", snapshot, saves, saveChecks);
     Require(Owned(*resumed.world, loadedPlayer) == expected &&
         loadedPlayer.GetTutorialState().IsCompleted() &&
         loadedPlayer.GetBank().GetItemAmount(ItemType::LOG) == 8 &&
@@ -500,6 +647,15 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
             << ", \"reload_idle_tick_checked\": " << (check.idleCheckpointChecked ? "true" : "false") << "}"
             << (i + 1 == saveChecks.size() ? "\n" : ",\n");
     }
-    out << "  ]\n}\n";
+    out << "  ]";
+    if (story)
+    {
+        out << ",\n  \"story_routes\": [\n";
+        for (bool nessa : {false, true})
+            for (bool brann : {false, true})
+                out << StoryRoute(snapshot, afterCombat.checkpoint, nessa, brann, false) << ",\n";
+        out << StoryRoute(snapshot, recovered.checkpoint, false, false, true) << "]";
+    }
+    out << "\n}\n";
     return {out.str(), ordered};
 }

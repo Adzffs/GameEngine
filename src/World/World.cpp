@@ -5512,10 +5512,10 @@ void World::HandleCombatantDeath(
             killerEntityID);
         Player *killer = dynamic_cast<Player *>(
             entityManager.GetEntityByID(killerEntityID));
-        NPC *defeatedNpc = dynamic_cast<NPC *>(entity);
-        if (killer != nullptr && defeatedNpc != nullptr)
+        const auto *defeatedMonster = dynamic_cast<const Monster *>(entity);
+        if (killer != nullptr && defeatedMonster != nullptr)
             QuestSystem::RecordDefeated(
-                killer->GetQuestJournal(), defeatedNpc->GetNpcType());
+                killer->GetQuestJournal(), defeatedMonster->GetNpcType());
     }
 
     CancelActionsForEntity(

@@ -1,5 +1,7 @@
 # Embervale / GameEngine
 
+**Phase 2 · [Play the six-quest story](docs/embervale/06-development/RIVER_CROSSING_STORY_2026-12-16.md)** — Ashfang and Cinder Warden kills now advance their quests. See the route, both reward choices and five replay results.
+
 Embervale is a local, tile-based RPG built in C++20 and SDL3. River Crossing is the first playable region. Gather materials, craft equipment, meet villagers, complete quests and return to the bank. Embervale Studio is the companion map editor. Multiplayer is a future milestone.
 
 **River Crossing playtest · 16 December 2026** · [Review, verification and game plan](docs/embervale/06-development/RIVER_CROSSING_REVIEW_2026-12-16.md) · [Handbook](docs/embervale/README.md) · [Current status](docs/embervale/01-current-state/CURRENT_STATUS.md) · [Changelog](CHANGELOG.md)

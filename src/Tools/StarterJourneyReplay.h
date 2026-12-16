@@ -14,4 +14,4 @@ struct StarterJourneyReplayResult
 
 // Continues the actual unfunded upgrade replay. No direct player/world edits.
 StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &player,
-    const StarterWorldExport::Snapshot &snapshot, int preparedTicks);
+    const StarterWorldExport::Snapshot &snapshot, int preparedTicks, bool story = false);

@@ -38,6 +38,7 @@ namespace
         "Usage: EmbervaleEconomyReport [--replay-timber-cycle <starting-coins> <cycles> [--world <snapshot.json>]]\n"
         "       EmbervaleEconomyReport --replay-starter-upgrade [--world <snapshot.json>]\n"
         "       EmbervaleEconomyReport --replay-starter-journey --world <snapshot.json>\n"
+        "       EmbervaleEconomyReport --replay-river-story --world <snapshot.json>\n"
         "       EmbervaleEconomyReport --compare-first-fights --world <snapshot.json>\n"
         "       EmbervaleEconomyReport --sample-first-fights <first-seed> <count> --world <snapshot.json>\n"
         "       EmbervaleEconomyReport --help\n"
@@ -204,7 +205,7 @@ namespace
     std::string StarterReplay(const std::optional<StarterWorldExport::Snapshot> &snapshot,
         bool completeJourney = false, bool *journeyPassed = nullptr,
         std::optional<CombatStyle> comparison = {}, bool quick = false,
-        unsigned CombatSeed = 1337U, FightMode mode = FightMode::SUMMARY)
+        unsigned CombatSeed = 1337U, FightMode mode = FightMode::SUMMARY, bool story = false)
     {
         QuietRuntime quiet;
         constexpr unsigned RewardSeed = 7331U, GatheringSeed = 9001U;
@@ -343,7 +344,7 @@ namespace
             << "  \"logs_banked\": " << player->GetBank().GetItemAmount(ItemType::LOG) << ",\n"
             << "  \"tutorial_step\": \"SAFE_COMBAT\",\n  \"human_pacing_measured\": false\n}\n";
         if (!completeJourney) return out.str();
-        const auto continuation = RunStarterJourneyContinuation(world, *player, *snapshot, replay.ticks);
+        const auto continuation = RunStarterJourneyContinuation(world, *player, *snapshot, replay.ticks, story);
         if (journeyPassed) *journeyPassed = continuation.passed;
         return "{\n  \"kind\": \"authoritative-starter-journey-replay\",\n  \"preparation\": " + out.str() +
             ",\n  \"journey\": " + continuation.json + "\n}\n";
@@ -459,6 +460,14 @@ int main(int argc, char **argv)
                         }
                 }
             return std::cout ? 0 : 1;
+        }
+        if (argc == 4 && std::string_view(argv[1]) == "--replay-river-story" &&
+            std::string_view(argv[2]) == "--world")
+        {
+            bool passed = false;
+            std::cout << StarterReplay(StarterWorldImport::LoadFile(argv[3]), true, &passed,
+                {}, false, 1337U, FightMode::SUMMARY, true);
+            return passed && std::cout ? 0 : 1;
         }
         if ((argc == 2 || argc == 4) && (std::string_view(argv[1]) == "--replay-starter-upgrade" ||
              std::string_view(argv[1]) == "--replay-starter-journey"))

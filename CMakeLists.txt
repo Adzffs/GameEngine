@@ -501,8 +501,13 @@ if(BUILD_TESTING)
         )
         set_tests_properties(StarterWorldInteractiveSessionTests PROPERTIES LABELS "headless;content")
 
-        # Optional local test crosses the real C++ editor and Tk bridge.
-        # Python is optional; absence means no integration test registered.
+        # Exercise the full story without requiring the Python test driver.
+        add_test(NAME RiverStoryReplayTests
+            COMMAND EmbervaleEconomyReport --replay-river-story --world
+                    "${CMAKE_CURRENT_SOURCE_DIR}/content/worlds/river-crossing.blockout.json")
+        set_tests_properties(RiverStoryReplayTests PROPERTIES
+            LABELS "headless;content;story" TIMEOUT 240 RUN_SERIAL TRUE)
+        # Python is optional for the remaining integration tests.
         find_package(Python3 COMPONENTS Interpreter QUIET)
         if(Python3_Interpreter_FOUND)
             add_test(NAME StarterJourneyReplayCliTests
