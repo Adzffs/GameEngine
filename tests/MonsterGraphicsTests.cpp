@@ -84,6 +84,32 @@ int main()
     Graphics graphics;
 
     {
+        World world(79U);
+        auto *player = dynamic_cast<Player *>(world.GetEntityByID(
+            world.CreatePlayer(PlayerInitializationMode::FRESH_START)));
+        player->GetTutorialState().TryRestore(TutorialStep::SAFE_COMBAT, false);
+        player->GetPosition().SetPosition(6, 1);
+        world.Update();
+        const Monster *practice = nullptr;
+        for (const auto &entity : world.GetEntities())
+        {
+            const auto *monster = dynamic_cast<const Monster *>(entity.get());
+            if (monster && monster->GetIntroductoryOwnerID() == player->GetID())
+                practice = monster;
+        }
+        test.Expect(practice != nullptr, "World creates the introductory target for presentation test");
+        if (practice)
+        {
+            const auto bounds = graphics.GetMonsterScreenRectangle(*practice);
+            const auto hover = graphics.ResolveWorldHoverTarget(bounds.x + bounds.w * 0.5f,
+                bounds.y + bounds.h * 0.5f, world.GetEntities(), {}, {});
+            test.Expect(hover.type == Graphics::WorldHoverTargetType::MONSTER &&
+                hover.id == practice->GetID() && hover.name == "Practice Mossling" &&
+                hover.primaryAction == "Attack", "Practice hover is distinct but attack action is unchanged");
+        }
+    }
+
+    {
         World world;
 
         int monsterID = world.CreateMonster(
