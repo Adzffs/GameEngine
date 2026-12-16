@@ -109,6 +109,50 @@ class ReviewTests(unittest.TestCase):
             runner.review(self.source, self.output, commit, tree, 1)
         self.assertFalse(self.output.exists())
 
+    def test_ignored_source_file_refused(self):
+        commit, tree = self.fixture()
+        cache = self.source / 'tests/__pycache__'
+        cache.mkdir()
+        (cache / 'unreviewed.py').write_text('unreviewed')
+        self.assertEqual(self.git('status', '--porcelain'), '')
+        with self.assertRaisesRegex(ValueError, 'Untracked or ignored'):
+            runner.review(self.source, self.output, commit, tree, 1)
+        self.assertFalse(self.output.exists())
+
+    def test_hidden_index_flags_refused(self):
+        commit, tree = self.fixture()
+        for flag, undo in (('--assume-unchanged', '--no-assume-unchanged'),
+                           ('--skip-worktree', '--no-skip-worktree')):
+            with self.subTest(flag=flag):
+                self.git('update-index', flag, 'CMakeLists.txt')
+                try:
+                    with self.assertRaisesRegex(ValueError, 'Index flags'):
+                        runner.review(self.source, self.output, commit, tree, 1)
+                    self.assertFalse(self.output.exists())
+                finally:
+                    self.git('update-index', undo, 'CMakeLists.txt')
+
+    def test_missing_checkpoint_registration_refused(self):
+        self.assertIn('StarterTutorialCheckpointTests', runner.REQUIRED_TESTS)
+        result = self.run_review(missing='StarterTutorialCheckpointTests')
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['StarterTutorialCheckpointTests'])
+        self.assertNotIn('ctest', [x['name'] for x in result['steps']])
+
+    def test_ignored_file_created_during_review_refused(self):
+        self.fixture()
+        (self.source / 'tools/check_documentation.py').write_text(
+            'from pathlib import Path\n'
+            'p = Path("tests/__pycache__")\n'
+            'p.mkdir(exist_ok=True)\n'
+            '(p / "unreviewed").write_text("new file")\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'Write ignored file during review')
+        result = runner.review(self.source, self.output, self.git('rev-parse', 'HEAD'),
+                               self.git('rev-parse', 'HEAD^{tree}'), 1)
+        self.assertEqual(result['status'], 'failed')
+        self.assertIn('Untracked or ignored', result['error'])
+
     def test_existing_output_refused(self):
         commit, tree = self.fixture()
         self.output.mkdir()

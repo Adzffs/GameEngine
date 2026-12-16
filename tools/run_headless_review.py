@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 REQUIRED_TESTS = {
     'AppearanceProfileTests', 'StarterLessonSafetyTests', 'EntityDeathEventTests',
     'QuestSystemTests', 'PlayerSaveTextCodecTests', 'PlayerSaveSafetyTests',
+    'StarterTutorialCheckpointTests',
     'StarterJourneyReplayCliTests', 'StarterWorldVisualBridgeIntegration',
     'ProgressionIntegerLimitsTests', 'StatIntegerLimitsTests',
     'EquipmentIntegerLimitsTests', 'CombatStyleIntegerLimitsTests',
@@ -56,6 +57,13 @@ def review(source, output, commit, tree, jobs):
     def verify_source():
         if git(source, 'rev-parse', 'HEAD') != commit or git(source, 'rev-parse', 'HEAD^{tree}') != tree:
             raise ValueError('Source commit or tree does not match the reviewed pins')
+        # NUL delimiters preserve filenames containing whitespace or newlines.
+        # Without exclusion options, --others includes ignored files too.
+        if git(source, 'ls-files', '--others', '-z'):
+            raise ValueError('Untracked or ignored files in source checkout')
+        entries = git(source, 'ls-files', '-v', '-z').split('\0')
+        if any(entry and not entry.startswith('H ') for entry in entries):
+            raise ValueError('Index flags or nonstandard entries hide source changes')
         if git(source, 'status', '--porcelain', '--untracked-files=all'):
             raise ValueError('Source checkout is not clean')
 
@@ -72,7 +80,8 @@ def review(source, output, commit, tree, jobs):
         with log.open('wb') as stream:
             try:
                 code = subprocess.run(command, cwd=source, stdout=stream,
-                                      stderr=subprocess.STDOUT, check=False).returncode
+                                      stderr=subprocess.STDOUT, check=False,
+                                      env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}).returncode
             except OSError as exc:
                 stream.write(str(exc).encode('utf-8', errors='replace'))
                 code = 127
