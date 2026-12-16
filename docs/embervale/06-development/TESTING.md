@@ -320,6 +320,44 @@ Acceptance obligations (not executed): run the whole headless suite, including C
 
 Use the [recovery authority evidence](STARTER_COMBAT_RECOVERY_2026-11-20.md) and [starter guidance evidence](playtest-research-2026-12-10/starter-journey.md) for isolated checks and design caveats. Native GitHub checkout retried and failed DNS on 15 December; no native merge, production compilation, test execution, Windows package or gameplay verified in this refresh. The earlier isolated probes are not integrated evidence. J2 / #52 remains open; C1 / #53 is next after recovery verification. No lore, CI or roadmap completion changes. No money spent.
 
+### Current combined checkpoint — Practice Mossling, 16 December 2026 (supersedes earlier pins)
+
+The immutable [review snapshot](https://github.com/Adzffs/GameEngine/commit/e2f0cf8482105d01f7d0fb68263e1896e8735b44) has tree `372051cae0341502bfd2b4ecd4ff5f1660d66946`. Master remains `756d207d2715360289841c0b59c1b92e35f62670`. Inspected both roadmap versions, all 13 open PRs and both open standalone issues. The ten runtime/evidence siblings remain stacked on #50. #51 (Burger's proposed non-canon worldbuilding) and #61 tooling remain excluded from the runtime tree.
+
+Reconstructed the complete tree from #50 and the ten pinned children. Five shared files required reconciliation; for each of the ten PR/file patches, validated every old/context line against the pinned #50 source and reconstructed the exact pinned child text before combining non-overlapping base-relative edit spans. No conflicting edit spans were found. Verified the full non-truncated tree readback against the expected leaf map (path, mode, type, SHA): 1,217 leaves; 93 changed paths against #50; 31 changed paths from the previous snapshot. Read back the updated review ref. This is a synthetic source snapshot, not a native merge, a tested build, or a merge candidate. Do not merge it.
+
+| Shared path | PRs | Edit spans by PR (not tests) |
+|---|---|---|
+| `src/World/World.cpp` | #60, #56 | 12 + 14 |
+| `src/Persistence/PlayerSaveTextCodec.cpp` | #59, #56 | 2 + 25 |
+| `tests/PlayerSaveTextCodecTests.cpp` | #59, #56 | 1 + 9 |
+| `src/Graphics/Graphics.cpp` | #54, #56 | 6 + 12 |
+| `src/Tutorial/StarterJourney.cpp` | #55, #56 | 16 + 1 |
+
+Fresh runtime checkout outside the #61 tooling checkout:
+
+```bash
+git clone --branch review/river-crossing-combined-2026-12-14 --single-branch https://github.com/Adzffs/GameEngine.git embervale-review-practice
+git -C embervale-review-practice checkout --detach e2f0cf8482105d01f7d0fb68263e1896e8735b44
+```
+
+From #61 tooling checkout:
+
+```bash
+python tools/run_headless_review.py ../embervale-review-practice ../embervale-headless-evidence-practice e2f0cf8482105d01f7d0fb68263e1896e8735b44 372051cae0341502bfd2b4ecd4ff5f1660d66946 --jobs 2
+```
+
+For genuine local merge, use the earlier loaner command and replace only the #56 pin with `c96ceaf8f0f59df14a25dce2d79e3763930801d8`, use a fresh destination and set `--expected-tree 372051cae0341502bfd2b4ecd4ff5f1660d66946`. The native tool may report context conflicts even when the base-relative edit ranges are disjoint; do not override a failure or tree mismatch. Other nine child pins are unchanged from the loaner checkpoint above.
+
+Acceptance gate (not executed):
+
+- Run the complete headless suite; verify version 1–13 migration, version 14 round trips, stale quest unlock repair and emergency loaner item round trips together. Keep pre-upgrade backups; do not downgrade saves with new fields or tokens.
+- Run both unboosted starter journey replays, explicitly target the owner-bound 10 HP Practice Mossling and check damage/XP, loot, checkpoint advancement and retirement. Exercise interruption, death, reload and owner removal, plus ordinary Mossling combat unchanged.
+- Recheck all loaner recovery cases from the previous checkpoint, HUD/appearance suspension and quest guidance on the combined source. Practice encounter remains solo-only; no multiplayer visibility or disconnect acceptance.
+- Build the SDL/Windows package, verify both launchers from fresh extraction, disposable profiles, readable practice marker, and physical-device audio. Record actual route timing and player confusion before changing pacing.
+
+Native GitHub access was retried on 16 December with `git ls-remote` and failed DNS resolution. No native merge, combined compilation, production CTest, Windows package or gameplay was performed. Source equality and non-overlapping textual edits do not establish semantic compatibility. Roadmap order 1 (QA-002 / REL-002), J2, C1 / #53 and #52 remain open. Consolidation and actual execution take priority over new features. No CI changes, spending, canon or master changes.
+
 ## 4. Studio coverage already present and still required
 
 The [snapshot test](../../../tests/StarterWorldSnapshotTests.cpp) compares all 10,000 effective cells and collision results with a real World, checks ground under occupied tiles and staged actors, uses actual pathfinder endpoints, performs a furnace interaction, and verifies deterministic output and structural rejection. The [CLI test](../../../tests/StarterWorldExportCliTests.cmake) independently parses executable JSON, compares the reviewed fixture and exercises read-only invocation/argument behaviour.
