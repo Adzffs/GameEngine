@@ -30,6 +30,9 @@ struct GraphicsTestAccess
     static float Distance(const Graphics &graphics) { return graphics.playerWalkDistance; }
     static SDL_Renderer *Renderer(Graphics &graphics) { return graphics.renderer; }
     static ForestSprites &Sprites(Graphics &graphics) { return graphics.forestSprites; }
+#ifdef EMBERVALE_CHARACTER_FIT
+    static auto &Actor(Graphics &graphics) { return graphics.characterFit; }
+#endif
     static void BeginStep(Graphics &g)
     {
         g.visualPlayerInitialized = true; g.visualPlayerX = 2; g.visualPlayerY = 2;
@@ -110,21 +113,36 @@ int main()
                 "Uneven interpolation settles without snapping diagonal idle onto a cardinal axis");
         }
 
-#if SDL_VERSION_ATLEAST(3, 4, 0)
-    test.Expect(sprites.HasPlayer(), "Packaged player atlas loads through the real texture cache");
+#ifdef EMBERVALE_CHARACTER_FIT
+    test.Expect(!sprites.HasPlayer(), "Live graphics never load the former player atlas");
+    auto &actor = GraphicsTestAccess::Actor(graphics);
+    test.Expect(actor.has_value(), "Ordinary launches load the layered player");
+    if (!actor) return test.Finish();
+    CharacterFitPreview reference(*actor, 0.6f);
     std::set<std::uint64_t> idleDirections;
     for (int facing = 0; facing < 8; ++facing)
     {
         std::array<std::uint64_t, PlayerAnimationTiming::WalkPoses> poses{};
+        const auto &walk = CharacterFit::ByFacing[facing]->walk;
+        int elapsed = 0;
+        auto drawReference = [&](float progress) {
+            reference.ResetMotion();
+            sprites.DrawCharacterShadow(80, 88);
+            reference.Draw(80, 88, {facing, ItemType::NONE, ItemType::NONE}, progress, 0);
+        };
         for (int pose = 0; pose < PlayerAnimationTiming::WalkPoses; ++pose)
         {
             SDL_SetRenderDrawColor(renderer, 30, 40, 50, 255);
             SDL_RenderClear(renderer);
-            test.Expect(sprites.DrawPlayer(2, 2, facing, pose),
-                "Every direction and walk pose renders an authored sprite");
+            drawReference((elapsed + walk.durations[pose] * 0.5f) / walk.milliseconds);
+            elapsed += walk.durations[pose];
             poses[pose] = Capture(test, renderer);
         }
-        idleDirections.insert(poses[0]);
+        SDL_SetRenderDrawColor(renderer, 30, 40, 50, 255);
+        SDL_RenderClear(renderer);
+        drawReference(0);
+        const auto neutral = Capture(test, renderer);
+        idleDirections.insert(neutral);
         test.Expect(poses[1] != poses[0] && poses[3] != poses[0] && poses[1] != poses[3],
             "Each direction has two distinct alternating strides");
         const std::set<std::uint64_t> gait(poses.begin(),poses.end());
@@ -137,7 +155,7 @@ int main()
         SDL_SetRenderDrawColor(renderer, 30, 40, 50, 255);
         SDL_RenderClear(renderer);
         GraphicsTestAccess::Travel(graphics, 0, 0, 0.6f);
-        test.ExpectEqual(Capture(test, renderer), poses[0],
+        test.ExpectEqual(Capture(test, renderer), neutral,
             "Stopping draws the neutral pose for the retained direction");
     }
     test.ExpectEqual(idleDirections.size(), std::size_t{8},

@@ -46,9 +46,12 @@ class PlaytestPackageAssetsTests(unittest.TestCase):
                              checked_build_assets(self.build, ROOT, stage))
         self.assertEqual(original, (stage / victim).read_bytes())
         self.assertNotEqual(original, (self.build / victim).read_bytes())
-        for relative in self.expected:
-            self.assertEqual((ROOT / relative).read_bytes(),
-                             (stage / relative).read_bytes())
+        retired = {p for p in self.expected if p.name in {'player.png', 'axes.png', 'pickaxes.png', 'equipment.png'}}
+        self.assertEqual(len(retired), 7)
+        for relative in retired:
+            self.assertFalse((stage / relative).exists())
+        for relative in self.expected - retired:
+            self.assertEqual((ROOT / relative).read_bytes(), (stage / relative).read_bytes())
 
     def test_stage_rejects_bad_bytes(self):
         victim = next(p for p in self.expected if p.name == 'shapes.png')

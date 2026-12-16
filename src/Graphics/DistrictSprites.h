@@ -11,7 +11,7 @@ namespace DistrictSprites
 // rectangle so target rings, health bars and movement keep their old positions.
 template <size_t N>
 void Paint(SDL_Renderer *renderer, const SDL_FRect &bounds, const char *const (&rows)[N],
-           const std::array<unsigned, 7> &palette)
+           const std::array<unsigned, 7> &palette, bool inhale = false, int blinkRow = -1)
 {
     const float x = bounds.x + bounds.w / 2 - std::string_view(rows[0]).size();
     const float y = bounds.y + bounds.h + 2 - N * 2;
@@ -25,16 +25,19 @@ void Paint(SDL_Renderer *renderer, const SDL_FRect &bounds, const char *const (&
             end = start + 1;
             while (end < line.size() && line[start] == line[end]) ++end;
             if (line[start] == '.') continue;
-            const unsigned rgb = palette[line[start] - '0'];
+            const bool eyelid = static_cast<int>(row) == blinkRow && line[start] == '0' && start >= 3 && end <= line.size() - 3;
+            const unsigned rgb = palette[eyelid ? 4 : line[start] - '0'];
             SDL_SetRenderDrawColor(renderer, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
-            const SDL_FRect run{x + 2 * start, y + 2 * row, 2.0f * (end - start), 2};
+            // Raise the head and shoulders one pixel, extending the tunic to keep the boots planted.
+            const float lift = inhale && row <= 9 ? 1.0f : 0.0f;
+            const SDL_FRect run{x + 2 * start, y + 2 * row - lift, 2.0f * (end - start), row == 9 ? 2 + lift : 2};
             SDL_RenderFillRect(renderer, &run);
         }
     }
     SDL_SetRenderDrawColor(renderer, previous.r, previous.g, previous.b, previous.a);
 }
 
-inline bool Villager(SDL_Renderer *renderer, const SDL_FRect &bounds, NpcType type)
+inline bool Villager(SDL_Renderer *renderer, const SDL_FRect &bounds, NpcType type, Uint64 tick)
 {
     // Hair, cloth, light, skin, trim and leather.
     std::array<unsigned, 7> colors;
@@ -59,9 +62,12 @@ inline bool Villager(SDL_Renderer *renderer, const SDL_FRect &bounds, NpcType ty
         "033633326220", "020666666020", "040665566040", "040666666040",
         ".0066666600.", "..06666660..", "..02200220..", ".0660..0660.",
         ".0000..0000."};
+    const Uint64 phase = tick + static_cast<unsigned>(type) * 743u;
+    const bool inhale = phase % 3200 < 1240;
+    const bool blink = phase % 4780 < 120;
     if (type == NpcType::TORREN_ASH || type == NpcType::BRANN_DEEPWELL)
-        Paint(renderer, bounds, apron, colors);
-    else Paint(renderer, bounds, coat, colors);
+        Paint(renderer, bounds, apron, colors, inhale, blink ? 5 : -1);
+    else Paint(renderer, bounds, coat, colors, inhale, blink ? 4 : -1);
     return true;
 }
 

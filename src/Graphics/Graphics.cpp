@@ -1,5 +1,6 @@
 #include "Graphics.h"
 #include "DistrictSprites.h"
+#include "DistrictLife.h"
 #include <iostream>
 #include "../World/Map.h"
 #include "../World/World.h"
@@ -393,6 +394,21 @@ bool Graphics::Initialize()
     SDL_SetWindowTitle(window, "Embervale - Adventure Prototype");
 
     forestSprites.Initialize(renderer);
+#if defined(EMBERVALE_CHARACTER_FIT) && !defined(EMBERVALE_CHARACTER_FIT_PREVIEW)
+    // Plain world launches also use the layered player, without opening a profile.
+    try
+    {
+        const auto *base = SDL_GetBasePath();
+        if (!base) throw std::runtime_error(SDL_GetError());
+        const auto root = std::filesystem::path{reinterpret_cast<const char8_t *>(base)} /
+            "assets" / "embervale" / "custom-character-pilot";
+        characterFit.emplace(renderer, root, false, false, true);
+    }
+    catch (const std::exception &e)
+    {
+        Logger::Warn(std::string("Character layers unavailable. Using marker. ") + e.what());
+    }
+#endif
 
     return true;
 }
@@ -3042,7 +3058,7 @@ void Graphics::DrawWorldObjects(Map &map, const std::vector<std::unique_ptr<Enti
     int playerX, int playerY, int selectedTargetID, int localPlayerID)
 {
     static_assert(TileSize == ForestPilotLayout::TileSize);
-    enum class Kind { WALL, RESOURCE, STATION, MONSTER, NPC, PLAYER };
+    enum class Kind { WALL, ROOM, RESOURCE, STATION, MONSTER, NPC, PLAYER };
     struct Entry { float depth; Kind kind; std::size_t index; };
     std::vector<Entry> entries;
     struct Wall { const Building *building; int x, y; };
@@ -3055,7 +3071,14 @@ void Graphics::DrawWorldObjects(Map &map, const std::vector<std::unique_ptr<Enti
                     entries.push_back({y * TileSize + 24.0f, Kind::WALL, walls.size()});
                     walls.push_back({&b, x, y});
                 }
-    entries.reserve(resources.size() + stations.size() + entities.size() + 1);
+    if (worldArtEnabled)
+        for (std::size_t i = 0; i < map.GetBuildings().size(); ++i)
+        {
+            const auto &room = map.GetBuildings()[i];
+            if (room.Contains(playerX, playerY))
+                entries.push_back({(room.y + 1) * TileSize - 1.0f, Kind::ROOM, i});
+        }
+    entries.reserve(entries.size() + resources.size() + stations.size() + entities.size() + 1);
     for (std::size_t i = 0; i < resources.size(); ++i)
         entries.push_back({resources[i].GetY() * TileSize + 24.0f, Kind::RESOURCE, i});
     for (std::size_t i = 0; i < stations.size(); ++i)
@@ -3070,8 +3093,6 @@ void Graphics::DrawWorldObjects(Map &map, const std::vector<std::unique_ptr<Enti
     const auto nextPlayer = NextPlayerPosition(playerX, playerY);
     visualPlayerRectangle = {nextPlayer.x * TileSize + 4.0f, nextPlayer.y * TileSize + 4.0f,
         TileSize - 8.0f, TileSize - 8.0f};
-    if (worldArtEnabled && forestSprites.HasPlayer())
-        visualPlayerRectangle = {nextPlayer.x * TileSize + 4.0f, nextPlayer.y * TileSize - 12.0f, 24.0f, 36.0f};
 #ifdef EMBERVALE_CHARACTER_FIT
     if (const auto pose = FittedPlayerPose(MovementFacing(nextPlayer, playerX, playerY)))
         visualPlayerRectangle = characterFit->OcclusionBounds(
@@ -3096,6 +3117,7 @@ void Graphics::DrawWorldObjects(Map &map, const std::vector<std::unique_ptr<Enti
             SDL_RenderFillRect(renderer, &rect);
             break;
         }
+        case Kind::ROOM: DistrictLife::Room(renderer, map.GetBuildings()[entry.index], SceneryTick()); break;
         case Kind::RESOURCE: DrawResource(resources[entry.index]); break;
         case Kind::STATION: DrawStation(stations[entry.index]); break;
         case Kind::MONSTER:
@@ -3120,7 +3142,11 @@ void Graphics::DrawMap(Map &map)
     {
         for (int x = firstX; x < lastX; x++)
         {
-            if (worldArtEnabled && forestSprites.DrawGround(map, x, y)) continue;
+            if (worldArtEnabled && forestSprites.DrawGround(map, x, y))
+            {
+                DistrictLife::Nature(renderer, map, x, y, SceneryTick());
+                continue;
+            }
             SDL_FRect tileRectangle{
                 static_cast<float>(x * TileSize),
                 static_cast<float>(y * TileSize),
@@ -3255,11 +3281,7 @@ void Graphics::EnableCharacterPlaytest(const std::optional<std::filesystem::path
 #ifdef EMBERVALE_CHARACTER_FIT
     try
     {
-        const char *base = SDL_GetBasePath();
-        if (!base) throw std::runtime_error(SDL_GetError());
-        const auto root = std::filesystem::path{reinterpret_cast<const char8_t *>(base)} /
-            "assets" / "embervale" / "custom-character-pilot";
-        characterFit.emplace(renderer, root, false, false, true);
+        if (!characterFit) throw std::runtime_error("Missing character layers");
         appearancePanel.emplace(save);
         characterFit->Dress(appearancePanel->Profile().Current());
         customMode = custom;
@@ -3271,9 +3293,8 @@ void Graphics::EnableCharacterPlaytest(const std::optional<std::filesystem::path
     catch (const std::exception &e)
     {
         appearancePanel.reset();
-        characterFit.reset();
-        Logger::Warn(std::string("Character art unavailable. Using standard player. ") + e.what());
-        SDL_SetWindowTitle(window,"Embervale - Character art unavailable | Standard player");
+        Logger::Warn(std::string("Character appearance unavailable. ") + e.what());
+        SDL_SetWindowTitle(window,"Embervale - Character appearance unavailable");
     }
 #else
     throw std::runtime_error("The character playtest requires a client built with SDL 3.4 or newer");
@@ -3331,19 +3352,10 @@ void Graphics::DrawPlayer(
     const float dx = visualPlayerInitialized ? position.x - visualPlayerX : 0.0f;
     const float dy = visualPlayerInitialized ? position.y - visualPlayerY : 0.0f;
     const float travelled = std::hypot(dx, dy);
-    int walkPose = 0;
     if (travelled > 0.002f)
     {
         playerFacing = MovementFacing(position, playerX, playerY);
         playerWalkDistance = std::fmod(playerWalkDistance + travelled, ForestPilotLayout::PlayerWalkCycleTiles);
-        const float phase = playerWalkDistance / ForestPilotLayout::PlayerWalkCycleTiles *
-            PlayerAnimationTiming::WalkCycleMilliseconds;
-        int boundary = 0;
-        for (int pose = 0; pose < PlayerAnimationTiming::WalkPoses; ++pose)
-        {
-            boundary += PlayerAnimationTiming::WalkMilliseconds[pose];
-            if (phase < boundary) { walkPose = pose; break; }
-        }
     }
     visualPlayerX = position.x;
     visualPlayerY = position.y;
@@ -3363,29 +3375,7 @@ void Graphics::DrawPlayer(
     }
     if (characterFit) characterFit->ResetMotion();
 #endif
-    if (const auto &melee = meleePresentation.GetAnimation(); melee)
-    {
-        playerFacing = melee->facing;
-        walkPose = 0;
-        if (worldArtEnabled && forestSprites.DrawEquippedPlayer(visualPlayerX, visualPlayerY,
-            playerFacing, meleePresentation.GetPose(), melee->weapon, displayedShield, true)) return;
-    }
-    const auto &chop = woodcuttingPresentation.GetAnimation();
-    const auto &mine = miningPresentation.GetAnimation();
-    const auto *work = chop ? &*chop : mine ? &*mine : nullptr;
-    if (work)
-    {
-        playerFacing = work->facing;
-        walkPose = 0;
-        if (worldArtEnabled && (chop
-            ? forestSprites.DrawWoodcutting(visualPlayerX, visualPlayerY, playerFacing, woodcuttingPresentation.GetPose(), work->toolTier)
-            : forestSprites.DrawMiningAction(visualPlayerX, visualPlayerY, playerFacing, miningPresentation.GetPose(), work->toolTier))) return;
-    }
-    if (worldArtEnabled && !woodcuttingPresentation.GetAnimation() &&
-        forestSprites.DrawEquippedPlayer(visualPlayerX, visualPlayerY,
-            playerFacing, walkPose, displayedWeapon, displayedShield)) return;
-    if (worldArtEnabled && forestSprites.DrawPlayer(visualPlayerX, visualPlayerY, playerFacing, walkPose)) return;
-
+    // Basic rendering and missing assets use a marker, never a different avatar.
     SDL_FRect playerRectangle =
         SDL_FRect{visualPlayerX * TileSize + 4.0f,
                   visualPlayerY * TileSize + 4.0f,
@@ -3609,7 +3599,7 @@ std::optional<int> Graphics::GetFriendlyNpcAtScreenPosition(
             *npc, cameraTileX, cameraTileY);
         const bool spriteHit = worldArtEnabled && npc->GetNpcType() == NpcType::DEVELOPMENT_GUIDE &&
             forestSprites.HitMara(npc->GetPosition().GetX(), npc->GetPosition().GetY(),
-                static_cast<float>(mouseX + cameraTileX * TileSize), static_cast<float>(mouseY + cameraTileY * TileSize));
+                static_cast<float>(mouseX + cameraTileX * TileSize), static_cast<float>(mouseY + cameraTileY * TileSize), lastPresentationTick);
         if (spriteHit || IsPointInsideRectangle(
                 static_cast<float>(mouseX),
                 static_cast<float>(mouseY),
@@ -3708,7 +3698,7 @@ Graphics::WorldHoverTarget Graphics::ResolveWorldHoverTarget(
 
         const SDL_FRect bounds = GetFriendlyNpcScreenRectangle(*npc);
         const bool spriteHit = worldArtEnabled && npc->GetNpcType() == NpcType::DEVELOPMENT_GUIDE &&
-            forestSprites.HitMara(npc->GetPosition().GetX(), npc->GetPosition().GetY(), screenX, screenY);
+            forestSprites.HitMara(npc->GetPosition().GetX(), npc->GetPosition().GetY(), screenX, screenY, lastPresentationTick);
         if (spriteHit || IsPointInsideRectangle(screenX, screenY, bounds))
         {
             return {WorldHoverTargetType::FRIENDLY_NPC, npc->GetID(),
@@ -3926,8 +3916,8 @@ void Graphics::DrawNpc(const Entity &value)
     const bool isMara = npc != nullptr &&
         npc->GetNpcType() == NpcType::DEVELOPMENT_GUIDE;
     if (isMara && worldArtEnabled && forestSprites.DrawMara(
-            npc->GetPosition().GetX(), npc->GetPosition().GetY())) return;
-    if (worldArtEnabled && npc && DistrictSprites::Villager(renderer, npcRectangle, npc->GetNpcType())) return;
+            npc->GetPosition().GetX(), npc->GetPosition().GetY(), SceneryTick())) return;
+    if (worldArtEnabled && npc && DistrictSprites::Villager(renderer, npcRectangle, npc->GetNpcType(), SceneryTick())) return;
     const bool isTorren = npc != nullptr &&
         npc->GetNpcType() == NpcType::TORREN_ASH;
     Uint8 red = 255, green = 150, blue = 50;
@@ -4277,9 +4267,15 @@ void Graphics::DrawMonsterCombatFeedback(
     const std::vector<std::unique_ptr<Entity>> &entities,
     const std::map<int, MeleeCombatFeedback> &combatFeedbacks)
 {
+    std::erase_if(impactStarts, [&](const auto &entry) { return !combatFeedbacks.contains(entry.first); });
     for (const auto &[defenderEntityID, feedback] : combatFeedbacks)
     {
-        (void)defenderEntityID;
+        auto [start, inserted] = impactStarts.try_emplace(defenderEntityID,
+            ImpactStart{feedback.attackerEntityID, feedback.completionTick, lastPresentationTick});
+        auto &event = start->second;
+        if (!inserted && (event.attacker != feedback.attackerEntityID ||
+            event.completion != feedback.completionTick || event.tick > lastPresentationTick))
+            event = {feedback.attackerEntityID, feedback.completionTick, lastPresentationTick};
 
         Entity *entity = GetEntityByID(
             entities,
@@ -4317,6 +4313,8 @@ void Graphics::DrawMonsterCombatFeedback(
             feedback.hit ? 70 : 235,
             255);
 
+        if (worldArtEnabled)
+            DistrictLife::Impact(renderer, bodyRectangle, feedback, lastPresentationTick - event.tick);
         const std::string feedbackText = GetCombatFeedbackLabel(feedback);
 
         SDL_RenderDebugText(

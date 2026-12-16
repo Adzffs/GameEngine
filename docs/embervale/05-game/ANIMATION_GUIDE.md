@@ -1,5 +1,7 @@
 # Animation guide
 
+For [layered player regression checks](../06-development/DISTRICT_LIFE_2026-12-16.md), compare the default preview to the explicit full outfit with `--still-scenery`. Freeze ambient motion during whole-frame comparisons so an unrelated blink or ripple cannot hide a missing player pose. Repeat with scenery active for visual review.
+
 **Compare live and preview motion.** Match facing, equipment, phase and transition substep before comparing two frames. An independent preview clock can make a valid pose look mistimed. Label sample equipment and keep preview playback separate from gameplay commands, rewards and sound triggers. See the [River Crossing preview checks](../06-development/playtest-research-2026-12-10/interface-and-world.md#u4-preview-the-same-movement-the-player-will-see).
 
 **Fitted action review, 10 December.** Inspect intermediate poses, including the quarter turn between anticipation and contact. A south-east motion crossed the face even though both endpoints looked clear. Check the unmasked centreline against the head before inspecting the final composite, then inspect near and far hands on the actual world sprite. [Motion controls, geometry and tests](../06-development/CHARACTER_APPEARANCE_2026-12-10.md).

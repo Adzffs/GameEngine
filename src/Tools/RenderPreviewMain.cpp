@@ -56,11 +56,13 @@ int main(int argc, char **argv)
         std::optional<std::string_view> fitOutfit, fitScale;
         std::optional<std::filesystem::path> sequence;
         float zoom = 1.0f;
+        bool stillScenery = false;
         int frames = 0, condition = -1;
         for (int index = 3; index < argc; ++index)
         {
             const std::string_view option = argv[index];
             if (option == "--basic") basic = true;
+            else if (option == "--still-scenery") stillScenery = true;
             else if (option == "--condition" && index + 1 < argc)
             {
                 const std::string_view value = argv[++index];
@@ -219,11 +221,12 @@ int main(int argc, char **argv)
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
         Graphics graphics;
         if (!graphics.Initialize()) throw std::runtime_error("Preview renderer initialization failed");
-        if (fitOutfit)
-            graphics.EnableCharacterFitPreview("assets/embervale/custom-character-pilot", *fitOutfit == "knee", fitScale == "native");
+        if (stillScenery) graphics.FreezeScenery();
+        if (!basic)
+            graphics.EnableCharacterFitPreview("assets/embervale/custom-character-pilot", fitOutfit == "knee", fitScale == "native");
         // A capture sequence uses a private 25-Hz clock for the presentation.
         constexpr Uint64 firstTick = 1000;
-        if (sequence) graphics.SetCaptureTick(firstTick);
+        graphics.SetCaptureTick(firstTick);
         graphics.SynchronizeGatheringRewards(playerID, world.GetGatheringRewardEvents());
         graphics.SynchronizeMeleeResults(playerID, world.GetMeleeCombatEvents());
         graphics.SetCompiledMapLabelsVisible(false);
@@ -270,7 +273,7 @@ int main(int argc, char **argv)
         }
         for (int frame = 0; frame < frameCount; ++frame)
         {
-            if (sequence) graphics.SetCaptureTick(firstTick + frame * 40);
+            graphics.SetCaptureTick(firstTick + frame * 40);
             if (frame > 0)
             {
                 if (walkTo && sequence)

@@ -218,6 +218,7 @@ void ForestSprites::InitializeCatalogue(SDL_Renderer *target,
         if (frame.id == "resource.rock.copper.intact") copper = &frame;
         if (frame.id == "resource.rock.tin.intact") tin = &frame;
         if (frame.id == "resource.rock.depleted") rubble = &frame;
+#ifndef EMBERVALE_CHARACTER_FIT
         if (frame.id.starts_with("character.player.") && frame.facing >= 0 && frame.facing < static_cast<int>(player.size()) &&
             frame.animationFrame >= 0 && frame.animationFrame < PlayerAnimationTiming::WalkPoses)
             player[frame.facing][frame.animationFrame] = &frame;
@@ -241,6 +242,7 @@ void ForestSprites::InitializeCatalogue(SDL_Renderer *target,
             if (frame.id.starts_with("equipment.melee.") && frame.grassVariant >= 0 && frame.grassVariant < 9)
                 meleeEquipment[frame.grassVariant][frame.facing][frame.animationFrame] = &frame;
         }
+#endif
     }
 #if SDL_VERSION_ATLEAST(3, 4, 0)
     if (!renderer) return;
@@ -249,6 +251,11 @@ void ForestSprites::InitializeCatalogue(SDL_Renderer *target,
     for (std::size_t index = 0; index < specs.size(); ++index)
     {
         const auto &expected = specs[index];
+#ifdef EMBERVALE_CHARACTER_FIT
+        // Historical atlas tests still load these in isolation. Live clients use layered art.
+        const std::string_view file = expected.filename;
+        if (file == "player.png" || file == "axes.png" || file == "pickaxes.png" || file == "equipment.png") continue;
+#endif
         SDL_Surface *surface = nullptr;
         std::string reason = "no matching supported PNG";
         if (backendEdge > 0 && (expected.width > backendEdge || expected.height > backendEdge))
@@ -622,17 +629,29 @@ const ForestSprites::Frame *ForestSprites::TreeFrame(int x, int y, bool active) 
     return Available(frame) ? frame : active ? tree : stump;
 }
 
+#ifndef EMBERVALE_CHARACTER_FIT
 bool ForestSprites::DrawPlayer(float tileX, float tileY, int facing, int pose) const
 {
     const auto *frame = player[std::clamp(facing, 0, static_cast<int>(player.size()) - 1)][std::clamp(pose, 0, PlayerAnimationTiming::WalkPoses - 1)];
     return DrawCharacter(frame, tileX, tileY);
 }
+#endif
 
-bool ForestSprites::DrawMara(int tileX, int tileY) const
+bool ForestSprites::DrawMara(int tileX, int tileY, Uint64 tick) const
 {
-    return DrawCharacter(mara, static_cast<float>(tileX), static_cast<float>(tileY));
+    if (!Available(mara) || tick % 3500 < 2200)
+        return DrawCharacter(mara, static_cast<float>(tileX), static_cast<float>(tileY));
+    const auto bounds = Bounds(*mara, tileX, tileY);
+    const float belt = mara->pivot.y - 12;
+    DrawCharacterShadow(bounds.x + mara->pivot.x, bounds.y + mara->pivot.y);
+    // Duplicate the belt seam when lifting the shoulders. Keep both feet fixed.
+    const SDL_FRect upper{mara->source.x, mara->source.y, bounds.w, belt + 1};
+    const SDL_FRect lower{mara->source.x, mara->source.y + belt, bounds.w, bounds.h - belt};
+    return Draw(mara, {bounds.x, bounds.y - 1, bounds.w, upper.h}, &upper) &&
+           Draw(mara, {bounds.x, bounds.y + belt, bounds.w, lower.h}, &lower);
 }
 
+#ifndef EMBERVALE_CHARACTER_FIT
 bool ForestSprites::DrawWoodcutting(float tileX, float tileY, int facing, int pose, int axeTier) const
 {
     if (facing < 0 || facing >= 8 || pose < 0 || pose >= PlayerAnimationTiming::ChoppingPoses || axeTier < 0 || axeTier >= 3) return false;
@@ -694,13 +713,34 @@ bool ForestSprites::DrawEquippedPlayer(float tileX, float tileY, int facing, int
     return true;
 }
 
+#endif
+
 bool ForestSprites::DrawShieldIcon(const SDL_FRect &slot) const
 {
+#ifdef EMBERVALE_CHARACTER_FIT
+    // Inventory art is independent of the retired equipment animation atlas.
+    const PixelDetail icon(renderer, slot.x + slot.w / 2, slot.y + slot.h / 2);
+    const int radius = static_cast<int>(std::min(slot.w, slot.h) * 0.34f);
+    if (radius < 4) return false;
+    for (int row = -radius; row <= radius; ++row)
+    {
+        const int half = radius - std::max(0, row);
+        icon.Box(-half, row, half * 2 + 1, 1, 0x462d26);
+        if (half > 1 && row > -radius)
+            icon.Box(1 - half, row, half * 2 - 1, 1, row == 1 - radius ? 0xf0c278 : 0xa46134);
+    }
+    icon.Box(-1, 1 - radius, 3, radius * 2 - 2, 0xe0ab62);
+    icon.Box(-radius + 1, -3, radius * 2 - 1, 2, 0xe0ab62);
+    icon.Box(-2, -4, 5, 5, 0x47322b);
+    icon.Box(-1, -3, 3, 3, 0xb4b8ab);
+    return true;
+#else
     const auto *shield = meleeEquipment[8][0][0];
     if (!Available(shield)) return false;
     const float scale = std::min({2.0f, (slot.w - 6) / shield->source.w, (slot.h - 6) / shield->source.h});
     const float width = shield->source.w * scale, height = shield->source.h * scale;
     return Draw(shield, {slot.x + (slot.w - width) * 0.5f, slot.y + (slot.h - height) * 0.5f, width, height});
+#endif
 }
 
 bool ForestSprites::DrawCharacter(const Frame *frame, float tileX, float tileY) const
@@ -745,8 +785,10 @@ bool ForestSprites::DrawStation(StationType type, int tileX, int tileY) const
     return Available(frame) && Draw(frame, Bounds(*frame, tileX, tileY));
 }
 
-bool ForestSprites::HitMara(int tileX, int tileY, float worldX, float worldY) const
+bool ForestSprites::HitMara(int tileX, int tileY, float worldX, float worldY, Uint64 tick) const
 {
+    if (Available(mara) && tick % 3500 >= 2200 && worldY < tileY * 32 + mara->ground.y - 12)
+        worldY += 1;
     return Hit(mara, tileX, tileY, worldX, worldY);
 }
 

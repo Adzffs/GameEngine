@@ -1,5 +1,7 @@
 # Embervale / GameEngine
 
+**Phase 4 · [District life and the player animation fix](docs/embervale/06-development/DISTRICT_LIFE_2026-12-16.md)** — The layered character now appears by default. Explore furnished rooms, watch wildlife and see combat results in motion.
+
 **Phase 3 · [Explore the River Crossing districts](docs/embervale/06-development/RIVER_DISTRICTS_2026-12-16.md)** — Follow the coloured banners, cross the timber bridges and find the quarry. The Windows packager accepts `--districts` for the new map.
 
 **Phase 2 · [Play the six-quest story](docs/embervale/06-development/RIVER_CROSSING_STORY_2026-12-16.md)** — Ashfang and Cinder Warden kills now advance their quests. See the route, both reward choices and five replay results.

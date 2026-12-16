@@ -1,5 +1,7 @@
 # Embervale handbook
 
+[Phase 4 district life and player animation fix](06-development/DISTRICT_LIFE_2026-12-16.md)
+
 [Phase 2 story route and completion evidence](06-development/RIVER_CROSSING_STORY_2026-12-16.md)
 
 [16 December integrated playtest, findings and game plan](06-development/RIVER_CROSSING_REVIEW_2026-12-16.md)

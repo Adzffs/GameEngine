@@ -13,7 +13,7 @@ def check(preview: Path, root: Path) -> None:
 
         def render(name, *options, focus=("15", "25"), cwd=root, success=True):
             path = output / (name + ".png")
-            cmd = [preview, world, path, "--focus", *focus, *options]
+            cmd = [preview, world, path, "--still-scenery", "--focus", *focus, *options]
             result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=30)
             if (result.returncode == 0) != success:
                 raise AssertionError(f"{name} returned {result.returncode}\n{result.stdout}\n{result.stderr}")
@@ -27,12 +27,13 @@ def check(preview: Path, root: Path) -> None:
         fitted = render("fitted", *full)
         knee = render("knee", "--fit-outfit", "knee")
         native = render("native", *full, "--fit-scale", "native")
-        if len({current, fitted, knee, native}) != 4:
+        if current != fitted or len({fitted, knee, native}) != 3:
             raise AssertionError("World comparison lost a distinct outfit or scale")
 
         shield = ("--shield",)
-        if len({render("shield", *shield), render("shield-fit", *shield, *full),
-                render("shield-knee", *shield, "--fit-outfit", "knee"), fitted}) != 4:
+        equipped = render("shield", *shield)
+        if equipped != render("shield-fit", *shield, *full) or len({equipped,
+                render("shield-knee", *shield, "--fit-outfit", "knee"), fitted}) != 3:
             raise AssertionError("Equipping the shield lost the shield, body or trouser choice")
         def walk(name, start, end, outfit, frames=18, via=None):
             sequence = output / name
@@ -49,7 +50,7 @@ def check(preview: Path, root: Path) -> None:
         east = walk("east-current", start, corner, (), 31)
         east_full = walk("east-full", start, corner, full, 31)
         east_knee = walk("east-knee", start, corner, short, 31)
-        if any(len({a, b, c}) != 3 for a, b, c in zip(east, east_full, east_knee)):
+        if any(a != b or b == c for a, b, c in zip(east, east_full, east_knee)):
             raise AssertionError("East route lost a fitted outfit during the turn, walk or arrival")
         if any(len(set(route[16:])) != 1 for route in (east_full, east_knee)):
             raise AssertionError("East standing pose did not hold after arrival")
@@ -60,14 +61,14 @@ def check(preview: Path, root: Path) -> None:
             for straight, turning in ((east, turn), (east_full, turn_full), (east_knee, turn_knee)):
                 if straight[:16] != turning[:16] or straight[16] == turning[16]:
                     raise AssertionError(f"The {direction} turn did not begin immediately after the east waypoint")
-            if any(len({a, b, c}) != 3 for a, b, c in zip(turn[16:], turn_full[16:], turn_knee[16:])):
+            if any(a != b or b == c for a, b, c in zip(turn[16:], turn_full[16:], turn_knee[16:])):
                 raise AssertionError(f"The {direction} leg lost a fitted outfit during movement or arrival")
             # Let the camera finish following the player after the last tile.
             if any(len(set(route[-12:])) != 1 for route in (turn_full, turn_knee)):
                 raise AssertionError(f"The {direction} standing pose did not hold after arrival")
             equipped = walk(direction + "-shield", start, end, shield, 33, via=corner)
             fitted_equipped = walk(direction + "-shield-fit", start, end, shield + full, 33, via=corner)
-            if any(a == b for a, b in zip(equipped, fitted_equipped)):
+            if equipped != fitted_equipped:
                 raise AssertionError(f"The {direction} shield walk reverted to the old player")
         # Approach the same junction from each corner. Once the camera settles
         # the same world is visible, so each held diagonal must still be distinct.
@@ -78,7 +79,7 @@ def check(preview: Path, root: Path) -> None:
             ordinary = walk(facing + "-current", origin, junction, (), 43)
             trousers = walk(facing + "-full", origin, junction, full, 43)
             shorts = walk(facing + "-knee", origin, junction, short, 43)
-            if any(len({a, b, c}) != 3 for a, b, c in zip(ordinary, trousers, shorts)):
+            if any(a != b or b == c for a, b, c in zip(ordinary, trousers, shorts)):
                 raise AssertionError(f"{facing} lost its layered outfit or trouser choice")
             if any(len(set(route[-6:])) != 1 for route in (trousers, shorts)):
                 raise AssertionError(f"{facing} did not hold its standing pose")
@@ -86,9 +87,9 @@ def check(preview: Path, root: Path) -> None:
         if len(diagonal_stands) != 8:
             raise AssertionError("Two fitted diagonal stands rendered the same image")
         armed = ("--weapon", "bronze-sword", "--shield")
-        old = walk("diagonal-armed", (16, 26), junction, armed)
-        new = walk("diagonal-armed-fit", (16, 26), junction, armed + full)
-        if any(a == b for a, b in zip(old, new)):
+        default = walk("diagonal-armed", (16, 26), junction, armed)
+        explicit = walk("diagonal-armed-fit", (16, 26), junction, armed + full)
+        if default != explicit:
             raise AssertionError("The diagonal equipped walk reverted to the old player")
 
         # Exercise active World actions through Graphics, including shield + tool.
@@ -100,8 +101,17 @@ def check(preview: Path, root: Path) -> None:
                 name = action + "-" + variant
                 render(name, *options, *outfit, "--frames-to", output/name, focus=focus)
                 histories.append([sha256(p.read_bytes()).digest() for p in sorted((output/name).glob("frame-*.png"))])
-            if any(len(frames) != 25 for frames in histories) or any(len(set(row)) != 3 for row in zip(*histories)):
+            if any(len(frames) != 25 for frames in histories) or any(a != b or b == c for a, b, c in zip(*histories)):
                 raise AssertionError(f"{action} lost the fitted outfit during its action")
+
+        # Reported regression at the Ashfang encounter, including contact and recovery.
+        attack = ("--melee", "84", "82", "--weapon", "bronze-sword", "--shield", "--frames", "48")
+        for name, outfit in (("ashfang-default", ()), ("ashfang-full", full)):
+            render(name, *attack, *outfit, "--frames-to", output/name, focus=("83", "82"))
+        for i in range(48):
+            frame = f"frame-{i:03}.png"
+            if (output/"ashfang-default"/frame).read_bytes() != (output/"ashfang-full"/frame).read_bytes():
+                raise AssertionError(f"Unexpected body at Ashfang, frame {i}")
 
         render("missing-layers", *full, cwd=output, success=False)
         render("missing-outfit", "--fit-scale", "world", success=False)

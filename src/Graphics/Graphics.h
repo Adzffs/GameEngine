@@ -88,6 +88,7 @@ public:
     void EnableCharacterFitPreview(const std::filesystem::path &pilotRoot, bool kneePants, bool nativeSize)
     { characterFit.emplace(renderer, pilotRoot, kneePants, nativeSize); }
     void SetCaptureTick(Uint64 tick) { captureTick = tick; }
+    void FreezeScenery() { freezeScenery = true; }
 #endif
     void ProcessEvents(bool &running, const World *world = nullptr);
     bool ConsumeClickedTile(int &tileX, int &tileY);
@@ -635,6 +636,10 @@ private:
     int minimapOriginX = 0;
     int minimapOriginY = 0;
     Uint64 lastPresentationTick = 0;
+    bool freezeScenery = false;
+    Uint64 SceneryTick() const { return freezeScenery ? 0 : lastPresentationTick; }
+    struct ImpactStart { int attacker, completion; Uint64 tick; };
+    std::map<int, ImpactStart> impactStarts;
     float presentationDeltaSeconds = 1.0f / 60.0f;
     bool gameGuideVisible = false;
     bool displayedJourneyActive = false;

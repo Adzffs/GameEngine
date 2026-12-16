@@ -48,9 +48,9 @@ public:
     bool DrawEquippedPlayer(float tileX, float tileY, int facing, int pose,
         ItemType weapon, ItemType shield, bool attacking = false) const;
     bool DrawShieldIcon(const SDL_FRect &slot) const;
-    bool DrawMara(int tileX, int tileY) const;
+    bool DrawMara(int tileX, int tileY, Uint64 tick = 0) const;
     bool DrawStation(StationType type, int tileX, int tileY) const;
-    bool HitMara(int tileX, int tileY, float worldX, float worldY) const;
+    bool HitMara(int tileX, int tileY, float worldX, float worldY, Uint64 tick = 0) const;
     bool HitStation(StationType type, int tileX, int tileY, float worldX, float worldY) const;
     bool DrawBuildingWall(const Building &building, int x, int y, const SDL_FRect &player) const;
     bool DrawBuildingRoof(const Building &building, const SDL_FRect &player, float deltaSeconds);
