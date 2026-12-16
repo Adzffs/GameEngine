@@ -1,5 +1,42 @@
 # Embervale | River Crossing review and game plan
 
+## Phase 1 follow-up · 16 December
+
+Windows Debug verification passed 139/139 client checks and 109/109 standalone headless checks. The extracted game executable matched the build. Default, recovery and temporary startup probes passed with simulated video and audio.
+
+The practice guidance ticket below is implemented. The guide checks the live owner and target binding before recommending the Practice Mossling. A V above the creature distinguishes it from a selected ordinary monster. With four blocked neighbours the guide suggests a passive Mossling. Opening a tile restores the practice cue. A capacity warning takes priority.
+
+The lesson regression covers a blocked clearing, one reopened tile, a rejected one-free-slot attack, partial damage, player death and respawn with the remaining budget. The journey replay covers partial reload and skip. The launcher test writes three distinct outfits and coin stacks before reopening any, rejects a competing writer for each and exercises damaged-save recovery in a disposable folder. Hardware display, audio and a manual three-slot playthrough remain open.
+
+### First-fight results
+
+[All 600 outcomes](playtest-research-2026-12-10/first-fights-integrated.csv) · [Replay tool](../../../src/Tools/EconomyReportMain.cpp)
+
+Each pair uses the same combat seed, route and style with a freshly prepared character. Each row below contains 50 fights per target. Seconds span the first resolved player attack through defeat at 0.6 seconds per tick. P90 uses nearest rank.
+
+| Route | Style | Practice median / P90 | Ordinary median / P90 | Practice within 20–40 s |
+|---|---|---:|---:|---:|
+| Sword | Accurate | 28.8 / 40.8 | 127.2 / 151.2 | 43/50 |
+| Sword | Aggressive | 27.6 / 36.0 | 80.4 / 105.6 | 39/50 |
+| Sword | Defensive | 36.0 / 48.0 | 156.0 / 206.4 | 31/50 |
+| Prepared | Accurate | 28.8 / 36.0 | 128.4 / 168.0 | 48/50 |
+| Prepared | Aggressive | 30.0 / 38.4 | 81.6 / 103.2 | 40/50 |
+| Prepared | Defensive | 38.4 / 48.0 | 154.8 / 204.0 | 29/50 |
+
+Practice median was 31.2 seconds (P90 43.2), versus 120.0 (P90 177.6) for ordinary enemies. Longest consecutive zero-damage streaks were 7 and 23. Median damage received was 1 and 5 respectively. Of the practice fights, 63 left the player unhurt. Keep healing optional. Both groups delivered loot and advanced to banking with no remaining practice target. The ordinary control was a first kill of the shared creature, not a repeat-drop test.
+
+Aggregate Attack plus Defence XP per minute of measured fighting was 80.6 for practice and 42.6 for ordinary. The lesson awards fewer total XP per fight but pays faster, which makes single-use enforcement important. Keep the current balance for the next observed playtest. Check defensive pacing and repeated ordinary kills after banking before adjusting global enemy stats.
+
+Reproduce in a Release build with content tools enabled. The original six-row comparison remains available.
+
+```powershell
+./build-release/EmbervaleEconomyReport.exe --sample-first-fights 1337 50 --world content/worlds/river-crossing.blockout.json
+```
+
+The Phase 1 ZIP has SHA-256 `860671c82aa8c9212013080857707706c61aee30b82c14d1e7b76560b8c93080`. The previous hashes, open ticket and proposed sampling work below describe the baseline before this update.
+
+## Original integration review
+
 16 December 2026 · Windows playtest candidate · [Primary milestone #52](https://github.com/Adzffs/GameEngine/issues/52) · [First fight #53](https://github.com/Adzffs/GameEngine/issues/53)
 
 **Recommendation: keep this build available for private testing. Make the next milestone a complete trip from a fresh character to the Cinder Warden and back to town.** The automated journey currently proves the starter loop through banking, Mara, deliberate death and recovery. It does not demonstrate that an unaided player can find, finish and enjoy the story. Treat the 30–60 minute target as a question to measure.

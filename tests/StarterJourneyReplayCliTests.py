@@ -56,6 +56,18 @@ class StarterJourneyReplayCliTests(unittest.TestCase):
             self.assertGreater(int(row["attempts"]), 0)
         self.assert_isolated()
 
+    def test_matched_fights(self):
+        result = self.run_tool("--sample-first-fights", "1337", "1", "--world", self.world)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = list(csv.DictReader(result.stdout.splitlines()))
+        self.assertEqual(len(rows), 12)
+        self.assertEqual({r["target"] for r in rows}, {"ordinary", "practice"})
+        for row in rows:
+            self.assertEqual(row["seed"], "1337")
+            self.assertEqual(int(row["damage"]), 10 if row["target"] == "practice" else 20)
+            self.assertLess(int(row["longest_zero_streak"]), int(row["attempts"]))
+        self.assert_isolated()
+
     def test_full_journey_repeatable_and_isolated(self):
         first = self.run_tool("--replay-starter-journey", "--world", self.world)
         second = self.run_tool("--replay-starter-journey", "--world", self.world)

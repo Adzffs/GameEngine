@@ -2,6 +2,8 @@
 #include "Content/Import/StarterWorldRuntimeInput.h"
 #include "Graphics/Graphics.h"
 #include "Persistence/WorldPlayerPersistenceLifecycle.h"
+#include "Player/CharacterAppearance.h"
+#include "Player/Player.h"
 #include "Tools/RiverCrossingLauncher.h"
 #include "World/World.h"
 
@@ -84,12 +86,40 @@ int main()
     auto create = choose();
     test.Expect(create.slot == slot && !create.revision.bytes, "Slot one retains its original name");
     if (create.slot != slot) return test.Finish();
-    {
-        World world(StarterWorldImport::LoadFile(snapshot));
-        WorldPlayerPersistenceLifecycle owner(slot, PlayerInitializationMode::FRESH_START);
-        test.Expect(owner.Start(world, WorldPlayerPersistenceLifecycle::Clock::now(), &create.revision).WasCreatedNew()
-            && owner.Shutdown(world).IsSuccess(), "Create a real player from the chosen slot");
-    }
+    const std::array keys{SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3};
+    const std::array paths{slot, saves / "river-crossing-2.save", saves / "river-crossing-3.save"};
+    // Write all three before reopening any, so aliases cannot hide behind
+    // an immediate save/load round trip of the last-written character.
+    for (bool restoring : {false, true})
+        for (int i = 0; i < 3; ++i)
+        {
+            Key(keys[i]);
+            Key(SDL_SCANCODE_RETURN);
+            const auto selection = choose();
+            test.Expect(selection.slot == paths[i] && selection.revision.bytes.has_value() == restoring,
+                "Fresh and occupied launcher slots are independent");
+            if (selection.slot != paths[i]) return test.Finish();
+            World world(StarterWorldImport::LoadFile(snapshot));
+            WorldPlayerPersistenceLifecycle owner(paths[i], PlayerInitializationMode::FRESH_START);
+            auto start = owner.Start(world, WorldPlayerPersistenceLifecycle::Clock::now(), &selection.revision);
+            test.Expect(start.IsSuccess() && start.WasLoadedFromFile() == restoring, "Open chosen player");
+            if (!start.IsSuccess()) return test.Finish();
+            auto &player = dynamic_cast<Player &>(*world.GetEntityByID(owner.GetTrackedPlayerEntityID().value()));
+            AppearanceProfile profile(paths[i]);
+            const CharacterAppearance look{{1+i, i, 2, 3+i, 2, 1}};
+            if (!restoring)
+            {
+                test.Expect(player.GetInventory().AddItem(ItemType::COINS, 10+i) && profile.Apply(look),
+                    "Assign distinct inventory and outfit");
+                World other(StarterWorldImport::LoadFile(snapshot));
+                WorldPlayerPersistenceLifecycle contender(paths[i], PlayerInitializationMode::FRESH_START);
+                test.Expect(!contender.Start(other).IsSuccess(), "Reject a second writer to a busy player");
+            }
+            else
+                test.Expect(profile.Current() == look && player.GetInventory().GetItemAmount(ItemType::COINS) == 10+i,
+                    "Reopening restores the correct outfit and coin stack");
+            test.Expect(owner.Shutdown(world).IsSuccess(), "Save and release the selected player");
+        }
     Key(SDL_SCANCODE_RETURN);
     auto resume = choose();
     test.Expect(resume.slot == slot && resume.revision.bytes &&

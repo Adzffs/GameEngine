@@ -4,6 +4,11 @@ This log records changes on the branch where they appear. See [development histo
 
 ## Unreleased
 
+### 16 December 2026 · Phase 1
+
+- Show a V over the player's Practice Mossling. Suggest a regular passive Mossling when no practice target is available.
+- Verify three independent save slots, blocked practice spawns and partial encounter progress after death. Add [matched combat measurements](docs/embervale/06-development/RIVER_CROSSING_REVIEW_2026-12-16.md) across both routes and all three styles.
+
 ### 16 December 2026 · River Crossing integrated playtest
 
 - Combine the character launcher and appearance profiles, starter recovery, HUD, quest, packaging, progression, inventory and audio fixes.

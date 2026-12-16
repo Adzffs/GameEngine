@@ -39,6 +39,7 @@ namespace
         "       EmbervaleEconomyReport --replay-starter-upgrade [--world <snapshot.json>]\n"
         "       EmbervaleEconomyReport --replay-starter-journey --world <snapshot.json>\n"
         "       EmbervaleEconomyReport --compare-first-fights --world <snapshot.json>\n"
+        "       EmbervaleEconomyReport --sample-first-fights <first-seed> <count> --world <snapshot.json>\n"
         "       EmbervaleEconomyReport --help\n"
         "No arguments: validate content and report current starter prices, recipes and quest guidance.\n"
         "Timber replay uses explicit seed coins; starter replay gathers all its own materials and coins.\n"
@@ -143,8 +144,11 @@ namespace
         return result.str();
     }
 
-    std::string FirstFight(AuthoritativeReplay &replay, CombatStyle style, bool quick)
+    enum class FightMode { SUMMARY, PRACTICE, ORDINARY };
+
+    std::string FirstFight(AuthoritativeReplay &replay, CombatStyle style, bool quick, FightMode mode)
     {
+        const bool control = mode == FightMode::ORDINARY;
         auto &player = replay.player;
         auto &world = replay.world;
         const int id = player.GetID();
@@ -154,11 +158,13 @@ namespace
         int target = 0;
         for (const auto &entity : world.GetEntities())
             if (const auto *monster = dynamic_cast<const Monster *>(entity.get());
-                monster && monster->GetIntroductoryOwnerID() == id) target = monster->GetID();
-        if (!target) throw std::runtime_error("practice target missing");
+                monster && (control ? monster->GetNpcSpawnId() == NpcSpawnId::PASSIVE_DEVELOPMENT_SPAWN
+                                    : monster->GetIntroductoryOwnerID() == id)) target = monster->GetID();
+        if (!target) throw std::runtime_error("first fight target missing");
         const auto xp = [&](SkillType skill) { return player.GetSkills().GetSkill(skill).GetXP(); };
         const int attack = xp(SkillType::ATTACK), defence = xp(SkillType::DEFENCE);
         int first = -1, attempts = 0, damage = 0, incoming = 0;
+        int streak = 0, longest = 0;
         replay.Submit(AttackCommand{id, target});
         for (int tick = 0; ; ++tick)
         {
@@ -169,31 +175,39 @@ namespace
                 {
                     if (first < 0) first = replay.ticks;
                     ++attempts;
+                    streak = event.actualDamageApplied ? 0 : streak + 1;
+                    longest = std::max(longest, streak);
                     damage += event.actualDamageApplied;
                 }
                 if (event.defenderEntityID == id) incoming += event.actualDamageApplied;
             }
-            if (!world.GetEntityByID(target)) break;
+            if (player.GetTutorialState().GetStep() == TutorialStep::LOOT_AND_BANK) break;
             replay.Step();
         }
-        if (damage != 10 || player.GetTutorialState().GetLessonLoot() != LessonLoot::DELIVERED ||
-            player.GetTutorialState().GetStep() != TutorialStep::LOOT_AND_BANK)
-            throw std::runtime_error("invalid practice outcome");
+        if (damage != (control ? 20 : 10) ||
+            player.GetTutorialState().GetLessonLoot() != LessonLoot::DELIVERED)
+            throw std::runtime_error("invalid first fight outcome");
+        for (const auto &entity : world.GetEntities())
+            if (const auto *monster = dynamic_cast<const Monster *>(entity.get());
+                monster && monster->GetIntroductoryOwnerID() == id)
+                throw std::runtime_error("practice target survived tutorial advancement");
         std::ostringstream row;
         row << (quick ? "sword" : "prepared") << ','
             << (style == CombatStyle::ACCURATE ? "accurate" :
                 style == CombatStyle::AGGRESSIVE ? "aggressive" : "defensive")
             << ',' << attempts << ',' << replay.ticks - first << ',' << damage << ',' << incoming
-            << ',' << xp(SkillType::ATTACK) - attack << ',' << xp(SkillType::DEFENCE) - defence << '\n';
+            << ',' << xp(SkillType::ATTACK) - attack << ',' << xp(SkillType::DEFENCE) - defence;
+        if (mode != FightMode::SUMMARY) row << ',' << longest;
         return row.str();
     }
 
     std::string StarterReplay(const std::optional<StarterWorldExport::Snapshot> &snapshot,
         bool completeJourney = false, bool *journeyPassed = nullptr,
-        std::optional<CombatStyle> comparison = {}, bool quick = false)
+        std::optional<CombatStyle> comparison = {}, bool quick = false,
+        unsigned CombatSeed = 1337U, FightMode mode = FightMode::SUMMARY)
     {
         QuietRuntime quiet;
-        constexpr unsigned CombatSeed = 1337U, RewardSeed = 7331U, GatheringSeed = 9001U;
+        constexpr unsigned RewardSeed = 7331U, GatheringSeed = 9001U;
         auto owner = snapshot ? std::make_unique<World>(*snapshot, CombatSeed, RewardSeed, GatheringSeed) :
             std::make_unique<World>(CombatSeed, RewardSeed, GatheringSeed);
         World &world = *owner;
@@ -269,7 +283,7 @@ namespace
         replay.Equip(ItemType::BRONZE_SWORD);
         const int swordTick = replay.ticks;
         checkpoint("forge_and_equip_sword");
-        if (quick) return FirstFight(replay, comparison.value(), true);
+        if (quick) return FirstFight(replay, comparison.value(), true, mode);
 
         replay.OpenStation(stationId(StationType::BANK), StationType::BANK);
         while (player->GetInventory().GetItemAmount(ItemType::LOG) > 0)
@@ -296,7 +310,7 @@ namespace
         replay.Submit(ShopBuyCommand{player->GetID(), shop, ItemType::COOKED_MEAT, 2});
         replay.Submit(ShopCloseCommand{player->GetID(), shop});
         checkpoint("claim_rewards_and_buy_food");
-        if (comparison) return FirstFight(replay, *comparison, false);
+        if (comparison) return FirstFight(replay, *comparison, false, mode);
 
         if (player->GetTutorialState().GetStep() != TutorialStep::SAFE_COMBAT ||
             !player->GetEquipment().IsEquipped(ItemType::BRONZE_SWORD) ||
@@ -420,14 +434,30 @@ int main(int argc, char **argv)
             std::cout << StarterReport(validContent);
             return validContent && std::cout ? 0 : 1;
         }
-        if (argc == 4 && std::string_view(argv[1]) == "--compare-first-fights" &&
-            std::string_view(argv[2]) == "--world")
+        const bool sample = argc == 6 && std::string_view(argv[1]) == "--sample-first-fights";
+        if ((sample || (argc == 4 && std::string_view(argv[1]) == "--compare-first-fights")) &&
+            std::string_view(argv[argc-2]) == "--world")
         {
-            const auto snapshot = StarterWorldImport::LoadFile(argv[3]);
-            std::cout << "route,style,attempts,elapsed_ticks,damage,incoming,attack_xp,defence_xp\n";
-            for (bool quick : {true, false})
-                for (auto style : {CombatStyle::ACCURATE, CombatStyle::AGGRESSIVE, CombatStyle::DEFENSIVE})
-                    std::cout << StarterReplay(snapshot, false, nullptr, style, quick);
+            const auto snapshot = StarterWorldImport::LoadFile(argv[argc-1]);
+            const int first = sample ? Number(argv[2], 1000000) : 1337;
+            const int count = sample ? Number(argv[3], 50) : 1;
+            std::cout << "route,style,attempts,elapsed_ticks,damage,incoming,attack_xp,defence_xp";
+            if (sample) std::cout << ",longest_zero_streak,seed,target";
+            std::cout << '\n';
+            for (int seed = first; seed < first + count; ++seed)
+                for (bool control : {false, true})
+                {
+                    if (control && !sample) continue;
+                    for (bool quick : {true, false})
+                        for (auto style : {CombatStyle::ACCURATE, CombatStyle::AGGRESSIVE, CombatStyle::DEFENSIVE})
+                        {
+                            const auto mode = !sample ? FightMode::SUMMARY :
+                                control ? FightMode::ORDINARY : FightMode::PRACTICE;
+                            std::cout << StarterReplay(snapshot, false, nullptr, style, quick, seed, mode);
+                            if (sample) std::cout << ',' << seed << ',' << (control ? "ordinary" : "practice");
+                            std::cout << '\n';
+                        }
+                }
             return std::cout ? 0 : 1;
         }
         if ((argc == 2 || argc == 4) && (std::string_view(argv[1]) == "--replay-starter-upgrade" ||

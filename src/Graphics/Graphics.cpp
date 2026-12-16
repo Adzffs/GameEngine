@@ -12,6 +12,7 @@
 #include "../Quest/QuestDefinitionDatabase.h"
 #include "../Shop/ShopDefinitionDatabase.h"
 #include "../Tutorial/StarterJourney.h"
+#include "../Tutorial/PracticeGuidance.h"
 #include "../Combat/Combatant.h"
 #include "../World/Object/Resource/ResourceDatabase.h"
 #include "../World/Object/Resource/DepletedVisualType.h"
@@ -50,7 +51,8 @@ namespace
         const StarterJourney::Guidance &guidance, const Player &player,
         const std::vector<std::unique_ptr<Entity>> &entities,
         const std::vector<ResourceNode> &resources,
-        const std::vector<CraftingStation> &stations, bool compact = false)
+        const std::vector<CraftingStation> &stations, bool compact = false,
+        const Monster *practice = nullptr)
     {
         using Destination = StarterJourney::Destination;
         const auto destination = guidance.destination;
@@ -105,9 +107,9 @@ namespace
                 monster->GetNpcType() == NpcType::PASSIVE_DEVELOPMENT_MONSTER) ||
                 (destination == Destination::QUEST_NPC && monster->GetNpcType() == guidance.npcTarget)))
             {
-                if (const auto owner = monster->GetIntroductoryOwnerID())
+                if (monster->GetIntroductoryOwnerID())
                 {
-                    if (*owner != player.GetID() || destination != Destination::MOSSLING) continue;
+                    if (monster != practice) continue;
                     closest.reset();
                     consider(monster->GetPosition().GetX(), monster->GetPosition().GetY(), "Practice Mossling");
                     break;
@@ -4005,6 +4007,14 @@ void Graphics::DrawMonster(const Monster &value, int selectedCombatTargetID, int
         const bool attackingPlayer =
             monster->GetAggressionTargetEntityID() == localPlayerID;
 
+        if (monster->GetIntroductoryOwnerID() == localPlayerID)
+        {
+            const float x = monsterRectangle.x + monsterRectangle.w / 2;
+            const float y = monsterRectangle.y - 15;
+            SDL_SetRenderDrawColor(renderer, 255, 211, 70, 255);
+            SDL_RenderLine(renderer, x - 5, y - 6, x, y);
+            SDL_RenderLine(renderer, x, y, x + 5, y - 6);
+        }
         if (selected || monster->GetIntroductoryOwnerID() == localPlayerID)
         {
             const SDL_FRect targetRing{
@@ -6913,8 +6923,9 @@ void Graphics::Render(
     displayedKnownRecipes = knownRecipes;
     recipeKnowledgeInitialized = true;
     displayedInventorySlots = inventory.GetSlots();
-    const auto tutorialGuidance = StarterJourney::Describe(player,
+    auto tutorialGuidance = StarterJourney::Describe(player,
         craftingSessionSnapshot ? &*craftingSessionSnapshot : nullptr, {recoveryPile, &groundItems});
+    const auto *practice = StarterJourney::SelectPracticeTarget(tutorialGuidance, player, entities);
     displayedJourneyActive = !player.GetTutorialState().IsCompleted() || tutorialGuidance.questId != QuestId::NONE;
     recipeActionActive =
         activeAction != nullptr &&
@@ -6977,7 +6988,7 @@ void Graphics::Render(
     SDL_SetRenderScale(renderer, 1.0f, 1.0f);
     SDL_SetRenderClipRect(renderer, nullptr);
     const auto tutorialDestination = TutorialDestination(tutorialGuidance,
-        player, entities, resources, stations);
+        player, entities, resources, stations, false, practice);
     DrawWorldHud(player, tutorialGuidance, tutorialDestination);
     DrawCombatTargetPanel(
         entities, selectedCombatTargetID, player.GetID());

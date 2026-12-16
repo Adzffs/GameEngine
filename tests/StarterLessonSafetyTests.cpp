@@ -4,6 +4,7 @@
 #include "../src/Quest/QuestSystem.h"
 #include "../src/Reward/DevelopmentRewardTables.h"
 #include "../src/Tutorial/StarterJourney.h"
+#include "../src/Tutorial/PracticeGuidance.h"
 #include "../src/World/World.h"
 
 #include <algorithm>
@@ -465,6 +466,62 @@ namespace
         }
     };
 
+    void CheckPracticeLifecycle(TestContext &test)
+    {
+        World world(71U);
+        auto &p = Fresh(world, TutorialStep::SAFE_COMBAT);
+        auto &map = world.GetMap();
+        const Monster *anchor = nullptr;
+        for (const auto &entity : world.GetEntities())
+            if (auto *monster = dynamic_cast<const Monster *>(entity.get());
+                monster && monster->GetNpcSpawnId() == NpcSpawnId::PASSIVE_DEVELOPMENT_SPAWN)
+                anchor = monster;
+        test.Expect(anchor != nullptr, "Compiled world has a passive spawn");
+        if (!anchor) return;
+        const int x = anchor->GetOriginalSpawnX(), y = anchor->GetOriginalSpawnY();
+        for (auto [dx,dy] : {std::pair{1,0}, {-1,0}, {0,1}, {0,-1}})
+            map.SetTileType(x + dx, y + dy, TileType::WALL);
+        world.Update();
+        auto guide = Describe(p);
+        test.Expect(!StarterJourney::SelectPracticeTarget(guide, p, world.GetEntities()) &&
+            !Has(guide.progress, "Practice") && Has(guide.progress, "passive"),
+            "Blocked clearing suggests an ordinary Mossling");
+        map.SetTileType(x + 1, y, TileType::GRASS);
+        world.Update();
+        guide = Describe(p);
+        const auto *practice = StarterJourney::SelectPracticeTarget(guide, p, world.GetEntities());
+        test.Expect(practice && Has(guide.progress, "marked V"), "Opening a tile enables the cue");
+        if (!practice) return;
+        const int id = practice->GetID();
+        auto &bag = p.GetInventory();
+        test.Expect(bag.AddItem(ItemType::LOG, Inventory::SlotCount - 3), "Leave one slot free");
+        guide = Describe(p);
+        test.Expect(!StarterJourney::SelectPracticeTarget(guide, p, world.GetEntities()) &&
+            guide.destination == Destination::BANK, "Space warning wins over a bound target");
+        world.EnqueueCommand(AttackCommand{p.GetID(), id});
+        world.Update();
+        test.Expect(world.GetCommandProcessingResults().size() == 1 &&
+            world.GetCommandProcessingResults().front().resultCode == CommandResultCode::GAMEPLAY_REJECTED,
+            "Cannot start practice with only one free slot");
+        bag.RemoveItem(ItemType::LOG, Inventory::SlotCount - 3);
+        p.GetPosition().SetPosition(x, y);
+        world.EnqueueCommand(AttackCommand{p.GetID(), id});
+        for (int i = 0; i < 100 && p.GetIntroductoryEncounter().GetRemainingHealth() == 10; ++i)
+            world.Update();
+        const int remaining = p.GetIntroductoryEncounter().GetRemainingHealth();
+        test.Expect(remaining > 0 && remaining < 10, "Player made partial progress before dying");
+        p.ApplyDamage(p.GetCurrentHealth());
+        world.Update();
+        test.Expect(!world.GetEntityByID(id), "Death retires the old practice target");
+        for (int i = 0; i < 30 && !p.IsAlive(); ++i) world.Update();
+        world.Update();
+        guide = Describe(p);
+        practice = StarterJourney::SelectPracticeTarget(guide, p, world.GetEntities());
+        test.Expect(practice && practice->GetID() != id && practice->GetCurrentHealth() == remaining &&
+            p.GetTutorialState().GetLessonLoot() == LessonLoot::UNKNOWN,
+            "Respawn preserves the practice budget without loot");
+    }
+
     void CheckLoot(TestContext &test, int space, bool lateFill)
     {
         auto rewards = std::make_unique<Rolls>();
@@ -510,6 +567,7 @@ namespace
 int main()
 {
     TestContext test;
+    CheckPracticeLifecycle(test);
     CheckJournal(test);
     CheckTools(test);
     CheckToolFunding(test);
