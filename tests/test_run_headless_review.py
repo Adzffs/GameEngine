@@ -38,7 +38,10 @@ class ReviewTests(unittest.TestCase):
 
     def fixture(self, missing=None, failing=None, disabled=None, skipped=None):
         cmake = ['cmake_minimum_required(VERSION 3.20)', 'project(Fixture NONE)', 'enable_testing()']
-        for name in sorted(runner.REQUIRED_TESTS - {missing}):
+        for name in sorted((runner.REQUIRED_TESTS | {
+                'PlayerSaveFileStoreTests', 'WorldPlayerPersistenceTests',
+                'WorldPlayerPersistenceLifecycleTests', 'PlayerAutosaveTests',
+        }) - {missing}):
             cmd = 'false' if name in (failing, skipped) else 'true'
             cmake += [f'add_test(NAME {name} COMMAND ${{CMAKE_COMMAND}} -E {cmd})',
                       f'set_tests_properties({name} PROPERTIES LABELS headless)']
@@ -138,6 +141,24 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['status'], 'failed')
         self.assertEqual(result['missing_required'], ['StarterTutorialCheckpointTests'])
         self.assertNotIn('ctest', [x['name'] for x in result['steps']])
+
+    def assert_missing_persistence_test(self, name):
+        result = self.run_review(missing=name)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], [name])
+        self.assertNotIn('ctest', [x['name'] for x in result['steps']])
+
+    def test_missing_world_persistence_refused(self):
+        self.assert_missing_persistence_test('WorldPlayerPersistenceTests')
+
+    def test_missing_world_lifecycle_refused(self):
+        self.assert_missing_persistence_test('WorldPlayerPersistenceLifecycleTests')
+
+    def test_missing_file_store_refused(self):
+        self.assert_missing_persistence_test('PlayerSaveFileStoreTests')
+
+    def test_missing_autosave_refused(self):
+        self.assert_missing_persistence_test('PlayerAutosaveTests')
 
     def test_ignored_file_created_during_review_refused(self):
         self.fixture()

@@ -13,6 +13,8 @@ REQUIRED_TESTS = {
     'AppearanceProfileTests', 'StarterLessonSafetyTests', 'EntityDeathEventTests',
     'QuestSystemTests', 'PlayerSaveTextCodecTests', 'PlayerSaveSafetyTests',
     'StarterTutorialCheckpointTests',
+    'PlayerSaveFileStoreTests', 'WorldPlayerPersistenceTests',
+    'WorldPlayerPersistenceLifecycleTests', 'PlayerAutosaveTests',
     'StarterJourneyReplayCliTests', 'StarterWorldVisualBridgeIntegration',
     'ProgressionIntegerLimitsTests', 'StatIntegerLimitsTests',
     'EquipmentIntegerLimitsTests', 'CombatStyleIntegerLimitsTests',
