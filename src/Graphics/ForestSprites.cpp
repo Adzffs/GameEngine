@@ -399,6 +399,14 @@ bool ForestSprites::DrawGround(Map &map, int x, int y) const
             const auto *under = grassEdge ? grassFrame : variedPaths[cell.path*17+16];
             if (!Available(under)) continue;
             const bool first = exposed(ground(x-u,y-v)), last = exposed(ground(x+u,y+v));
+            // An inside bend has three matching path tiles around a vertex.
+            // Taper both verges to that vertex, entirely on the path side.
+            const auto turnsIn = [&](int sign) {
+                const int du = sign * u, dv = sign * v;
+                return map.IsInBounds(nx + du, ny + dv) &&
+                    ground(x + du, y + dv) == type && ground(nx + du, ny + dv) == type;
+            };
+            const bool turnStart = turnsIn(-1), turnEnd = turnsIn(1);
             const int across = vertical ? x : y;
             const int along = vertical ? y : x;
             for (int k=0; k<16; ++k)
@@ -407,7 +415,11 @@ bool ForestSprites::DrawGround(Map &map, int x, int y) const
                 const auto h = hash(global,across,side+24);
                 const int field = hash(global/4,across,side+56) % 4;
                 const int corner = std::max(first ? 7-k : 0, last ? k-8 : 0);
-                const int depth = std::min(14,(paving ? 1 : 3) + field + int(h%3) + corner*corner/5);
+                const int distance = std::min(turnStart ? k : 16, turnEnd ? 15-k : 16);
+                if (distance == 0) continue; // Keep the final two pixels solid on each arm.
+                const int fringe = (paving ? 1 : 3) + field + int(h%3) + corner*corner/5;
+                constexpr int taper[] = {0, 1, 3, 4, 5, 6, 7};
+                const int depth = std::min(fringe, distance < 7 ? taper[distance] : 14);
                 const float a = far ? 32 - depth : 0;
                 const float dx = vertical ? a : t, dy = vertical ? t : a;
                 const float w = vertical ? depth : 2, height = vertical ? 2 : depth;
@@ -429,8 +441,8 @@ bool ForestSprites::DrawGround(Map &map, int x, int y) const
                     mark(0,field<2 ? 0x807544 : 0x897947,2);
                     mark(2,h%2 ? 0xa28554 : 0x96784c,1);
                 }
-                if (grassEdge && h%5==0) mark(-1,h%3 ? 0x707937 : 0x879547,2+h%3);
-                if (h%7==1) mark(4,h%2 ? 0xc2a46d : 0x886b46,1);
+                if (distance >= 3 && grassEdge && h%5==0) mark(-1,h%3 ? 0x707937 : 0x879547,2+h%3);
+                if (distance >= 3 && h%7==1) mark(4,h%2 ? 0xc2a46d : 0x886b46,1);
             }
         }
     };
@@ -438,26 +450,6 @@ bool ForestSprites::DrawGround(Map &map, int x, int y) const
     {
         if (!Draw(grassFrame, tile)) return false;
         DressGround(cell, tile);
-        // Carry the path across re-entrant corners. Only the outer margin
-        // changes, leaving the centre of every walkable tile untouched.
-        const auto road = [&](int u, int v) {
-            return map.IsInBounds(u,v) && map.GetGroundType(u,v) == TileType::DIRT;
-        };
-        for (const int sx : {-1,1}) for (const int sy : {-1,1})
-        {
-            if (!road(x+sx,y) || !road(x,y+sy) || !road(x+sx,y+sy)) continue;
-            const auto *earth = variedPaths[cell.path * 17 + 16];
-            if (!Available(earth)) continue;
-            for (int j=0; j<7; ++j)
-            {
-                const float w = 1 + (7-j)*(7-j)/4;
-                const float u = sx < 0 ? 0 : 32-w, v = sy < 0 ? 2*j : 30-2*j;
-                const SDL_FRect crop{earth->source.x+u,earth->source.y+v,w,2};
-                const SDL_FRect dest{tile.x+u,tile.y+v,w,2};
-                SDL_RenderTexture(renderer,images[earth->image].texture,&crop,&dest);
-                RiverHud::Box(renderer,tile.x+(sx<0 ? w : u-2),dest.y,2,2,0x907949);
-            }
-        }
         return true;
     }
     if (type == TileType::STONE)

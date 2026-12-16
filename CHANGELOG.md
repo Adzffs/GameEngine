@@ -4,6 +4,10 @@ This log records changes on the branch where they appear. See [development histo
 
 ## Unreleased
 
+### 16 December 2026 · Path corner fix
+
+- Join both edges of dirt and stone bends on the path itself. Remove the detached triangular marks on grass. Add pixel checks for all four turn directions and [refresh the reference views](docs/embervale/06-development/visual-review-2026-12-16/README.md#path-corner-fix).
+
 ### 16 December 2026 · District visuals and banking
 
 - Move the district bank indoors. Replace the chest with a teller and counter, keep storage rules intact and align the furnace and workbench with the forge.

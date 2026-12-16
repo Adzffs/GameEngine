@@ -13,7 +13,7 @@ VIEWS = [
     ("ledger", "Bank window", "Choose a quantity and select a bag item to deposit it. The empty vault explains the next step."),
     ("arrival", "Arrival", "Follow the road to Mara. The compact objective leaves room around the character."),
     ("interior", "Town hall", "The hall uses deep red cloth. The countinghouse uses blue. Test roof transitions in motion."),
-    ("forge", "Forge", "The furnace and workbench frame the doorway. The path between them stays open."),
+    ("forge", "Forge", "Follow the bends west and south of the forge. The two path edges now meet without leaving triangles in the grass."),
     ("river", "North bridge", "Reeds break up the edge. The right angles of the river still need work."),
     ("forest", "Woodland", "Compare tree detail, grass and path edges at normal zoom."),
     ("watch", "Watch post", "Compare Sera with the player. A distinct work outfit would make her easier to recognise."),

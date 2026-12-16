@@ -70,6 +70,40 @@ int main()
     const auto paving = edge();
     map.SetTileType(3,2,TileType::STONE);
     test.Expect(paving != edge(), "A stone-to-stone seam drops the exposed verge");
+
+    // Rotate a 2x2 inside bend. The two arms meet at one vertex, so their
+    // innermost pixels should match uncut road, with no dirt island on grass.
+    Map turn(8, 8);
+    for (const auto material : {TileType::DIRT, TileType::STONE})
+    {
+        const int x = 3, y = 3;
+        const auto sample = [&](int tx, int ty, SDL_Rect area) {
+            return pixels([&] { sprites.DrawGround(turn, tx, ty); }, area);
+        };
+        for (const int sx : {-1, 1}) for (const int sy : {-1, 1})
+        {
+            for (int j = 0; j < 8; ++j) for (int i = 0; i < 8; ++i)
+                turn.SetTileType(i, j, material);
+            const int vx = (x + (sx > 0)) * 32, vy = (y + (sy > 0)) * 32;
+            const SDL_Rect horizontal{vx - (sx > 0 ? 0 : 2), vy - (sy > 0 ? 2 : 0), 2, 2};
+            const SDL_Rect vertical{vx - (sx > 0 ? 2 : 0), vy - (sy > 0 ? 0 : 2), 2, 2};
+            const SDL_Rect inset{vx - (sx > 0 ? 16 : 0), vy - (sy > 0 ? 16 : 0), 16, 16};
+            sprites.PrepareWorld(turn, {}, {}, {});
+            const auto fullX = sample(x+sx, y, horizontal);
+            const auto fullY = sample(x, y+sy, vertical);
+            turn.SetTileType(x, y, TileType::GRASS);
+            turn.SetTileType(x+sx, y+sy, TileType::GRASS);
+            sprites.PrepareWorld(turn, {}, {}, {});
+            const auto grass = sample(x, y, inset);
+            test.Expect(sample(x+sx, y, horizontal) != fullX && sample(x, y+sy, vertical) != fullY,
+                        "Diagonal-only contacts keep separate exposed edges");
+            turn.SetTileType(x+sx, y+sy, material);
+            sprites.PrepareWorld(turn, {}, {}, {});
+            test.Expect(sample(x, y, inset) == grass, "Inside bend leaves adjoining grass intact");
+            test.Expect(sample(x+sx, y, horizontal) == fullX && sample(x, y+sy, vertical) == fullY,
+                        "Both arms of the bend meet without a grass gap");
+        }
+    }
     map.SetTileType(0, 0, TileType::GRASS);
     auto nature = [&](int time) { return pixels([&] { DistrictLife::Nature(r, map, 0, 0, time); }); };
     test.Expect(nature(0) != nature(1970) && nature(0) == nature(6200), "Rabbit hops and returns");
