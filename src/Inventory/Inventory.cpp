@@ -30,12 +30,7 @@ bool Inventory::AddItem(
             if (!slot.IsEmpty() &&
                 slot.GetItemType() == itemType)
             {
-                if (slot.GetAmount() > std::numeric_limits<int>::max() - amount)
-                {
-                    return false;
-                }
-                slot.AddAmount(amount);
-                return true;
+                return slot.AddAmount(amount);
             }
         }
 

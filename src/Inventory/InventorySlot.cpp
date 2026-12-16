@@ -1,5 +1,7 @@
 #include "InventorySlot.h"
 
+#include <limits>
+
 InventorySlot::InventorySlot()
     : itemType(ItemType::NONE),
       amount(0)
@@ -29,15 +31,17 @@ void InventorySlot::SetItem(
     amount = newAmount;
 }
 
-void InventorySlot::AddAmount(
+bool InventorySlot::AddAmount(
     int addedAmount)
 {
-    if (addedAmount <= 0)
+    if (addedAmount <= 0 ||
+        amount > std::numeric_limits<int>::max() - addedAmount)
     {
-        return;
+        return false;
     }
 
     amount += addedAmount;
+    return true;
 }
 
 void InventorySlot::RemoveAmount(
