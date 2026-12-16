@@ -10,6 +10,92 @@
 #include <iostream>
 
 
+namespace
+{
+// Small, opaque pixel details in world coordinates. Keep the caller's draw colour.
+struct PixelDetail
+{
+    SDL_Renderer *renderer;
+    float x, y;
+    SDL_Color previous{};
+
+    PixelDetail(SDL_Renderer *r, float left, float top) : renderer(r), x(left), y(top)
+    {
+        SDL_GetRenderDrawColor(r, &previous.r, &previous.g, &previous.b, &previous.a);
+    }
+    ~PixelDetail() { SDL_SetRenderDrawColor(renderer, previous.r, previous.g, previous.b, previous.a); }
+
+    void Box(float dx, float dy, float w, float h, unsigned rgb) const
+    {
+        const SDL_FRect rect{x + dx, y + dy, w, h};
+        SDL_SetRenderDrawColor(renderer, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255);
+        SDL_RenderFillRect(renderer, &rect);
+    }
+};
+
+// Three stone rows between two water banks form a walkable east-west span.
+bool DrawSpan(SDL_Renderer *renderer, Map &map, int x, int y, const SDL_FRect &tile)
+{
+    int top = y;
+    while (top > y - 2 && top > 0 && map.GetGroundType(x, top - 1) == TileType::STONE) --top;
+    if (top == 0 || !map.IsInBounds(x, top + 3) ||
+        map.GetGroundType(x, top - 1) != TileType::WATER ||
+        map.GetGroundType(x, top + 3) != TileType::WATER ||
+        map.GetGroundType(x, top + 1) != TileType::STONE ||
+        map.GetGroundType(x, top + 2) != TileType::STONE) return false;
+    const PixelDetail p(renderer, tile.x, tile.y);
+    p.Box(0, 0, 32, 32, 0x483529);
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto grain = WorldArtVariation::Hash(x, y, 30 + i);
+        p.Box(i * 8, 0, 7, 31, grain % 2 ? 0xad7547 : 0x986341);
+        p.Box(i * 8, 0, 1, 31, 0xcf9761);
+        p.Box(i * 8 + 4, grain % 16, 1, 9, 0x805038);
+        p.Box(i * 8 + 3, 26, 2, 2, 0x483529);
+    }
+    if (top == y || top + 2 == y)
+    {
+        const float rail = top == y ? 2 : 24;
+        p.Box(0, rail, 32, 6, 0x47302a);
+        p.Box(0, rail, 32, 2, 0xddaa69);
+        if (x % 2 == 0)
+        {
+            p.Box(10, rail - 2, 12, 10, 0x362729);
+            p.Box(12, rail - 2, 8, 7, 0xb88252);
+            p.Box(14, rail, 4, 3, 0xffda84);
+        }
+    }
+    return true;
+}
+
+void DrawCrest(SDL_Renderer *renderer, const Building &b)
+{
+    unsigned cloth;
+    if (b.id == "building.hall.001") cloth = 0x983648;
+    else if (b.id == "building.countinghouse.001") cloth = 0x305481;
+    else if (b.id == "building.forester.001") cloth = 0x226259;
+    else if (b.id == "building.watch.001") cloth = 0x623d76;
+    else if (b.id == "building.depot.001") cloth = 0x994425;
+    else return;
+    for (int side : {-1, 1})
+    {
+        const PixelDetail p(renderer, (b.x + b.doorOffset + side) * 32.0f + 16, (b.y + b.height) * 32.0f - 61);
+        p.Box(-12, 0, 24, 4, 0x452932);
+        p.Box(-10, 1, 20, 2, 0xffcc71);
+        for (int i = 0; i < 5; ++i)
+        {
+            p.Box(-9 + i * 2, 4, 18 - i * 4, 24 + i * 2, 0x452932);
+            p.Box(-8 + i * 2, 4, 16 - i * 4, 22 + i * 2, cloth);
+        }
+        p.Box(-7, 6, 14, 2, 0xf2bf66);
+        p.Box(-5, 15, 10, 3, 0xf2bf66);
+        p.Box(-3, 13, 6, 7, 0xf2bf66);
+        p.Box(-1, 11, 2, 11, 0xffdf93);
+        p.Box(-1, 15, 2, 3, cloth);
+    }
+}
+}
+
 void ForestSprites::Clear()
 {
     for (auto &image : images)
@@ -291,6 +377,7 @@ bool ForestSprites::DrawGround(Map &map, int x, int y) const
     }
     if (type == TileType::STONE)
     {
+        if (!building && DrawSpan(renderer, map, x, y, tile)) return true;
         const Frame *floor = nullptr;
         if (building)
         {
@@ -404,6 +491,7 @@ bool ForestSprites::DrawWater(Map &map, int x, int y, const SDL_FRect &tile, std
 const ForestSprites::Frame *ForestSprites::MiningFrame(ResourceType type, int x, int y) const
 {
     const auto variant = WorldArtVariation::Hash(x, y, 24) % 3;
+    if (type == ResourceType::IRON_ROCK || type == ResourceType::COAL_ROCK) type = ResourceType::TIN_ROCK;
     if (type == ResourceType::COPPER_ROCK && Available(variedRocks[variant])) return variedRocks[variant];
     if (type == ResourceType::TIN_ROCK && Available(variedRocks[3 + variant])) return variedRocks[3 + variant];
     if (type == ResourceType::COPPER_ROCK) return copper;
@@ -417,7 +505,15 @@ bool ForestSprites::DrawMining(const ResourceNode &resource) const
     if (!intact) return false;
     const auto *depleted = variedRocks[6 + WorldArtVariation::Hash(resource.GetX(), resource.GetY(), 24) % 3];
     const auto *frame = resource.IsActive() ? intact : Available(depleted) ? depleted : rubble;
-    return Available(frame) && Draw(frame, Bounds(*frame, resource.GetX(), resource.GetY()));
+    if (!Available(frame)) return false;
+    auto *texture = images[frame->image].texture;
+    if (resource.IsActive() && resource.GetResourceType() == ResourceType::COAL_ROCK)
+        SDL_SetTextureColorMod(texture, 85, 87, 102);
+    if (resource.IsActive() && resource.GetResourceType() == ResourceType::IRON_ROCK)
+        SDL_SetTextureColorMod(texture, 210, 163, 135);
+    const bool drawn = Draw(frame, Bounds(*frame, resource.GetX(), resource.GetY()));
+    SDL_SetTextureColorMod(texture, 255, 255, 255);
+    return drawn;
 }
 
 bool ForestSprites::HitMining(ResourceType type, int tileX, int tileY, float worldX, float worldY) const
@@ -490,12 +586,13 @@ bool ForestSprites::DrawBuildingRoof(const Building &b, const SDL_FRect &player,
             const SDL_FRect dest{bounds.x + xs[section] + x, bounds.y + 16, w, 32};
             if (!Draw(frame, dest, &source, alpha)) return false;
         }
+    if (alpha == 255) DrawCrest(renderer, b);
     return true;
 }
 
 bool ForestSprites::DrawTree(const ResourceNode &resource, const SDL_FRect &player) const
 {
-    if (resource.GetResourceType() != ResourceType::NORMAL_TREE) return false;
+    if (!IsTreeResource(resource.GetResourceType())) return false;
     const auto *frame = TreeFrame(resource.GetX(), resource.GetY(), resource.IsActive());
     if (!Available(frame)) return false;
     const auto bounds = Bounds(*frame, resource.GetX(), resource.GetY());
@@ -503,7 +600,14 @@ bool ForestSprites::DrawTree(const ResourceNode &resource, const SDL_FRect &play
     const bool behind = player.y + player.h < footY;
     const bool overlap = player.x < bounds.x + bounds.w && player.x + player.w > bounds.x &&
         player.y < bounds.y + bounds.h && player.y + player.h > bounds.y;
-    return Draw(frame, bounds, nullptr, resource.IsActive() && behind && overlap ? 155 : 255);
+    auto *texture = images[frame->image].texture;
+    if (resource.IsActive() && resource.GetResourceType() == ResourceType::WILLOW_TREE)
+        SDL_SetTextureColorMod(texture, 158, 232, 245);
+    if (resource.IsActive() && resource.GetResourceType() == ResourceType::OAK_TREE)
+        SDL_SetTextureColorMod(texture, 248, 213, 163);
+    const bool drawn = Draw(frame, bounds, nullptr, resource.IsActive() && behind && overlap ? 155 : 255);
+    SDL_SetTextureColorMod(texture, 255, 255, 255);
+    return drawn;
 }
 
 bool ForestSprites::HitTree(int tileX, int tileY, float worldX, float worldY) const

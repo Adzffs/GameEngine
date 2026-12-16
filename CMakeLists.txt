@@ -505,7 +505,10 @@ if(BUILD_TESTING)
         add_test(NAME RiverStoryReplayTests
             COMMAND EmbervaleEconomyReport --replay-river-story --world
                     "${CMAKE_CURRENT_SOURCE_DIR}/content/worlds/river-crossing.blockout.json")
-        set_tests_properties(RiverStoryReplayTests PROPERTIES
+        add_test(NAME RiverDistrictStoryTests
+            COMMAND EmbervaleEconomyReport --replay-river-story --world
+                    "${CMAKE_CURRENT_SOURCE_DIR}/content/worlds/river-crossing.districts.json")
+        set_tests_properties(RiverStoryReplayTests RiverDistrictStoryTests PROPERTIES
             LABELS "headless;content;story" TIMEOUT 240 RUN_SERIAL TRUE)
         # Python is optional for the remaining integration tests.
         find_package(Python3 COMPONENTS Interpreter QUIET)

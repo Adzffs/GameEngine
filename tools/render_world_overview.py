@@ -10,6 +10,12 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 TERRAIN = {"G": "#718b59", "D": "#c4a575", "S": "#98a3a4", "W": "#416f99"}
+RESOURCE_COLORS = {
+    "resource.normal_tree": "#dbff78", "resource.oak_tree": "#bfa356",
+    "resource.willow_tree": "#4eb797", "resource.coal_rock": "#35434a",
+    "resource.copper_rock": "#f39453", "resource.tin_rock": "#d5e8ff",
+    "resource.iron_rock": "#b9897c",
+}
 PEOPLE = {
     "npc.development_guide": ("M", "Mara Vale"),
     "npc.elia_reed": ("E", "Elia Reed"),
@@ -77,10 +83,7 @@ def render(world: dict, title: str) -> str:
         parts.append(f'<g><title>{escape(p["id"])} · {escape(definition)} · ({x}, {y})</title>')
         label = ""
         if kind == "resource":
-            tree = "tree" in definition
-            color = "#c5e194" if tree else "#e2c6a1"
-            if "coal" in definition:
-                color = "#35434a"
+            color = RESOURCE_COLORS.get(definition, "#e2c6a1")
             parts.append(f'<circle cx="{cx:g}" cy="{cy:g}" r="4" fill="{color}" stroke="#24352a" stroke-width="1.5"/>')
         elif kind == "station":
             label = SERVICES.get(definition, ("?", definition))[0]
@@ -117,13 +120,15 @@ def render(world: dict, title: str) -> str:
     legend_y += 25
     for definition, count in sorted(Counter(p["definition_id"] for p in world["placements"]
                                             if p["kind"] == "resource").items()):
-        text(785, legend_y, f'{count} × {definition.split(".")[-1].replace("_", " ")}', 14)
+        color = RESOURCE_COLORS.get(definition, "#e2c6a1")
+        parts.append(f'<circle cx="790" cy="{legend_y-5}" r="5" fill="{color}" stroke="#edf0e4"/>')
+        text(805, legend_y, f'{count} × {definition.split(".")[-1].replace("_", " ")}', 14)
         legend_y += 23
     for index, (glyph, name) in enumerate((("G", "Grass"), ("D", "Paths"), ("S", "Stone pads"), ("W", "Water"))):
         x = 45 + index * 165
         parts.append(f'<rect x="{x}" y="835" width="15" height="15" rx="3" fill="{TERRAIN[glyph]}"/>')
         text(x + 24, 847, name, 13)
-    text(45, 880, "Stone pads are walkable; authored wall shells block movement except doorways. Gameplay/pacing acceptance remains open.", 13, "#c0cebb")
+    text(45, 880, "Walk across stone paths and enter buildings through the gaps in the walls. Hover over a marker to see its coordinates.", 13, "#c0cebb")
     parts.append('</g></svg>\n')
     return "\n".join(parts)
 

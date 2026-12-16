@@ -2,6 +2,7 @@
 #include "../src/Graphics/Graphics.h"
 #include "../src/Player/Player.h"
 #include "../src/World/Map.h"
+#include "../src/World/Object/Resource/ResourceNode.h"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -38,6 +39,24 @@ int main()
     if (!graphics.Initialize()) { test.Expect(false,"Mining renderer initializes"); return test.Finish(); }
     auto *renderer = GraphicsTestAccess::Renderer(graphics);
     auto &sprites = GraphicsTestAccess::Sprites(graphics);
+    std::set<std::uint64_t> resourceImages;
+    for (const auto type : {ResourceType::NORMAL_TREE, ResourceType::OAK_TREE, ResourceType::WILLOW_TREE,
+                            ResourceType::COPPER_ROCK, ResourceType::TIN_ROCK, ResourceType::IRON_ROCK,
+                            ResourceType::COAL_ROCK})
+    {
+        const ResourceNode node(1, type, 2, 2);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        test.Expect(IsTreeResource(type) ? sprites.DrawTree(node, {}) : sprites.DrawMining(node),
+                    "All district resources use the sprite cache");
+        resourceImages.insert(Capture(renderer));
+        bool hit = false;
+        for (int y = 32; y < 128 && !hit; ++y)
+            for (int x = 48; x < 112 && !hit; ++x)
+                hit = IsTreeResource(type) ? sprites.HitTree(2, 2, x, y) : sprites.HitMining(type, 2, 2, x, y);
+        test.Expect(hit, "Each resource has a selectable sprite");
+    }
+    test.Expect(resourceImages.size() == 7, "All resource types look distinct on the same tile");
 #if SDL_VERSION_ATLEAST(3,4,0)
     const auto pickaxePath = std::filesystem::path(reinterpret_cast<const char8_t *>(SDL_GetBasePath())) /
         "assets/embervale/mining-pilot/textures/pickaxes.png";

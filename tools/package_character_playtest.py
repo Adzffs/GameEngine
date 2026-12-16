@@ -165,7 +165,7 @@ def checked_build_assets(build, root, stage=None):
     return sorted(expected)
 
 
-def package(build, prefix, output):
+def package(build, prefix, output, districts=False):
     if output.exists():
         raise FileExistsError(output)
     dlls = prefix / 'bin'
@@ -176,12 +176,35 @@ def package(build, prefix, output):
         # Copy compiled art and sound only. No saves, editor drafts or logs.
         checked_build_assets(build, ROOT, stage)
         (stage / WORLD.parent).mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / WORLD, stage / WORLD)
+        # The launcher always opens WORLD. Keep its contract and the source map intact.
+        source = WORLD.with_name('river-crossing.districts.json') if districts else WORLD
+        shutil.copy2(ROOT / source, stage / WORLD)
         (stage / 'Embervale.playtest').write_bytes(b'River Crossing\r\n')
         (stage / 'Play Embervale.cmd').write_bytes(launcher('--launcher'))
         (stage / 'Try without saving.cmd').write_bytes(launcher(f'--world "{WORLD.as_posix()}" --character-playtest'))
         (stage / 'Recover Embervale.cmd').write_bytes(launcher('--launcher-recovery'))
-        (stage / 'READ ME.txt').write_bytes(GUIDE.replace('\n', '\r\n').encode('ascii'))
+        guide = GUIDE
+        if districts:
+            from render_world_overview import render
+            snapshot = json.loads((stage / WORLD).read_text(encoding='utf-8'))
+            (stage / 'River Crossing.svg').write_text(
+                render(snapshot, 'River Crossing / Districts'), encoding='utf-8')
+            guide = """River Crossing  /  Phase 3
+Extract to a new writable folder. Start in an empty slot for this map.
+Keep earlier saves in their original folder. Open River Crossing.svg
+in a browser for a map with coordinates when you hover over markers.
+
+    Red banners     Mara, north of the starting road
+    Blue banners    Elia and the bank, east of Mara
+    Green banners   Nessa, south of Mara near the logging trail
+    Purple banners  Sera, across the northern bridge
+    Rust banners    Brann, east of the workshop
+
+Cross the southern bridge from the logging trail to reach the mines.
+The stone rings southeast of the quarry mark dangerous territory.
+
+""" + GUIDE[GUIDE.index('GameEngine.exe or Play Embervale.cmd'):]
+        (stage / 'READ ME.txt').write_bytes(guide.replace('\n', '\r\n').encode('ascii'))
         pending = [stage / 'GameEngine.exe']
         seen = set()
         while pending:
@@ -218,5 +241,6 @@ if __name__ == '__main__':
     cli.add_argument('build', type=Path)
     cli.add_argument('output', type=Path)
     cli.add_argument('--prefix', type=Path, default=Path('C:/msys64/ucrt64'))
+    cli.add_argument('--districts', action='store_true', help='Package the Phase 3 districts map')
     args = cli.parse_args()
-    package(args.build.resolve(), args.prefix.resolve(), args.output.resolve())
+    package(args.build.resolve(), args.prefix.resolve(), args.output.resolve(), args.districts)

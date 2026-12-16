@@ -1,4 +1,5 @@
 #include "Graphics.h"
+#include "DistrictSprites.h"
 #include <iostream>
 #include "../World/Map.h"
 #include "../World/World.h"
@@ -2989,8 +2990,7 @@ void Graphics::UpdateSpritePicking(const std::vector<ResourceNode> &resources,
         if (!resource.IsActive()) continue;
         occupiedSpritePickTiles.emplace_back(resource.GetX(), resource.GetY());
         const auto type = resource.GetResourceType();
-        if (type == ResourceType::NORMAL_TREE || type == ResourceType::COPPER_ROCK || type == ResourceType::TIN_ROCK)
-            spriteObjectTargets.push_back({resource.GetID(), resource.GetX(), resource.GetY(), StationType::NONE, type});
+        spriteObjectTargets.push_back({resource.GetID(), resource.GetX(), resource.GetY(), StationType::NONE, type});
     }
     for (const auto &station : stations)
     {
@@ -3019,7 +3019,7 @@ Graphics::WorldHoverTarget Graphics::PickSpriteObject(float worldX, float worldY
     {
         const bool station = it->stationType != StationType::NONE;
         const bool hit = station ? forestSprites.HitStation(it->stationType, it->x, it->y, worldX, worldY)
-            : it->resourceType == ResourceType::NORMAL_TREE ? forestSprites.HitTree(it->x, it->y, worldX, worldY)
+            : IsTreeResource(it->resourceType) ? forestSprites.HitTree(it->x, it->y, worldX, worldY)
             : forestSprites.HitMining(it->resourceType, it->x, it->y, worldX, worldY);
         if (!hit) continue;
         const SDL_FRect bounds{static_cast<float>(it->x * TileSize),
@@ -3927,6 +3927,7 @@ void Graphics::DrawNpc(const Entity &value)
         npc->GetNpcType() == NpcType::DEVELOPMENT_GUIDE;
     if (isMara && worldArtEnabled && forestSprites.DrawMara(
             npc->GetPosition().GetX(), npc->GetPosition().GetY())) return;
+    if (worldArtEnabled && npc && DistrictSprites::Villager(renderer, npcRectangle, npc->GetNpcType())) return;
     const bool isTorren = npc != nullptr &&
         npc->GetNpcType() == NpcType::TORREN_ASH;
     Uint8 red = 255, green = 150, blue = 50;
@@ -4033,71 +4034,74 @@ void Graphics::DrawMonster(const Monster &value, int selectedCombatTargetID, int
         SDL_SetRenderDrawColor(renderer, 25, 12, 14, 150);
         SDL_RenderFillRect(renderer, &shadow);
 
-        if (elite)
-            SDL_SetRenderDrawColor(renderer, 105, 38, 128, 255);
-        else if (durable)
-            SDL_SetRenderDrawColor(renderer, 92, 102, 112, 255);
-        else
-            SDL_SetRenderDrawColor(renderer,
-                aggressive ? 164 : 70,
-                aggressive ? 48 : 135,
-                aggressive ? 48 : 78,
-                255);
-
-        SDL_RenderFillRect(
-            renderer,
-            &monsterRectangle);
-
-        if (elite)
-            SDL_SetRenderDrawColor(renderer, 244, 106, 65, 255);
-        else if (durable)
-            SDL_SetRenderDrawColor(renderer, 188, 198, 205, 255);
-        else
-            SDL_SetRenderDrawColor(renderer,
-                aggressive ? 235 : 135,
-                aggressive ? 105 : 205,
-                aggressive ? 95 : 145,
-                255);
-
-        SDL_RenderRect(
-            renderer,
-            &monsterRectangle);
-
-        SDL_FRect eyeLeft{monsterRectangle.x + 5.0f,
-                          monsterRectangle.y + 7.0f, 3.0f, 3.0f};
-        SDL_FRect eyeRight{monsterRectangle.x + monsterRectangle.w - 8.0f,
-                           monsterRectangle.y + 7.0f, 3.0f, 3.0f};
-        SDL_SetRenderDrawColor(renderer, 255, 210, 115, 255);
-        SDL_RenderFillRect(renderer, &eyeLeft);
-        SDL_RenderFillRect(renderer, &eyeRight);
-        if (durable)
+        if (!worldArtEnabled || !DistrictSprites::Encounter(renderer, monsterRectangle, monsterType))
         {
-            const SDL_FRect shell{
-                monsterRectangle.x + 3.0f,
-                monsterRectangle.y + 13.0f,
-                monsterRectangle.w - 6.0f,
-                monsterRectangle.h - 16.0f};
-            SDL_SetRenderDrawColor(renderer, 55, 66, 72, 255);
-            SDL_RenderRect(renderer, &shell);
-            SDL_RenderLine(renderer, shell.x, shell.y + shell.h * 0.5f,
-                shell.x + shell.w, shell.y + shell.h * 0.5f);
-        }
-        if (elite)
-        {
-            SDL_SetRenderDrawColor(renderer, 255, 142, 55, 255);
-            SDL_RenderLine(renderer,
-                monsterRectangle.x + 4.0f, monsterRectangle.y + 2.0f,
-                monsterRectangle.x, monsterRectangle.y - 6.0f);
-            SDL_RenderLine(renderer,
-                monsterRectangle.x + monsterRectangle.w - 4.0f,
-                monsterRectangle.y + 2.0f,
-                monsterRectangle.x + monsterRectangle.w,
-                monsterRectangle.y - 6.0f);
-            const SDL_FRect core{
-                monsterRectangle.x + monsterRectangle.w * 0.35f,
-                monsterRectangle.y + monsterRectangle.h * 0.55f,
-                monsterRectangle.w * 0.30f, 5.0f};
-            SDL_RenderFillRect(renderer, &core);
+            if (elite)
+                SDL_SetRenderDrawColor(renderer, 105, 38, 128, 255);
+            else if (durable)
+                SDL_SetRenderDrawColor(renderer, 92, 102, 112, 255);
+            else
+                SDL_SetRenderDrawColor(renderer,
+                    aggressive ? 164 : 70,
+                    aggressive ? 48 : 135,
+                    aggressive ? 48 : 78,
+                    255);
+
+            SDL_RenderFillRect(
+                renderer,
+                &monsterRectangle);
+
+            if (elite)
+                SDL_SetRenderDrawColor(renderer, 244, 106, 65, 255);
+            else if (durable)
+                SDL_SetRenderDrawColor(renderer, 188, 198, 205, 255);
+            else
+                SDL_SetRenderDrawColor(renderer,
+                    aggressive ? 235 : 135,
+                    aggressive ? 105 : 205,
+                    aggressive ? 95 : 145,
+                    255);
+
+            SDL_RenderRect(
+                renderer,
+                &monsterRectangle);
+
+            SDL_FRect eyeLeft{monsterRectangle.x + 5.0f,
+                              monsterRectangle.y + 7.0f, 3.0f, 3.0f};
+            SDL_FRect eyeRight{monsterRectangle.x + monsterRectangle.w - 8.0f,
+                               monsterRectangle.y + 7.0f, 3.0f, 3.0f};
+            SDL_SetRenderDrawColor(renderer, 255, 210, 115, 255);
+            SDL_RenderFillRect(renderer, &eyeLeft);
+            SDL_RenderFillRect(renderer, &eyeRight);
+            if (durable)
+            {
+                const SDL_FRect shell{
+                    monsterRectangle.x + 3.0f,
+                    monsterRectangle.y + 13.0f,
+                    monsterRectangle.w - 6.0f,
+                    monsterRectangle.h - 16.0f};
+                SDL_SetRenderDrawColor(renderer, 55, 66, 72, 255);
+                SDL_RenderRect(renderer, &shell);
+                SDL_RenderLine(renderer, shell.x, shell.y + shell.h * 0.5f,
+                    shell.x + shell.w, shell.y + shell.h * 0.5f);
+            }
+            if (elite)
+            {
+                SDL_SetRenderDrawColor(renderer, 255, 142, 55, 255);
+                SDL_RenderLine(renderer,
+                    monsterRectangle.x + 4.0f, monsterRectangle.y + 2.0f,
+                    monsterRectangle.x, monsterRectangle.y - 6.0f);
+                SDL_RenderLine(renderer,
+                    monsterRectangle.x + monsterRectangle.w - 4.0f,
+                    monsterRectangle.y + 2.0f,
+                    monsterRectangle.x + monsterRectangle.w,
+                    monsterRectangle.y - 6.0f);
+                const SDL_FRect core{
+                    monsterRectangle.x + monsterRectangle.w * 0.35f,
+                    monsterRectangle.y + monsterRectangle.h * 0.55f,
+                    monsterRectangle.w * 0.30f, 5.0f};
+                SDL_RenderFillRect(renderer, &core);
+            }
         }
         if (attackingPlayer)
         {
