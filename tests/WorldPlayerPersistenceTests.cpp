@@ -1,6 +1,7 @@
 #include "TestSupport.h"
 
 #include "../src/Entity/EntityType.h"
+#include "../src/Entity/Monster/Monster.h"
 #include "../src/Command/ServerCommand.h"
 #include "../src/Core/RandomSource.h"
 #include "../src/Inventory/ItemType.h"
@@ -116,6 +117,94 @@ int main()
 {
     TestContext test;
     TemporaryDirectory fixture;
+
+    // Seed a consistent nonlethal commit, then cross the actual World/file
+    // store boundary. Combat RNG and experience are not under test here.
+    {
+        World world(79U);
+        const int ownerID = world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+        auto *owner = dynamic_cast<Player *>(world.GetEntityByID(ownerID));
+        test.Expect(owner != nullptr, "Partial encounter fixture has an owner");
+        if (!owner) return test.Finish();
+        owner->GetTutorialState().TryRestore(TutorialStep::SAFE_COMBAT, false);
+        owner->GetPosition().SetPosition(6, 1);
+
+        const auto ownedTarget = [&](World &session, int actorID) -> Monster *
+        {
+            Monster *found = nullptr;
+            for (const auto &entity : session.GetEntities())
+            {
+                auto *monster = dynamic_cast<Monster *>(entity.get());
+                if (!monster || monster->GetIntroductoryOwnerID() != actorID) continue;
+                test.Expect(found == nullptr, "Only one private target per owner");
+                found = monster;
+            }
+            return found;
+        };
+
+        world.Update();
+        auto *target = ownedTarget(world, ownerID);
+        test.Expect(target && target->GetCurrentHealth() == 10,
+                    "World spawns a fresh ten-HP target");
+        if (!target) return test.Finish();
+        const int oldTargetID = target->GetID();
+        test.ExpectEqual(target->ApplyDamage(9), 9, "Seed a one-HP remaining target");
+        test.Expect(owner->GetIntroductoryEncounter().RecordCommittedDamage(
+                        TutorialStep::SAFE_COMBAT, ownerID, oldTargetID, 10, 1, 10, 9) ==
+                        IntroductoryEncounterState::DamageCommit::DAMAGED,
+                    "Seed the matching remaining damage budget");
+
+        const auto path = fixture.path / "partial-practice.save";
+        const auto saved = world.SavePlayerToFile(ownerID, path);
+        test.Expect(saved.IsSuccess(), "Save a live, partially defeated practice target");
+        if (!saved.IsSuccess()) return test.Finish();
+        const auto bytes = ReadBytes(path);
+        test.Expect(target->GetCurrentHealth() == 1 &&
+                        owner->GetIntroductoryEncounter().CanAttack(
+                            TutorialStep::SAFE_COMBAT, ownerID, oldTargetID, 1, 10),
+                    "Saving neither heals nor detaches the live target");
+
+        World restored(79U);
+        // Consume an ID before loading to ensure session identities differ.
+        const int unrelatedID = restored.CreateMonster(19, 3, CombatRatings{1, 1, 1, 20});
+        test.Expect(unrelatedID > 0, "Allocate an unrelated entity before loading");
+        const auto loaded = restored.LoadOrCreatePlayerFromFile(
+            path, PlayerInitializationMode::FRESH_START);
+        const int newOwnerID = loaded.GetPlayerEntityID();
+        auto *newOwner = dynamic_cast<Player *>(restored.GetEntityByID(newOwnerID));
+        test.Expect(loaded.IsSuccess() && loaded.WasLoadedFromFile() &&
+                        !loaded.UsedSpawnFallback() && newOwner && newOwnerID != ownerID,
+                    "Restore into a new owner identity without position fallback");
+        if (!loaded.IsSuccess() || !newOwner) return test.Finish();
+        test.Expect(newOwner->GetTutorialState().GetStep() == TutorialStep::SAFE_COMBAT &&
+                        newOwner->GetIntroductoryEncounter().GetRemainingHealth() == 1 &&
+                        !ownedTarget(restored, newOwnerID),
+                    "Load restores the budget but not a session target");
+        const auto roundtrip = fixture.path / "partial-practice-roundtrip.save";
+        test.Expect(restored.SavePlayerToFile(newOwnerID, roundtrip).IsSuccess() &&
+                        ReadBytes(roundtrip) == bytes,
+                    "Canonical save is unchanged across new session identities");
+
+        restored.Update();
+        auto *replacement = ownedTarget(restored, newOwnerID);
+        test.Expect(replacement && replacement->GetID() != oldTargetID &&
+                        replacement->GetCurrentHealth() == 1 &&
+                        replacement->GetMaximumHealth() == 10 &&
+                        newOwner->GetIntroductoryEncounter().CanAttack(
+                            TutorialStep::SAFE_COMBAT, newOwnerID,
+                            replacement->GetID(), 1, 10),
+                    "World binds a new target at exactly one HP, not ten");
+        test.Expect(restored.GetEntityByID(unrelatedID) != nullptr,
+                    "Restoring a private encounter preserves unrelated monsters");
+        if (replacement)
+        {
+            const int replacementID = replacement->GetID();
+            restored.Update();
+            test.Expect(ownedTarget(restored, newOwnerID) == replacement &&
+                            restored.GetEntityByID(replacementID) == replacement,
+                        "An idle tick does not replace or refill the restored encounter");
+        }
+    }
 
     {
         World world;
