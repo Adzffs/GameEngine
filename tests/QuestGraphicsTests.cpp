@@ -101,13 +101,8 @@ int CountPixelsDifferentFrom(
 
 void SelectTab(Graphics &graphics, std::size_t index)
 {
-    const SDL_FRect panel = graphics.GetSidePanelRectangle();
-    constexpr float tabWidth = 45.0f;
-    constexpr float tabHeight = 30.0f;
-    constexpr float tabGap = 2.0f;
-    graphics.HandleSidePanelClick(
-        panel.x + static_cast<float>(index) * (tabWidth + tabGap) + tabWidth / 2.0f,
-        panel.y - tabHeight - 4.0f + tabHeight / 2.0f);
+    const SDL_FRect tab = graphics.GetSidePanelLayout().tabBounds.at(index);
+    graphics.HandleSidePanelClick(tab.x + tab.w / 2.0f, tab.y + tab.h / 2.0f);
 }
 }
 
