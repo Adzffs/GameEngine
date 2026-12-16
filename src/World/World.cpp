@@ -1,4 +1,5 @@
 #include "World.h"
+#include "LegacyRecoveryClaim.h"
 #include "../AI/MonsterAISystem.h"
 #include <iostream>
 #include "Distance.h"
@@ -37,6 +38,7 @@
 #include "../Reward/RewardTableRegistry.h"
 #include "../Combat/Combatant.h"
 #include "../Combat/MeleeCombatFeedback.h"
+#include "../Combat/IntroductoryCombatAuthorization.h"
 #include "../Requirement/RequirementEvaluator.h"
 #include "../StatusEffect/StatusEffectValidation.h"
 #include <array>
@@ -65,6 +67,89 @@ namespace
                               {1, 1},
                               {-1, 1},
                               {-1, -1}}};
+
+    struct DeathInventoryPlan
+    {
+        std::array<InventorySlot, Inventory::SlotCount> retainedSlots{};
+        std::vector<ItemAmount> recoveryItems;
+    };
+
+    DeathInventoryPlan PlanDeathInventory(const Player &player,
+                                         const PlayerRecoveryPile *existingPile)
+    {
+        DeathInventoryPlan plan;
+        const bool protect = !player.GetTutorialState().IsCompleted();
+        std::set<ToolType> securedFamilies;
+        // The save format stores one positive int quantity per item type.
+        // Bound new losses against the entire outstanding pile, not each slot.
+        constexpr int maximum = std::numeric_limits<int>::max();
+        std::map<ItemType, int> used;
+        if (existingPile != nullptr)
+            for (const auto &entry : existingPile->items)
+            {
+                int &total = used[entry.itemType];
+                total += std::min(std::max(0, entry.quantity), maximum - total);
+            }
+        // Claims are all-or-nothing into a 28-slot bag. Repeated deaths
+        // must not create a new pile that even an empty bag cannot hold.
+        int remainingSlots = Inventory::SlotCount;
+        for (const auto &[item, quantity] : used)
+        {
+            const int slotsNeeded = ItemDatabase::Get(item).IsStackable()
+                ? (quantity > 0 ? 1 : 0) : quantity;
+            remainingSlots -= std::min(remainingSlots, slotsNeeded);
+        }
+        const auto usable = [&](ItemType item)
+        {
+            const auto &definition = ItemDatabase::Get(item);
+            const auto family = definition.GetToolType();
+            return (family == ToolType::AXE || family == ToolType::PICKAXE) &&
+                RequirementSystem::RequirementEvaluator::EvaluateAll(
+                    player, definition.GetRequirements()).satisfied;
+        };
+
+        // The bank and equipped items survive death. A locked upgrade is not
+        // a substitute for the last usable tool of its family.
+        if (protect)
+            for (const auto item : ItemDatabase::GetAllItemTypes())
+                if (usable(item) && (player.GetBank().GetItemAmount(item) > 0 ||
+                        player.GetEquipment().IsEquipped(item)))
+                    securedFamilies.insert(ItemDatabase::Get(item).GetToolType());
+
+        // Select against the entire loss, not each original slot independently:
+        // two bagged axes must not each justify losing the other.
+        const auto &slots = player.GetInventory().GetSlots();
+        for (int index = 0; index < Inventory::SlotCount; ++index)
+        {
+            const auto &slot = slots[index];
+            if (slot.IsEmpty()) continue;
+            const auto item = slot.GetItemType();
+            const int quantity = slot.GetAmount();
+            const int protectedQuantity = protect && usable(item) &&
+                securedFamilies.insert(ItemDatabase::Get(item).GetToolType()).second ? 1 : 0;
+            int &total = used[item];
+            int lost = std::min(quantity - protectedQuantity, maximum - total);
+            const bool stackable = ItemDatabase::Get(item).IsStackable();
+            if (stackable)
+            {
+                if (total == 0 && lost > 0)
+                {
+                    if (remainingSlots == 0) lost = 0;
+                    else --remainingSlots;
+                }
+            }
+            else
+            {
+                lost = std::min(lost, remainingSlots);
+                remainingSlots -= lost;
+            }
+            total += lost;
+            const int retained = quantity - lost;
+            if (retained > 0) plan.retainedSlots[index].SetItem(item, retained);
+            if (lost > 0) plan.recoveryItems.push_back({item, lost});
+        }
+        return plan;
+    }
 
     Combatant *TryGetCombatant(Entity *entity)
     {
@@ -736,7 +821,18 @@ WorldPlayerSaveResult World::SavePlayerToFile(
             std::max(1, pile->second.expiryTick - currentTick);
         std::map<ItemType, int> totals;
         for (const ItemAmount &item : pile->second.items)
-            totals[item.itemType] += item.quantity;
+        {
+            int &total = totals[item.itemType];
+            if (item.quantity <= 0 ||
+                total > std::numeric_limits<int>::max() - item.quantity)
+            {
+                result.AddIssue(WorldPlayerPersistenceIssueSeverity::ERROR,
+                    WorldPlayerPersistenceIssueCode::FILE_SAVE_FAILED,
+                    playerEntityID, "Recovery pile quantity cannot be represented");
+                return result;
+            }
+            total += item.quantity;
+        }
         for (const auto &[itemType, quantity] : totals)
             saveData.recoveryPile.items.push_back({itemType, quantity});
     }
@@ -945,6 +1041,49 @@ const PlayerRecoveryPile *World::GetPlayerRecoveryPile(
     return pile == playerRecoveryPiles.end() ? nullptr : &pile->second;
 }
 
+EmergencyToolRecovery::Preflight World::InspectEmergencyTool(
+    int actorEntityID, ToolType family) const
+{
+    using EmergencyToolRecovery::Classify;
+    if (!EmergencyToolRecovery::IsGatheringFamily(family))
+        return Classify(family, false, false, false, false);
+    const auto *actor = dynamic_cast<const Player *>(
+        entityManager.GetEntityByID(actorEntityID));
+    if (actor == nullptr || !actor->IsAlive())
+        return Classify(family, false, false, false, false);
+
+    const auto *crafting = GetCraftingSession(actorEntityID);
+    const auto *pile = GetPlayerRecoveryPile(actorEntityID);
+    const bool liveOwnPile = pile != nullptr &&
+        pile->ownerPlayerEntityID == actorEntityID && pile->expiryTick > currentTick;
+    bool ownedUsable = false;
+    bool recoverableUsable = false;
+    for (const auto item : ItemDatabase::GetAllItemTypes())
+    {
+        const auto &definition = ItemDatabase::Get(item);
+        if (definition.GetToolType() != family ||
+            !RequirementSystem::RequirementEvaluator::EvaluateAll(
+                *actor, definition.GetRequirements()).satisfied)
+            continue;
+        if (StarterJourney::CountOwned(*actor, item, crafting) > 0)
+        {
+            ownedUsable = true;
+            break;
+        }
+        if (liveOwnPile && std::any_of(pile->items.begin(), pile->items.end(),
+                [item](const ItemAmount &entry)
+                { return entry.itemType == item && entry.quantity > 0; }))
+            recoverableUsable = true;
+    }
+    // Ground items have no owner identity. Never count another actor's dropped
+    // tool as this actor's property. Future loaners must not be transferable
+    // through ground drops; this preflight does not implement that restriction.
+    const auto &slots = actor->GetInventory().GetSlots();
+    const bool hasFreeSlot = std::any_of(slots.begin(), slots.end(),
+        [](const InventorySlot &slot) { return slot.IsEmpty(); });
+    return Classify(family, true, ownedUsable, recoverableUsable, hasFreeSlot);
+}
+
 CraftingStation *World::GetStationAt(
     int x,
     int y)
@@ -1057,6 +1196,9 @@ bool World::QueueMeleeEngagementRequest(
 
         return false;
     }
+
+    if (!AllowsIntroductoryCombat(attackerEntity, defenderEntity))
+        return false;
 
     // Decline a voluntary lesson fight before cancelling any session or
     // movement. Retaliation and the eventual reward commit remain independent.
@@ -2243,6 +2385,9 @@ void World::ProcessPlayerRecoveryPiles()
         if (!owner->GetInventory().TryAddItemsAtomically(
                 pile->second.items))
         {
+            if (TryClaimOversizedRecoveryPile(owner->GetInventory(), pile->second.items))
+                Logger::Game("[RECOVERY] Player " + std::to_string(owner->GetID()) +
+                    " recovered part of an oversized legacy pile");
             ++pile;
             continue;
         }
@@ -2421,7 +2566,9 @@ void World::ProcessQueuedCommands()
                             const ItemType itemType = slot.GetItemType();
                             const int x = actor->GetPosition().GetX();
                             const int y = actor->GetPosition().GetY();
-                            if (StarterJourney::ProtectsLastTool(*actor, itemType, data.amount))
+                            if (EmergencyToolRecovery::IsLoaner(itemType))
+                                resultCode = CommandResultCode::INVALID_COMMAND_DATA;
+                            else if (StarterJourney::ProtectsLastTool(*actor, itemType, data.amount))
                                 actor->GetTutorialState().RecordProtectedTool();
                             else if (actor->GetInventory().RemoveItemFromSlot(
                                     data.inventorySlotIndex, data.amount))
@@ -2889,11 +3036,76 @@ void World::ProcessQueuedCommands()
                                 ActiveDialogueSession advanced = session;
                                 advanced.currentNodeId = destination->id;
                                 advanced.lastAdvancedTick = currentTick + 1;
-                                if (PublishDialogueNode(advanced, *destination) &&
+                                DialogueNodeDefinition response = *destination;
+                                Inventory stagedInventory = actor->GetInventory();
+                                bool grantLoaners = false;
+                                if (choice->id == DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS)
+                                {
+                                    using namespace EmergencyToolRecovery;
+                                    const auto axe = InspectEmergencyTool(data.actorEntityID, ToolType::AXE);
+                                    const auto pickaxe = InspectEmergencyTool(data.actorEntityID, ToolType::PICKAXE);
+                                    response.text = "Recover or use your remaining gathering tool first.";
+                                    if (session.npcType == NpcType::DEVELOPMENT_GUIDE &&
+                                        session.dialogueId == DialogueId::DEVELOPMENT_GUIDE_INTRO &&
+                                        IsMissing(axe) && IsMissing(pickaxe))
+                                    {
+                                        if (axe == Preflight::INVENTORY_FULL ||
+                                            pickaxe == Preflight::INVENTORY_FULL)
+                                            response.text = "Bank something first; you need a free backpack slot.";
+                                        else
+                                        {
+                                            const auto *shop = ShopDefinitionDatabase::TryGet(
+                                                ShopId::DEVELOPMENT_GUIDE_SUPPLIES);
+                                            const auto *basicAxe = ShopDefinitionDatabase::TryGetEntry(
+                                                ShopId::DEVELOPMENT_GUIDE_SUPPLIES, ItemType::BRONZE_AXE);
+                                            const auto *basicPickaxe = ShopDefinitionDatabase::TryGetEntry(
+                                                ShopId::DEVELOPMENT_GUIDE_SUPPLIES, ItemType::BRONZE_PICKAXE);
+                                            response.text = "I cannot check the replacement prices right now.";
+                                            if (shop != nullptr && basicAxe != nullptr && basicPickaxe != nullptr &&
+                                                basicAxe->buyPrice && *basicAxe->buyPrice > 0 &&
+                                                basicPickaxe->buyPrice && *basicPickaxe->buyPrice > 0)
+                                            {
+                                                int remaining = std::min(*basicAxe->buyPrice, *basicPickaxe->buyPrice);
+                                                const auto *crafting = GetCraftingSession(data.actorEntityID);
+                                                const auto *pile = GetPlayerRecoveryPile(data.actorEntityID);
+                                                const auto owned = [&](ItemType item)
+                                                {
+                                                    std::int64_t count = StarterJourney::CountOwned(*actor, item, crafting);
+                                                    if (pile != nullptr && pile->ownerPlayerEntityID == data.actorEntityID &&
+                                                        pile->expiryTick > currentTick)
+                                                        for (const auto &entry : pile->items)
+                                                            if (entry.itemType == item && entry.quantity > 0)
+                                                                count += entry.quantity;
+                                                    return count;
+                                                };
+                                                remaining = RemainingCost(remaining, owned(shop->currencyItemType), 1);
+                                                for (const auto &entry : shop->entries)
+                                                    if (entry.sellPrice && !IsLoaner(entry.itemType) &&
+                                                        entry.itemType != shop->currencyItemType)
+                                                        remaining = RemainingCost(remaining, owned(entry.itemType), *entry.sellPrice);
+                                                if (remaining == 0)
+                                                    response.text = "Use your coins or sell spare supplies to buy a Bronze tool first.";
+                                                else if (stagedInventory.AddItem(ItemType::LOANED_AXE, 1))
+                                                {
+                                                    grantLoaners = true;
+                                                    if (stagedInventory.AddItem(ItemType::LOANED_PICKAXE, 1))
+                                                        response.text = "Take these loaned tools. They are slower than Bronze and cannot be sold or dropped.";
+                                                    else
+                                                        response.text = "Take this loaned axe. Sell gathered Logs to fund a pickaxe. The axe cannot be sold or dropped.";
+                                                }
+                                                else
+                                                    response.text = "Bank something first; you need a free backpack slot.";
+                                            }
+                                        }
+                                    }
+                                }
+                                if (PublishDialogueNode(advanced, response) &&
                                     dialogueSystem.CommitChoice(
                                         data.actorEntityID, data.sessionId, data.choiceId,
                                         destination->id, currentTick + 1))
                                 {
+                                    static_assert(std::is_nothrow_copy_assignable_v<Inventory>);
+                                    if (grantLoaners) actor->GetInventory() = stagedInventory;
                                     if (destination->kind == DialogueNodeKind::TERMINAL)
                                         dialogueSystem.Close(data.actorEntityID, data.sessionId);
                                     resultCode = CommandResultCode::ACCEPTED;
@@ -3527,7 +3739,8 @@ bool World::TryProcessShopTransaction(int actorEntityID, ShopSessionId sessionId
 {
     const ActiveShopSession *active = ValidateActiveShopSession(
         actorEntityID, sessionId, true);
-    if (active == nullptr || quantity <= 0 || itemType == ItemType::NONE)
+    if (active == nullptr || quantity <= 0 || itemType == ItemType::NONE ||
+        EmergencyToolRecovery::IsLoaner(itemType))
         return false;
     const ActiveShopSession session = *active;
     const ShopDefinition *shop = ShopDefinitionDatabase::TryGet(session.shopId);
@@ -3588,6 +3801,12 @@ bool World::PublishDialogueNode(const ActiveDialogueSession &session,
         {
             if (!IsValidDialogueChoiceId(choice.id) || choice.text.empty())
                 return false;
+            if (choice.id == DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS &&
+                (!EmergencyToolRecovery::IsMissing(InspectEmergencyTool(
+                    session.actorEntityID, ToolType::AXE)) ||
+                 !EmergencyToolRecovery::IsMissing(InspectEmergencyTool(
+                    session.actorEntityID, ToolType::PICKAXE))))
+                continue;
             eventChoices.push_back({choice.id, choice.text});
         }
     }
@@ -3966,6 +4185,12 @@ ActionValidationResult World::ValidateMeleeAttackAction(
             false,
             ActionCancelReason::ENTITY_DIED,
             "Defender is not alive"};
+    }
+
+    if (!AllowsIntroductoryCombat(attackerEntity, defenderEntity))
+    {
+        return {false, ActionCancelReason::REQUIREMENTS_FAILED,
+                "That practice encounter is not available to you"};
     }
 
     int distanceX = std::abs(
@@ -4999,6 +5224,9 @@ void World::TryStartMonsterRetaliation(
         return;
     }
 
+    if (!AllowsIntroductoryCombat(monster, player))
+        return;
+
     ClearPendingMovementForEntity(monsterEntityID);
 
     if (monster->HasAggressionDefinition())
@@ -5259,19 +5487,11 @@ void World::HandleCombatantDeath(
 
     if (firstProcessedDeath)
     {
-        std::vector<ItemAmount> recoveredItems;
-        std::array<InventorySlot, Inventory::SlotCount> emptySlots{};
-        for (const InventorySlot &slot : player->GetInventory().GetSlots())
-        {
-            if (!slot.IsEmpty())
-            {
-                recoveredItems.push_back(
-                    ItemAmount{slot.GetItemType(), slot.GetAmount()});
-            }
-        }
-
-        if (!recoveredItems.empty() &&
-            player->GetInventory().TryReplaceSlotsAtomically(emptySlots))
+        const auto existingPile = playerRecoveryPiles.find(deadEntityID);
+        const DeathInventoryPlan plan = PlanDeathInventory(*player,
+            existingPile == playerRecoveryPiles.end() ? nullptr : &existingPile->second);
+        if (!plan.recoveryItems.empty() &&
+            player->GetInventory().TryReplaceSlotsAtomically(plan.retainedSlots))
         {
             PlayerRecoveryPile &pile = playerRecoveryPiles[deadEntityID];
             pile.ownerPlayerEntityID = deadEntityID;
@@ -5279,7 +5499,7 @@ void World::HandleCombatantDeath(
                 player->GetPosition().GetX(),
                 player->GetPosition().GetY());
             pile.items.insert(
-                pile.items.end(), recoveredItems.begin(), recoveredItems.end());
+                pile.items.end(), plan.recoveryItems.begin(), plan.recoveryItems.end());
             pile.expiryTick = currentTick + PlayerRecoveryPileLifetimeTicks;
         }
 

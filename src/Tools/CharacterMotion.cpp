@@ -1,3 +1,4 @@
+#include "../Tutorial/EmergencyToolRecovery.h"
 #include "CharacterMotion.h"
 #include "CharacterPalette.h"
 #include "Animation/PlayerAnimationTiming.h"
@@ -84,7 +85,7 @@ CharacterMotion::Frame CharacterMotion::Resolve(const CharacterPose &pose, int c
 {
     const auto &v = views[pose.facing];
     const auto &hands = ByFacing[pose.facing]->hands[column];
-    const auto item = std::ranges::find(Items,pose.mainHand,&Item::type);
+    const auto item = std::ranges::find(Items,EmergencyToolRecovery::VisualEquivalent(pose.mainHand),&Item::type);
     const bool heavy = item != Items.end() && item->shape.motion == Motion::Heavy;
     const bool slash = item != Items.end() && item->shape.motion == Motion::Slash;
     const bool active = pose.action != CharacterAction::Carry;

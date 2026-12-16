@@ -51,6 +51,7 @@
 #include <filesystem>
 #include "GroundItem.h"
 #include "PlayerRecoveryPile.h"
+#include "../Tutorial/EmergencyToolRecovery.h"
 #include "../Bank/BankSession.h"
 #include "../Content/Export/StarterWorldSnapshot.h"
 
@@ -142,6 +143,9 @@ public:
     const GroundItem *GetGroundItemAt(int x, int y) const;
     const PlayerRecoveryPile *GetPlayerRecoveryPile(
         int playerEntityID) const;
+    // Read-only preflight; does not authorize a grant or mutate ownership.
+    EmergencyToolRecovery::Preflight InspectEmergencyTool(
+        int actorEntityID, ToolType family) const;
 
     CraftingStation *GetStationAt(
         int x,

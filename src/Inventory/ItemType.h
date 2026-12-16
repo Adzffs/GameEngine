@@ -34,5 +34,7 @@ enum class ItemType
 
     WOODEN_PLANKS,
 
-    HEALING_TONIC
+    HEALING_TONIC,
+    LOANED_AXE,
+    LOANED_PICKAXE
 };

@@ -33,6 +33,7 @@ public:
         ItemType itemType) const;
 
     StatBlock GetTotalStatBonuses() const;
+    std::array<long long, StatBlock::StatCount> GetWideStatBonuses() const;
 
 private:
     std::array<ItemType, SlotCount> equippedItems;

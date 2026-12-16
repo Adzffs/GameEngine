@@ -23,17 +23,6 @@ namespace
 
         return static_cast<int>(value);
     }
-
-    int AddSaturating(
-        int left,
-        int right)
-    {
-        long long combined =
-            static_cast<long long>(left) +
-            static_cast<long long>(right);
-
-        return ClampToIntRange(combined);
-    }
 }
 
 bool StatusEffectManager::Apply(
@@ -178,36 +167,37 @@ bool StatusEffectManager::Tick(
     return expiredAny;
 }
 
-StatusEffectModifiers
-StatusEffectManager::GetCombinedModifiers() const
+StatusEffectManager::WideModifiers
+StatusEffectManager::GetWideCombinedModifiers() const
 {
-    StatusEffectModifiers combined;
+    // Apply permits at most one of each of the three known effect types.
+    // Sum in a wider domain before clamping, so cancellation is order-independent.
+    static_assert(std::numeric_limits<long long>::digits >=
+                  std::numeric_limits<int>::digits + 2);
+    long long accuracy = 0;
+    long long strength = 0;
+    long long defence = 0;
+    long long health = 0;
 
-    for (const ActiveStatusEffect &activeEffect :
-         activeEffects)
+    for (const ActiveStatusEffect &activeEffect : activeEffects)
     {
-        combined.meleeAccuracy =
-            AddSaturating(
-                combined.meleeAccuracy,
-                activeEffect.modifiers.meleeAccuracy);
-
-        combined.meleeStrength =
-            AddSaturating(
-                combined.meleeStrength,
-                activeEffect.modifiers.meleeStrength);
-
-        combined.meleeDefence =
-            AddSaturating(
-                combined.meleeDefence,
-                activeEffect.modifiers.meleeDefence);
-
-        combined.maximumHealth =
-            AddSaturating(
-                combined.maximumHealth,
-                activeEffect.modifiers.maximumHealth);
+        accuracy += activeEffect.modifiers.meleeAccuracy;
+        strength += activeEffect.modifiers.meleeStrength;
+        defence += activeEffect.modifiers.meleeDefence;
+        health += activeEffect.modifiers.maximumHealth;
     }
 
-    return combined;
+    return WideModifiers{accuracy, strength, defence, health};
+}
+
+StatusEffectModifiers StatusEffectManager::GetCombinedModifiers() const
+{
+    const auto totals = GetWideCombinedModifiers();
+    return StatusEffectModifiers{
+        ClampToIntRange(totals.meleeAccuracy),
+        ClampToIntRange(totals.meleeStrength),
+        ClampToIntRange(totals.meleeDefence),
+        ClampToIntRange(totals.maximumHealth)};
 }
 
 const std::vector<ActiveStatusEffect> &

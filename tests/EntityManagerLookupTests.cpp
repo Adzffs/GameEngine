@@ -4,6 +4,8 @@
 #include "../src/Entity/Monster/Monster.h"
 #include "../src/NPC/NPC.h"
 #include "../src/Player/Player.h"
+#include "../src/Combat/IntroductoryCombatAuthorization.h"
+#include "../src/Combat/MeleeEngagementSystem.h"
 
 #include <memory>
 #include <type_traits>
@@ -27,6 +29,11 @@ struct EntityManagerTestAccess
         std::unique_ptr<Entity> entity)
     {
         return manager.RegisterEntity(std::move(entity));
+    }
+
+    static int CreateIntroductoryMossling(EntityManager &manager, int ownerID, int x, int y)
+    {
+        return manager.CreateIntroductoryMossling(ownerID, x, y);
     }
 
     static bool RemoveEntity(EntityManager &manager, int id)
@@ -79,6 +86,133 @@ namespace
         test.Expect(manager.GetEntities().size() == 1 &&
                         manager.GetEntities().front()->GetID() == 1,
                     "Prepared rejections preserve successful entity order");
+    }
+
+    void TestPrivateMosslingRegistration(TestContext &test)
+    {
+        EntityManager manager;
+        const int ownerID = manager.CreatePlayer();
+        const int otherID = manager.CreatePlayer();
+        const int npcID = manager.CreateNPC(1, 1);
+        auto *owner = dynamic_cast<Player *>(manager.GetEntityByID(ownerID));
+        auto *other = dynamic_cast<Player *>(manager.GetEntityByID(otherID));
+        test.Expect(owner && other, "Fixture players exist");
+        if (!owner || !other) return;
+        auto create = [&](int id)
+        {
+            return EntityManagerTestAccess::CreateIntroductoryMossling(manager, id, 4, 5);
+        };
+        const auto firstCandidate = EntityManagerTestAccess::GetNextEntityIDCandidate(manager);
+        test.ExpectEqual(create(0), 0, "Invalid owner rejected");
+        test.ExpectEqual(create(npcID), 0, "NPC owner rejected");
+        test.ExpectEqual(create(ownerID), 0, "Early tutorial owner rejected");
+        test.Expect(owner->GetTutorialState().TryRestore(TutorialStep::SAFE_COMBAT, false),
+                    "Restore lesson checkpoint");
+        owner->ApplyDamage(owner->GetCurrentHealth());
+        test.ExpectEqual(create(ownerID), 0, "Dead owner rejected");
+        owner->RestoreHealthToFull();
+        test.ExpectEqual(EntityManagerTestAccess::GetNextEntityIDCandidate(manager),
+                         firstCandidate, "Failed creation never consumes entity ID");
+        auto &state = owner->GetIntroductoryEncounter();
+        state = *IntroductoryEncounterState::FromSave(TutorialStep::SAFE_COMBAT, 6);
+        const int targetID = create(ownerID);
+        auto *target = dynamic_cast<Monster *>(manager.GetEntityByID(targetID));
+        test.Expect(target != nullptr, "Private target registered");
+        if (!target) return;
+        test.Expect(AllowsIntroductoryCombat(owner, target) &&
+                        AllowsIntroductoryCombat(target, owner),
+                    "Bound private peers authorized in both directions");
+        test.Expect(!AllowsIntroductoryCombat(other, target) &&
+                        !AllowsIntroductoryCombat(target, other) &&
+                        !AllowsIntroductoryCombat(nullptr, target),
+                    "Foreign or absent peers denied in both directions");
+        MeleeEngagementSystem engagements;
+        test.Expect(!engagements.RequestEngagement(otherID, targetID, 5, manager) &&
+                        !engagements.RequestEngagement(targetID, otherID, 5, manager),
+                    "Foreign engagements rejected before insertion");
+        test.Expect(engagements.RequestEngagement(ownerID, targetID, 5, manager),
+                    "Owner engagement admitted");
+        test.Expect(owner->GetTutorialState().TryRestore(TutorialStep::LOOT_AND_BANK, false),
+                    "Simulate a stale tutorial checkpoint");
+        test.Expect(!AllowsIntroductoryCombat(owner, target) &&
+                        !AllowsIntroductoryCombat(target, owner),
+                    "Stale checkpoint denies attack and retaliation");
+        const auto stale = engagements.Evaluate(manager);
+        test.Expect(stale.size() == 1 &&
+                        stale.front().type == MeleeEngagementIntentType::CLEAR_ENGAGEMENT &&
+                        stale.front().clearReason == MeleeEngagementClearReason::CANCELLED &&
+                        !engagements.HasEngagement(ownerID),
+                    "Queued engagement loses authorization and is erased");
+        test.Expect(owner->GetTutorialState().TryRestore(TutorialStep::SAFE_COMBAT, false),
+                    "Restore eligible checkpoint for remaining fixture");
+        owner->ApplyDamage(owner->GetCurrentHealth());
+        test.Expect(!AllowsIntroductoryCombat(owner, target) &&
+                        !AllowsIntroductoryCombat(target, owner),
+                    "Dead owner cannot attack or receive retaliation");
+        owner->RestoreHealthToFull();
+        test.ExpectEqual(targetID, firstCandidate, "Uses next authoritative ID");
+        test.Expect(target->GetIntroductoryOwnerID() == ownerID, "Exact owner tag");
+        test.Expect(target->AllowsCombatWith(ownerID) && !target->AllowsCombatWith(otherID),
+                    "Private combat peer classification");
+        test.ExpectEqual(target->GetCurrentHealth(), 6, "Restores remaining HP");
+        test.ExpectEqual(target->GetMaximumHealth(), 10, "Private maximum HP");
+        test.Expect(!target->HasRespawnDefinition() && !target->HasAggressionDefinition() &&
+                    target->GetNpcSpawnId() == NpcSpawnId::NONE &&
+                    target->GetWanderRadius() == 0 && target->GetWanderIntervalTicks() == 0,
+                    "No shared spawn, respawn, aggression or wandering");
+        test.Expect(target->GetNpcType() == NpcType::PASSIVE_DEVELOPMENT_MONSTER &&
+                    target->GetRewardTableType() == RewardTableType::DEVELOPMENT_MONSTER,
+                    "Keeps ordinary Mossling visual type and reward table");
+        test.ExpectEqual(target->GetAttackDurationTicks(), 6, "Keeps attack cadence");
+        test.Expect(state.CanAttack(TutorialStep::SAFE_COMBAT, ownerID, targetID, 6, 10),
+                    "Registration publishes exact encounter binding");
+        test.ExpectEqual(create(ownerID), 0, "Second target rejected");
+        target->RestoreHealthToFull();
+        test.ExpectEqual(target->GetCurrentHealth(), 6, "Private health cannot refill");
+        target->SetAggressionTargetEntityID(otherID);
+        test.ExpectEqual(target->GetAggressionTargetEntityID(),
+                         Monster::InvalidAggressionTargetEntityID, "Foreign aggression rejected");
+        test.Expect(other->GetTutorialState().TryRestore(TutorialStep::SAFE_COMBAT, false),
+                    "Other player eligible for own lesson");
+        const int otherTargetID = create(otherID);
+        test.Expect(otherTargetID > targetID, "Independent owner receives distinct target");
+        const auto *otherTarget = manager.GetEntityByID(otherTargetID);
+        test.Expect(!AllowsIntroductoryCombat(target, otherTarget),
+                    "Two private monsters cannot engage");
+        test.ExpectEqual(target->ApplyDamage(2), 2, "Damage applies to private target");
+        test.Expect(!AllowsIntroductoryCombat(owner, target) &&
+                        !AllowsIntroductoryCombat(target, owner),
+                    "Uncommitted HP mismatch denies both directions");
+        test.Expect(state.RecordCommittedDamage(TutorialStep::SAFE_COMBAT, ownerID,
+                    targetID, 6, 4, 10, 2) == IntroductoryEncounterState::DamageCommit::DAMAGED,
+                    "Committed damage updates owner budget");
+        test.Expect(EntityManagerTestAccess::RemoveEntity(manager, targetID),
+                    "Retire private target");
+        test.Expect(manager.GetEntityByID(targetID) == nullptr &&
+                    manager.GetEntityByID(otherTargetID) != nullptr,
+                    "Retirement preserves other owner's target");
+        const int replacementID = create(ownerID);
+        auto *replacement = dynamic_cast<Monster *>(manager.GetEntityByID(replacementID));
+        test.Expect(replacement && replacementID > otherTargetID &&
+                    replacement->GetCurrentHealth() == 4,
+                    "Rebind new target without refilling damage budget");
+        const int sharedID = manager.CreateMonster(4, 5, CombatRatings{3, 2, 2, 20});
+        auto *shared = dynamic_cast<Monster *>(manager.GetEntityByID(sharedID));
+        test.Expect(shared != nullptr, "Shared monster fixture exists");
+        if (shared)
+        {
+            test.Expect(AllowsIntroductoryCombat(other, shared) &&
+                            AllowsIntroductoryCombat(shared, other),
+                        "Ordinary combat is unaffected by private authorization");
+            shared->ApplyDamage(5);
+            shared->RestoreHealthToFull();
+            test.Expect(!shared->GetIntroductoryOwnerID() && shared->AllowsCombatWith(otherID) &&
+                        shared->GetCurrentHealth() == 20,
+                        "Ordinary monster retains unrestricted peer and restoration behavior");
+        }
+        test.ExpectEqual(manager.GetEntities().size(),
+                         EntityManagerTestAccess::GetLookupCount(manager),
+                         "Private registration and retirement preserve lookup integrity");
     }
 
     void TestLookupBasics(TestContext &test)
@@ -230,6 +364,7 @@ int main()
 
     TestPreparedPlayerRegistration(test);
     TestLookupBasics(test);
+    TestPrivateMosslingRegistration(test);
     TestDeterministicIterationAndPointerStability(test);
     TestRegistrationIntegrity(test);
     TestRemovalSynchronization(test);

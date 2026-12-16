@@ -1,3 +1,4 @@
+#include "../Tutorial/EmergencyToolRecovery.h"
 #include "ForestSprites.h"
 #include "../World/Map.h"
 #include "../World/Object/Resource/ResourceNode.h"
@@ -557,7 +558,7 @@ bool ForestSprites::DrawEquippedPlayer(float tileX, float tileY, int facing, int
 {
     if (facing < 0 || facing >= 8 || pose < 0 || pose >= (attacking ? PlayerAnimationTiming::MeleePoses : PlayerAnimationTiming::WalkPoses)) return false;
     const int slot = [&] {
-        switch (weapon)
+        switch (EmergencyToolRecovery::VisualEquivalent(weapon))
         {
         case ItemType::BRONZE_SWORD: return 0;
         case ItemType::DEVELOPER_GODSWORD: return 1;

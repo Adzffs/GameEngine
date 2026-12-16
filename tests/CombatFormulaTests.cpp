@@ -9,6 +9,7 @@
 #include "../src/Stats/StatType.h"
 
 #include <cmath>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -444,6 +445,29 @@ int main()
         test.Expect(!styledPlayer.TrySetCombatStyle(
                 static_cast<CombatStyle>(99)),
             "Unknown combat styles are rejected");
+    }
+
+
+    {
+        Player cappedPlayer(2005, PlayerInitializationMode::EMPTY);
+        constexpr int maximum = std::numeric_limits<int>::max();
+        test.Expect(cappedPlayer.GetStatusEffectManager().Apply(
+            {StatusEffectType::COMBAT_BOOST, 2, {maximum, maximum, maximum, 0}}, 0),
+            "Apply synthetic boundary effect");
+        test.ExpectEqual(cappedPlayer.GetCombatRatings().attackAccuracy, maximum,
+            "Accurate style preserves capped accuracy");
+        test.Expect(cappedPlayer.TrySetCombatStyle(CombatStyle::AGGRESSIVE),
+            "Select aggressive style at stat capacity");
+        test.ExpectEqual(cappedPlayer.GetCombatRatings().meleeStrength, maximum,
+            "Aggressive style preserves capped strength");
+        test.Expect(cappedPlayer.TrySetCombatStyle(CombatStyle::DEFENSIVE),
+            "Select defensive style at stat capacity");
+        test.ExpectEqual(cappedPlayer.GetCombatRatings().defence, maximum,
+            "Defensive style preserves capped defence");
+        test.Expect(cappedPlayer.GetStatusEffectManager().Remove(StatusEffectType::COMBAT_BOOST),
+            "Remove synthetic boundary effect");
+        test.ExpectEqual(cappedPlayer.GetCombatRatings().defence, 4,
+            "Removing effect restores normal defensive rating");
     }
 
     return test.Finish();

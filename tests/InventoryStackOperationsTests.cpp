@@ -344,5 +344,79 @@ int main()
         }
     }
 
+    {
+        std::array<InventorySlot, 6> slots{};
+        slots[1] = Stack(ItemType::COINS, 7);
+        const auto before = slots;
+        std::span<InventorySlot> all(slots);
+
+        test.Expect(!InventoryStackOperations::TryTransfer(
+                        all.first(3), 1, all.subspan(1, 3)),
+                    "Overlapping transfer rejects self-merge duplication");
+        test.Expect(Same(slots, before), "Overlap rejection leaves slots unchanged");
+        test.Expect(!InventoryStackOperations::TryTransfer(
+                        all.subspan(1, 3), 0, all.first(3)),
+                    "Reverse overlapping transfer rejects");
+        test.Expect(Same(slots, before), "Reverse overlap is atomic");
+        test.Expect(!InventoryStackOperations::TryTransfer(
+                        all.first(3), 1, all.first(3)),
+                    "Identical spans reject");
+        test.Expect(Same(slots, before), "Identical span rejection is atomic");
+        test.Expect(!InventoryStackOperations::TryTransfer(
+                        all.first(3), 1, all.subspan(2, 2)),
+                    "Overlap outside selected source slot also rejects");
+        test.Expect(Same(slots, before), "Nonselected overlap is atomic");
+
+        test.Expect(InventoryStackOperations::TryTransfer(
+                        all.first(3), 1, all.subspan(3)),
+                    "Adjacent inventory and crafting spans remain valid");
+        test.Expect(slots[1].IsEmpty() && slots[3].GetAmount() == 7,
+                    "Adjacent transfer moves exactly seven coins");
+        test.Expect(Totals(slots, InventorySlot{}) == Totals(before, InventorySlot{}),
+                    "Adjacent transfer conserves items");
+        test.Expect(InventoryStackOperations::TryTransfer(
+                        all.subspan(3), 0, all.first(3)),
+                    "Adjacent reverse transfer remains valid");
+        test.Expect(Totals(slots, InventorySlot{}) == Totals(before, InventorySlot{}),
+                    "Adjacent reverse transfer conserves items");
+    }
+
+    {
+        std::array<InventorySlot, 4> slots{};
+        slots[0] = Stack(ItemType::COINS, 7);
+        slots[2] = Stack(ItemType::COINS, 2);
+        const auto before = slots;
+        InventorySlot &aliasedCursor = slots[0];
+        const std::array<int, 2> visited{1, 3};
+
+        test.Expect(!InventoryStackOperations::TryLeftClick(slots, 1, aliasedCursor),
+                    "Left click rejects cursor alias");
+        test.Expect(Same(slots, before), "Aliased left click is atomic");
+        test.Expect(!InventoryStackOperations::TryRightClick(slots, 1, aliasedCursor),
+                    "Right click rejects cursor alias");
+        test.Expect(Same(slots, before), "Aliased right click is atomic");
+        test.Expect(!InventoryStackOperations::TryDistributeEvenly(
+                        slots, visited, aliasedCursor),
+                    "Even drag rejects cursor alias");
+        test.Expect(Same(slots, before), "Aliased even drag is atomic");
+        test.Expect(!InventoryStackOperations::TryDistributeOneEach(
+                        slots, visited, aliasedCursor),
+                    "Single-item drag rejects cursor alias");
+        test.Expect(Same(slots, before), "Aliased single-item drag is atomic");
+        test.Expect(!InventoryStackOperations::TryCollectMatching(slots, aliasedCursor),
+                    "Collect rejects cursor alias");
+        test.Expect(Same(slots, before), "Aliased collection is atomic");
+
+        InventorySlot emptyCursor;
+        std::span<InventorySlot> all(slots);
+        test.Expect(InventoryStackOperations::TryLeftClick(
+                        all.subspan(1), 1, slots[0]),
+                    "Cursor in same allocation but outside span remains valid");
+        test.Expect(slots[0].IsEmpty() && slots[2].GetAmount() == 9,
+                    "Disjoint cursor merges exact quantities");
+        test.Expect(Totals(slots, emptyCursor) == Totals(before, emptyCursor),
+                    "Disjoint cursor operation conserves items");
+    }
+
     return test.Finish();
 }

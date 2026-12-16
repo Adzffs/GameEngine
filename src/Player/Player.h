@@ -14,7 +14,7 @@
 #include "PlayerInitializationMode.h"
 #include "../Quest/QuestJournal.h"
 #include "../Bank/Bank.h"
-#include "../Tutorial/TutorialState.h"
+#include "../Tutorial/IntroductoryEncounterState.h"
 #include "../Recipe/RecipeBook.h"
 
 class World;
@@ -35,6 +35,8 @@ public:
     const Bank &GetBank() const { return bank; }
     TutorialState &GetTutorialState() { return tutorialState; }
     const TutorialState &GetTutorialState() const { return tutorialState; }
+    IntroductoryEncounterState &GetIntroductoryEncounter() { return introductoryEncounter; }
+    const IntroductoryEncounterState &GetIntroductoryEncounter() const { return introductoryEncounter; }
     RecipeBook &GetRecipeBook() { return recipeBook; }
     const RecipeBook &GetRecipeBook() const { return recipeBook; }
 
@@ -80,6 +82,7 @@ private:
     Inventory inventory;
     Bank bank;
     TutorialState tutorialState;
+    IntroductoryEncounterState introductoryEncounter;
     RecipeBook recipeBook;
 
     SkillSet skills;

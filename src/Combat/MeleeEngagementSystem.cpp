@@ -1,4 +1,5 @@
 #include "MeleeEngagementSystem.h"
+#include "IntroductoryCombatAuthorization.h"
 
 #include "../Entity/Manager/EntityManager.h"
 #include "../Entity/Monster/Monster.h"
@@ -31,13 +32,14 @@ bool MeleeEngagementSystem::RequestEngagement(
         return false;
     }
 
-    const Combatant *attacker = GetSupportedCombatant(
-        entityManager.GetEntityByID(attackerEntityID));
-    const Combatant *target = GetSupportedCombatant(
-        entityManager.GetEntityByID(targetEntityID));
+    const Entity *attackerEntity = entityManager.GetEntityByID(attackerEntityID);
+    const Entity *targetEntity = entityManager.GetEntityByID(targetEntityID);
+    const Combatant *attacker = GetSupportedCombatant(attackerEntity);
+    const Combatant *target = GetSupportedCombatant(targetEntity);
 
     if (attacker == nullptr || target == nullptr ||
-        !attacker->IsAlive() || !target->IsAlive())
+        !attacker->IsAlive() || !target->IsAlive() ||
+        !AllowsIntroductoryCombat(attackerEntity, targetEntity))
     {
         return false;
     }
@@ -130,6 +132,10 @@ std::vector<MeleeEngagementIntent> MeleeEngagementSystem::Evaluate(
         else if (!target->IsAlive())
         {
             clearReason = MeleeEngagementClearReason::TARGET_DEAD;
+        }
+        else if (!AllowsIntroductoryCombat(attackerEntity, targetEntity))
+        {
+            clearReason = MeleeEngagementClearReason::CANCELLED;
         }
 
         if (clearReason != MeleeEngagementClearReason::NONE)

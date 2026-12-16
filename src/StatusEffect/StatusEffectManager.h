@@ -24,8 +24,17 @@ public:
     bool Tick(
         int currentTick);
 
+    struct WideModifiers
+    {
+        long long meleeAccuracy = 0;
+        long long meleeStrength = 0;
+        long long meleeDefence = 0;
+        long long maximumHealth = 0;
+    };
+
     StatusEffectModifiers
     GetCombinedModifiers() const;
+    WideModifiers GetWideCombinedModifiers() const;
 
     const std::vector<ActiveStatusEffect> &
     GetActiveEffects() const;

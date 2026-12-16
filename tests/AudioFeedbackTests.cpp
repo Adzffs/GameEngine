@@ -81,6 +81,41 @@ int main()
     test.Expect(state.ConsumeTick(7, 1, {}, {}, {},
         {{1, 7, CommandResultCode::ACCEPTED}}).empty(), "Pending command history is bounded");
 
+    // Recipe confirmations must obey the same tick identity as combat and gathering.
+    for (int offset = -2; offset <= 2; ++offset)
+    {
+        state.Reset(7);
+        const auto recipeCues = state.ConsumeTick(7, 10,
+            {{ActionCompletedEvent{7, 8, ActionType::RECIPE, 10 + offset}}}, {}, {}, {});
+        test.Expect(recipeCues == (offset == 0 ? std::vector<AudioCue>{AudioCue::CRAFT}
+            : std::vector<AudioCue>{}), "Only a current recipe completion confirms");
+    }
+
+    // Re-tracking an existing identity must not consume another history slot.
+    for (std::uint64_t duplicate = 1; duplicate <= 64; ++duplicate)
+    {
+        state.Reset(7);
+        for (std::uint64_t id = 1; id <= 64; ++id)
+            state.TrackCommand(id, AudioCue::EQUIP);
+        state.TrackCommand(duplicate, AudioCue::EAT);
+        for (std::uint64_t id = 1; id <= 64; ++id)
+        {
+            const auto confirmation = state.ConsumeTick(7, static_cast<int>(id), {}, {}, {},
+                {{id, 7, CommandResultCode::ACCEPTED}});
+            test.Expect(confirmation == std::vector<AudioCue>{
+                id == duplicate ? AudioCue::EAT : AudioCue::EQUIP},
+                "Duplicate tracking at capacity preserves unrelated command identities");
+        }
+    }
+    state.Reset(7);
+    for (std::uint64_t id = 1; id <= 65; ++id)
+        state.TrackCommand(id, AudioCue::EQUIP);
+    test.Expect(state.ConsumeTick(7, 1, {}, {}, {},
+        {{1, 7, CommandResultCode::ACCEPTED}}).empty(), "New identity still evicts lowest ID");
+    test.Expect(state.ConsumeTick(7, 2, {}, {}, {},
+        {{65, 7, CommandResultCode::ACCEPTED}}) == std::vector<AudioCue>{AudioCue::EQUIP},
+        "New identity is admitted at capacity");
+
     for (const auto skill : {SkillType::WOODCUTTING, SkillType::MINING})
     {
         Player gatherer(7, PlayerInitializationMode::FRESH_START);
