@@ -444,3 +444,31 @@ Measure parse, validation, world construction, pathfinding, tick/frame work, pre
 Every test report should record commit, content hash where relevant, platform/tool versions, configuration, commands, discovered/executed counts, outcomes, logs and unresolved limitations. Use synthetic saves and scrub personal paths/data from public attachments.
 
 For a small change, run the affected meaningful tests plus required project gates. Broaden testing when a concrete risk remains or a release gate requires it. Documentation fixes need structural/link/factual checks, not an invented game test result. Once the scoped change is adequately verified, update the evidence and continue delivery.
+
+
+### 16 December — River Crossing static geography diagnostic
+
+The [combined candidate](https://github.com/Adzffs/GameEngine/commit/81650318a65ae10b92d58de0f25fe6a681ccb6dc) contains the same authored and published River Crossing world blob, `7b6bb74b8fed3b92117cd38a50b89ec84d0aa508`. Added a read-only [geography diagnostic](../../../tools/audit_river_crossing_geography.js) to quantify approach distances and the new private encounter's placement envelope before altering terrain. This is a static design probe (not a replacement for the authoritative validator, CTest or gameplay replay). Run from the tooling checkout with Node.js:
+
+```sh
+node tools/audit_river_crossing_geography.js ../embervale-review-partial/content/worlds/river-crossing.blockout.json
+```
+
+Model: 100×100 flat ground, water/resource/station/wall cells blocked, south door open, eight-direction unit-cost steps with diagonal corner restrictions; cardinal-neighbour approach costs are conservative static estimates. Mirrors `Map::IsValidPosition`, `Tile::SetType`, `Building::IsWall`, `World::CreateResource/CreateStation`, `Pathfinder::FindPath` and `IntroductoryMosslingPlacement::Find`. It does not model NPC dynamic movement, action durations, partial-route fallback, combat, player intent, building art, or actual engine execution.
+
+- 9,273 / 9,273 walkable cells connected to spawn; all 31 authored placements have four statically reachable cardinal neighbours.
+- Practice anchor (27,68): 167 walkable owner cells inside the activation square, 25 walkable shared-creature wander cells. Across 4,150 distinct owner/shared position pairs (excluding overlap), all find a candidate in 2–6 cardinal steps (2: 2,650; 3: 850; 4: 350; 5: 200; 6: 100). This is conservative static occupancy, not a spawn or combat test.
+- River probe at x=49: north opening y=29–31, south y=62–64. Block each opening independently, then both, in the analysis only.
+
+| Target | Both open | North closed | South closed | Both closed |
+|---|---:|---:|---:|---:|
+| Mara | 8 | 8 | 8 | 8 |
+| Bank | 27 | 27 | 27 | 27 |
+| Furnace | 63 | 63 | 71 | unreachable |
+| Crafting table | 67 | 67 | 76 | unreachable |
+| Mossling | 39 | 39 | 39 | 39 |
+| Aggressive creature | 78 | 78 | 100 | unreachable |
+
+Distances are minimum steps from fresh spawn to a cardinal neighbour, not a complete journey or measured time. The south approach is strategically important; keep both crossings traversable through art and scenery changes. The first fight's geometry does not justify moving the habitat or increasing spawn radii. Prioritize visible north/south crossing cues, clear bank frontage and workshop yard legibility, then observe actual journey backtracking before relocating services. No map, runtime, lore, save or CI changes. Burger's #51 remains separate proposed lore.
+
+Verification: ran the exact diagnostic function against the pinned authored JSON through a JavaScript runtime; seven explicit checks passed, including blocked-anchor negative case and unsupported schema rejection. Node CLI wrapper, full C++ pathfinder, actual combined compile and native gameplay remain unexecuted (native GitHub DNS failed again). The diagnostic is deliberately not an acceptance gate. #52/#53, QA-002/REL-002 and W1/W2 remain open. Next: obtain native combined build evidence and then compare actual starter journeys against these static measurements.
