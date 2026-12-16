@@ -5,6 +5,7 @@
 #include "NPC/NPC.h"
 #include "NPC/NpcDefinitionDatabase.h"
 #include "Persistence/PlayerSaveTextCodec.h"
+#include "Tutorial/IntroductoryEncounterState.h"
 
 #include <chrono>
 #include <filesystem>
@@ -121,11 +122,53 @@ namespace
         for (const auto &entity : world.GetEntities())
         {
             if (const auto *monster = dynamic_cast<const Monster *>(entity.get());
-                monster && monster->GetNpcType() == type) return monster->GetID();
+                monster && !monster->GetIntroductoryOwnerID() && monster->GetNpcType() == type)
+                return monster->GetID();
             if (const auto *npc = dynamic_cast<const NPC *>(entity.get());
                 npc && npc->GetNpcType() == type) return npc->GetID();
         }
         throw std::runtime_error("starter journey: required authored NPC is missing");
+    }
+
+    int PracticeMossling(AuthoritativeReplay &replay)
+    {
+        const auto findOwned = [&]() -> const Monster *
+        {
+            const Monster *found = nullptr;
+            for (const auto &entity : replay.world.GetEntities())
+            {
+                const auto *monster = dynamic_cast<const Monster *>(entity.get());
+                if (!monster || monster->GetIntroductoryOwnerID() != replay.player.GetID())
+                    continue;
+                Require(found == nullptr, "multiple private lesson targets");
+                Require(monster->GetNpcType() == NpcType::PASSIVE_DEVELOPMENT_MONSTER &&
+                    monster->IsAlive(), "invalid private lesson target");
+                found = monster;
+            }
+            return found;
+        };
+        // A fresh player must reach the authored habitat via normal commands;
+        // the World, not the replay, owns creation and the ten-HP budget.
+        if (!findOwned())
+        {
+            const auto *anchor = dynamic_cast<const Monster *>(replay.world.GetEntityByID(
+                Npc(replay.world, NpcType::PASSIVE_DEVELOPMENT_MONSTER)));
+            Require(anchor != nullptr, "missing shared Mossling habitat");
+            const Position destination{anchor->GetOriginalSpawnX(), anchor->GetOriginalSpawnY()};
+            replay.Submit(MoveCommand{replay.player.GetID(), destination});
+        }
+        for (int bound = 0; bound < 2000; ++bound)
+        {
+            if (const auto *monster = findOwned())
+            {
+                Require(monster->GetMaximumHealth() == IntroductoryEncounterState::MaximumHealth &&
+                    monster->GetCurrentHealth() == IntroductoryEncounterState::MaximumHealth,
+                    "fresh practice target does not have its full ten-HP budget");
+                return monster->GetID();
+            }
+            replay.Step();
+        }
+        throw std::runtime_error("starter journey: private practice Mossling never spawned");
     }
 
     int BankStation(World &world)
@@ -247,7 +290,9 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
     std::map<ItemType, int> inventoryBeforeCombat;
     for (const auto item : ItemDatabase::GetAllItemTypes())
         inventoryBeforeCombat[item] = player.GetInventory().GetItemAmount(item);
-    const int target = Npc(world, NpcType::PASSIVE_DEVELOPMENT_MONSTER);
+    Require(player.GetTutorialState().GetStep() == TutorialStep::SAFE_COMBAT,
+        "practice fight must begin at SAFE_COMBAT");
+    const int target = PracticeMossling(replay);
     int damageTaken = 0, damageDealt = 0, firstKillTick = -1, minimumHealth = player.GetCurrentHealth();
     const auto observeCombat = [&]
     {
@@ -255,7 +300,11 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         for (const auto &event : world.GetMeleeCombatEvents())
         {
             if (event.defenderEntityID == player.GetID()) damageTaken += event.actualDamageApplied;
-            if (event.attackerEntityID == player.GetID()) damageDealt += event.actualDamageApplied;
+            if (event.attackerEntityID == player.GetID())
+            {
+                Require(event.defenderEntityID == target, "first fight damaged an unrelated target");
+                damageDealt += event.actualDamageApplied;
+            }
         }
         for (const auto &event : world.GetEntityDiedEvents())
             if (event.deadEntityID == target && event.killerEntityID == player.GetID())
@@ -272,6 +321,11 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         else replay.Step();
         observeCombat();
     }
+    Require(damageDealt == IntroductoryEncounterState::MaximumHealth,
+        "practice fight did not commit exactly the ten-HP budget");
+    Require(player.GetTutorialState().GetStep() == TutorialStep::LOOT_AND_BANK,
+        "practice kill did not advance to the banking checkpoint");
+    Require(world.GetEntityByID(target) == nullptr, "defeated practice target was not retired");
     checkpoint("defeat_mossling", replay);
     RoundTrip(replay, "awaiting-bank", snapshot, saves, saveChecks);
     std::vector<ItemAmount> loot;
@@ -427,6 +481,7 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         << "  \"authoritative_commands_only\": true,\n  \"injected_damage_stats_items_or_xp\": false,\n"
         << "  \"human_pacing_measured\": false,\n  \"visible_playthrough_performed\": false,\n"
         << "  \"primary_play_sessions\": 2,\n  \"world_and_rng_restart_on_reload\": true,\n"
+        << "  \"first_combat_target\": \"owner_scoped_practice_mossling\",\n"
         << "  \"first_kill_tick\": " << firstKillTick << ",\n  \"first_combat_damage_dealt\": " << damageDealt
         << ",\n  \"first_combat_damage_taken\": " << damageTaken << ",\n  \"first_combat_minimum_health\": " << minimumHealth
         << ",\n  \"food_consumed\": " << foodUsed << ",\n  \"actual_health_restored\": " << healthRestored

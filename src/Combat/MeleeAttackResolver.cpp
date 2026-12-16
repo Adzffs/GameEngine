@@ -5,7 +5,8 @@
 MeleeAttackResult MeleeAttackResolver::Evaluate(
     const CombatRatings &attacker,
     const CombatRatings &defender,
-    RandomSource &randomSource) const
+    RandomSource &randomSource,
+    MeleeDamageRule damageRule) const
 {
     MeleeAttackResult result;
 
@@ -42,6 +43,13 @@ MeleeAttackResult MeleeAttackResolver::Evaluate(
     result.rolledDamage = CombatFormulas::ClampDamageRoll(
         rawDamageRoll,
         result.maximumHit);
+
+    // Keep the original random draws and all positive damage rolls.
+    if (damageRule == MeleeDamageRule::INTRODUCTORY_MINIMUM_ONE &&
+        result.didHit && result.maximumHit > 0 && result.rolledDamage == 0)
+    {
+        result.rolledDamage = 1;
+    }
 
     return result;
 }

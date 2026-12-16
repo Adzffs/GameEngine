@@ -27,7 +27,8 @@ public:
 
     MeleeAttackResult EvaluateMeleeAttack(
         const CombatRatings &attacker,
-        const CombatRatings &defender);
+        const CombatRatings &defender,
+        MeleeDamageRule damageRule = MeleeDamageRule::STANDARD);
 
     int ApplyMeleeDamage(
         int rolledDamage,
