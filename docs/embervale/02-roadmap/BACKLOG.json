@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "reviewed_date": "2026-12-10",
+  "reviewed_date": "2026-12-16",
   "current_verified_master": "d40b491d8b8082edc65ec4be0efc26ed882f2c54",
   "verification_reconciliation": "Integrated code d40b491d8b8082edc65ec4be0efc26ed882f2c54: Windows Debug SDL 124/124 (99 headless, 10 client, 15 graphics), separate SDL-free 99/99; Python 81 run, 79 pass/two unavailable-symlink skips. Original melee/equipment, current Mining/audio and later safety/editor/usability changes are combined. All 32 masters preserved, 47 packaged files match; lossless runtime packing retains resource budgets. Human/device/owner acceptance remains open. Read docs/embervale/06-development/PLAYER_ACTION_INTEGRATION_2026-11-20.md.",
   "repository": "Adzffs/GameEngine",
@@ -1895,9 +1895,268 @@
         "docs/embervale/05-game/CUSTOM_CHARACTERS.md",
         "docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md"
       ]
+    },
+    {
+      "id": "QA-006",
+      "milestone": "R4",
+      "priority": "P0",
+      "title": "Freeze the district gameplay baseline",
+      "status": "in_progress",
+      "dependencies": [],
+      "acceptance": "Reproduce the district manifest, story and reload results. Archive input cases for movement, service use and combat with the build identity.",
+      "notes": "The pinned map, story data and 2D views exist. Paired input and per-tick traces remain open.",
+      "github_issue": null,
+      "evidence": [
+        "docs/embervale/06-development/visual-review-2026-12-16/after/verification.json",
+        "docs/embervale/06-development/visual-review-2026-12-16/replay.json",
+        "tools/check_3d_baseline.py"
+      ]
+    },
+    {
+      "id": "ENG-008",
+      "milestone": "R4",
+      "priority": "P0",
+      "title": "Separate input and presentation from simulation",
+      "status": "planned",
+      "dependencies": [
+        "QA-006"
+      ],
+      "acceptance": "Run the 2D client and headless tests through shared intent and read-only state boundaries. Preserve command order and once-only events during catch-up.",
+      "notes": "Start with walking and one bank session. Extend the boundary as later systems move.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "ENG-009",
+      "milestone": "R4",
+      "priority": "P0",
+      "title": "Prove an optional 3D client on native hardware",
+      "status": "planned",
+      "dependencies": [],
+      "acceptance": "Build the old client and headless configuration independently. Draw a depth-tested mesh with a movable camera in a separate target and handle missing GPU support cleanly.",
+      "notes": "Record backend, shader delivery, load times and device evidence before choosing the backend.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "ART-008",
+      "milestone": "R4",
+      "priority": "P1",
+      "title": "Prove a repeatable low-poly model pipeline",
+      "status": "planned",
+      "dependencies": [
+        "ENG-009"
+      ],
+      "acceptance": "Validate and round-trip one tree, modular wall and animated actor with origin, scale, bounds, materials, licences and safe fallback for bad assets.",
+      "notes": "Use the seven approved-direction mockups as references only. Preserve editable sources.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "ENG-011",
+      "milestone": "R4",
+      "priority": "P0",
+      "title": "Make camera rotation and world picking reliable",
+      "status": "planned",
+      "dependencies": [
+        "ENG-008",
+        "ENG-009"
+      ],
+      "acceptance": "Four headings and both zoom limits select the expected tile, actor or station through cutaways. UI clicks and stale targets never leak to world actions.",
+      "notes": "Include high-DPI resizing, overlapping targets, minified distant objects and obstructing roofs.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "GAME-013",
+      "milestone": "R4",
+      "priority": "P1",
+      "title": "Walk from spawn to the staffed bank in 3D",
+      "status": "planned",
+      "dependencies": [
+        "ART-008",
+        "ENG-011"
+      ],
+      "acceptance": "In temporary play use the district spawn, speak to Mara, enter the bank, deposit and withdraw one tool and exit. Match 2D balances, queued commands and final position.",
+      "notes": "First owner review at gameplay scale. Do not mass-produce the remaining assets before this demonstration.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "WORLD-005",
+      "milestone": "R4",
+      "priority": "P1",
+      "title": "Build the low-poly district and interiors",
+      "status": "planned",
+      "dependencies": [
+        "GAME-013"
+      ],
+      "acceptance": "Account for the full district map, all doors, service positions, resource states and bridge approaches with matching collision and no false paths.",
+      "notes": "Keep visual height separate from R7. Document intentionally decorative scenery.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "ART-009",
+      "milestone": "R4",
+      "priority": "P1",
+      "title": "Rig the traveller and the complete cast",
+      "status": "planned",
+      "dependencies": [
+        "GAME-013"
+      ],
+      "acceptance": "Verify the modular traveller, saved looks, six residents, teller and all creature families at near and far zoom with stable foot and attachment placement.",
+      "notes": "Retain Mara and Elia identities. Teller remains part of the station.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "ART-010",
+      "milestone": "R4",
+      "priority": "P1",
+      "title": "Bind 3D actions and audio to game events",
+      "status": "planned",
+      "dependencies": [
+        "ART-009"
+      ],
+      "acceptance": "Record locomotion, tool contact, melee, hit, block, miss, death, recovery and interruptions without duplicate cues or gameplay writes.",
+      "notes": "Exercise every equipment family and both gathering cycles across catch-up and cancellation.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "GAME-014",
+      "milestone": "R4",
+      "priority": "P1",
+      "title": "Deliver the complete low-poly interface",
+      "status": "planned",
+      "dependencies": [
+        "GAME-013"
+      ],
+      "acceptance": "Cover all current screens and controls including 28 bag slots, five equipment slots, skills, search, shop, crafting, recovery and scaled keyboard input.",
+      "notes": "Four quick slots are shortcuts only. Use one functional screen per existing player task.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "GAME-015",
+      "milestone": "R4",
+      "priority": "P1",
+      "title": "Finish the 3D starter journey",
+      "status": "planned",
+      "dependencies": [
+        "WORLD-005",
+        "ART-010",
+        "GAME-014"
+      ],
+      "acceptance": "Complete all six quests through each reward branch, practice, both bosses, banking and a death and recovery run in the 3D client.",
+      "notes": "Compare authoritative outcomes, including failed commands and interrupted interactions.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "ART-011",
+      "milestone": "R4",
+      "priority": "P2",
+      "title": "Light the districts for day and night",
+      "status": "planned",
+      "dependencies": [
+        "WORLD-005"
+      ],
+      "acceptance": "Review identical views in daylight, dusk and rain with readable routes and cues, a reduced-effects option and unchanged rules.",
+      "notes": "Lighting and weather begin as cosmetic presentation. Keep an unlit diagnostic view.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "STUDIO-064",
+      "milestone": "R4",
+      "priority": "P1",
+      "title": "Preview published district content in 3D",
+      "status": "planned",
+      "dependencies": [
+        "GAME-013"
+      ],
+      "acceptance": "Edit, undo, save a copy, validate and preview the same placement IDs and footprints in Studio and the client without touching player slots.",
+      "notes": "Keep CLI and 2D authoring operational. Reject stale asset and world pairs with diagnostics.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "QA-007",
+      "milestone": "R4",
+      "priority": "P0",
+      "title": "Demonstrate 2D and 3D gameplay parity",
+      "status": "planned",
+      "dependencies": [
+        "GAME-015",
+        "STUDIO-064"
+      ],
+      "acceptance": "Compare command and event traces, story, economy, recovery and canonical saves. Record a fresh uncoached route with hardware, visual and accessibility findings.",
+      "notes": "A headless replay alone cannot certify the new interface.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "QA-008",
+      "milestone": "R6",
+      "priority": "P1",
+      "title": "Profile and harden the 3D release candidate",
+      "status": "planned",
+      "dependencies": [
+        "QA-007",
+        "ART-011"
+      ],
+      "acceptance": "Measure cold load, frame percentiles, resource use and device recovery on named hardware at both quality levels and verify a clean install.",
+      "notes": "Record selected hardware and budgets before interpreting timings.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "REL-005",
+      "milestone": "R6",
+      "priority": "P0",
+      "title": "Ship an opt-in 3D playtest with rollback",
+      "status": "planned",
+      "dependencies": [
+        "QA-008"
+      ],
+      "acceptance": "Run separate clean installs, restore copied profiles and replay on the 2D fallback. Verify manifests, failed loads and independent save locations.",
+      "notes": "Preserve the last tested 2D distribution and matching content. No automatic promotion.",
+      "github_issue": null,
+      "evidence": []
+    },
+    {
+      "id": "REL-006",
+      "milestone": "R6",
+      "priority": "P1",
+      "title": "Decide the default client from playtest evidence",
+      "status": "planned",
+      "dependencies": [
+        "REL-005"
+      ],
+      "acceptance": "Record owner acceptance, outstanding defects, support matrix and a successful rollback rehearsal before promoting the 3D client.",
+      "notes": "Keep 2D available until an explicit later retirement decision. Release metadata and distribution remain subject to the beta gates.",
+      "github_issue": null,
+      "evidence": []
     }
   ],
-  "latest_review_scope": "10 December documentation review. current_verified_master and verification_reconciliation describe the earlier integrated test build. The two reviewed heads identify the GitHub comparison, not new test runs. The character branch has separate Windows results and unresolved save and starter issues. See docs/embervale/01-current-state/CURRENT_STATUS.md.",
+  "latest_review_scope": "16 December planning update on the River Crossing playtest branch. The verified master, previously reviewed heads and 2D pilot evidence keep their original scope. No 3D implementation has been verified.",
+  "low_poly_migration": {
+    "date": "2026-12-16",
+    "direction": "Low-poly 3D for the next client. Implementation planned.",
+    "reference_branch": "playtest/river-crossing-2026-12-16",
+    "reference_commit": "fe7fc6f764d4b94b66fbc9e1ef41e0adb8191ad4",
+    "plan": "docs/embervale/02-roadmap/LOW_POLY_3D.md",
+    "concepts": "docs/embervale/05-game/low-poly-3d/README.md",
+    "architecture": "docs/embervale/07-decisions/ADR_022_LOW_POLY_CLIENT.md",
+    "first_tasks": [
+      "QA-006",
+      "ENG-009"
+    ],
+    "first_playable": "GAME-013",
+    "default_decision": "REL-006"
+  },
   "custom_character_planning": {
     "date": "2026-11-22",
     "runtime_source_inspected": "f2b5c6b210654040e449ffe8101f32052a93d980",

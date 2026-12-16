@@ -1,5 +1,7 @@
 # Engine and authoring architecture
 
+**Proposed 3D client · 16 December.** [ADR-022](../07-decisions/ADR_022_LOW_POLY_CLIENT.md) defines the planned session, rendering, selecting and event boundaries. Use the [bank pilot](../02-roadmap/LOW_POLY_3D.md#first-implementation-brief) to test those boundaries. The current engine still has a concrete SDL 2D client.
+
 **Current implementation, 20 November:** Shared commands/history, schemas 1-4 and the Python/Tk bridge extend the original pinned architecture. See [current status](../01-current-state/CURRENT_STATUS.md) and [reviewed evidence](../06-development/PROJECT_REVIEW_2026-11-20.md). Keep the proposed broader capability diagram separate from delivered bounded code.
 
 

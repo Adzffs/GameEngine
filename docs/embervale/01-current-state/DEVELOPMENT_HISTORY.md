@@ -1,5 +1,7 @@
 # Development history
 
+**16 December 2026 · Direction change.** After the [district visual review](../06-development/visual-review-2026-12-16/README.md) and path corner repair, the owner selected [low-poly 3D](../05-game/low-poly-3d/README.md). The [plan](../02-roadmap/LOW_POLY_3D.md) uses the 2D district as a comparison and preserves the earlier implementation record.
+
 **Recorded:** 18 November 2026.\
 **Default-branch baseline:** `e9d32932e8f9b27e96283313cca320058792a81f`.\
 **Purpose:** Preserve the project’s delivered sequence and give future contributors a reliable route back to the original changes.

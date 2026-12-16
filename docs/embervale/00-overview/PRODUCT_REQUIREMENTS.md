@@ -15,6 +15,7 @@
 | REQ-006 | Improve artwork gradually | One imported tile and one tree agree across editor, preview and game before broader replacement |
 | REQ-007 | Expand tools and geography without discarding the foundation | Versioned content, explicit references and tested migration procedures |
 | REQ-008 | Understand and recover from errors | Actionable diagnostics, undo, draft recovery, conflict handling and preserved previous published content |
+| REQ-009 | Play River Crossing in low-poly 3D with the existing rules, controls and saved progress | [Bank demonstration, full journey and client comparison](../02-roadmap/LOW_POLY_3D.md), followed by the [opt-in release and rollback exercise](../02-roadmap/RELEASE_GATES.md#low-poly-3d-client) |
 
 These requirements express the intended product. They do not assert that the supporting systems are already implemented.
 
@@ -83,6 +84,6 @@ An editor feature also needs a real authored example that the game can consume. 
 
 ## 8. Traceability
 
-REQ-001 maps to the current-state inventory, roadmap and documentation maintenance. REQ-002 and REQ-005 map to the flat starter-region milestone. REQ-003 and REQ-008 map to the first safe editor slice. REQ-004 maps to the foundation and save-compatibility gates. REQ-006 maps to the art pilot. REQ-007 maps to content versioning, later release compatibility and optional world expansion.
+REQ-001 maps to the current-state inventory, roadmap and documentation maintenance. REQ-002 and REQ-005 map to the flat starter-region milestone. REQ-003 and REQ-008 map to the first safe editor slice. REQ-004 maps to the foundation and save-compatibility gates. REQ-006 maps to the art pilot. REQ-009 maps to the [R4 client](../02-roadmap/BACKLOG.md#low-poly-3d-client) and [R6 rollout](../02-roadmap/BACKLOG.md#low-poly-3d-release). REQ-007 maps to content versioning, later release compatibility and optional world expansion.
 
 New requirements should use a stable ID and link the affected milestone. Do not rewrite an accepted requirement merely to make an implementation appear complete.

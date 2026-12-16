@@ -18,7 +18,7 @@ The inventory covered **152 original Markdown files** across the repository. Eac
 | Asset documentation | 19 | Retain original sources, production notes, briefs, correction history and export receipts. Include their links in the checker. |
 | Authored world and publication guides | 2 | Separate the original generator from the playable world. Keep published versions separate from player saves. |
 
-Two documents were added, this review and the report index. **No existing Markdown file was deleted or renamed.** The revision leaves game code, the character package, world data, art masters and the 102 task records unchanged. The supporting documentation checker was updated.
+Two documents were added, this review and the report index. **No existing Markdown file was deleted or renamed.** The revision leaves game code, the character package, world data, art masters and the 102 tasks recorded at that date unchanged. The supporting documentation checker was updated.
 
 ## What needed correction
 

@@ -1,5 +1,7 @@
 # Embervale Studio product and workspace design
 
+**Planned 3D preview · STUDIO-064.** Keep existing CLI and visual editing, validation, history, recovery and publication. Start with a separate read-only 3D preview of the validated document. Resolve each model from the same ID, anchor and footprint used by the 2D editor. Compare changed props and doors before and after undo, reopen and publication. Selection and draft ownership remain with Studio. See the [migration plan](../02-roadmap/LOW_POLY_3D.md).
+
 **Current implementation:** Shared move/paint/place/remove/spawn settings, history, guarded new drafts, reopen, isolated playtests and overlays exist. See [current status](../01-current-state/CURRENT_STATUS.md), [visual editor](VISUAL_WORLD_EDITOR.md) and the [project review](../06-development/PROJECT_REVIEW_2026-11-20.md). Private [accepted-edit recovery](EDITOR_RECOVERY.md) is now implemented. [Fixed world publication and selection](WORLD_PUBLICATION.md) are also implemented. In-place replacement and broader gameplay/asset workspaces remain open.
 
 

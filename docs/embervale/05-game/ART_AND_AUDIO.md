@@ -1,5 +1,7 @@
 # Art, animation and audio production guide
 
+**Low-poly 3D is the new production direction.** Use the [model and material brief](low-poly-3d/README.md#production-brief) and [asset handoff](low-poly-3d/README.md#asset-handoff) for future work. The 2D guidance below documents the playable comparison and remains relevant to its maintenance. Keep effect timing on committed events across both clients.
+
 Use the [district style guide and reference frames](../06-development/visual-review-2026-12-16/README.md#art-direction-for-the-next-assets) for new work. Compare at actual game zoom with the player, a tree and a doorway in frame. Keep ground detail quieter than usable objects and faces. Match light direction, foot contact and material colours. Check the object with its banner colour removed. Track remaining art and UI work in the [production order](../06-development/visual-review-2026-12-16/README.md#production-order-and-exit-checks). Audio is unchanged by this pass.
 
 **10 December 2026** · [Current character controls and actions](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) · [Earlier approvals](../06-development/CHARACTER_EIGHT_WAY_WALK_2026-11-26.md)

@@ -1,5 +1,7 @@
 # Current project status
 
+**16 December · Low-poly 3D chosen for the next client.** The [playable reference](https://github.com/Adzffs/GameEngine/commit/fe7fc6f764d4b94b66fbc9e1ef41e0adb8191ad4) remains 2D. [QA-006](EVIDENCE_LEDGER.md#low-poly-migration-baseline) has reference evidence. The renderer experiment, controls, models and playable 3D conversion are planned. See the [first playable brief](../02-roadmap/LOW_POLY_3D.md#first-implementation-brief) and [seven reference images](../05-game/low-poly-3d/README.md).
+
 **16 December · District visual build** · [Review and follow-up plan](../06-development/visual-review-2026-12-16/README.md) · [Map](../../../content/worlds/river-crossing.districts.svg)
 
 The Windows district package replaces the chest with a staffed indoor bank, relocates both forge stations and updates the ground, villagers and HUD. All 143 CTest entries passed on rerun. Three software captures of each of 21 scenes matched. Five story routes completed. New-player wayfinding, display scaling, native GPU and audio review are still open. Use an empty slot or temporary character in a separate folder. Earlier results below predate this change.
@@ -63,4 +65,4 @@ The [extended scripted route](../06-development/STARTER_COMBAT_RECOVERY_2026-11-
 
 ## Current work order
 
-The [roadmap](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) starts with a clean build and relaunch of the selected character, then checks the short and prepared starter routes. See the [backlog](../02-roadmap/BACKLOG.md) for task status and the [risk register](../07-decisions/RISKS_AND_QUESTIONS.md) for outstanding verification.
+Begin the [3D work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) with reference checks and a separate rendering experiment. Keep the earlier slot, recovery and journey tests as release requirements. See the [backlog](../02-roadmap/BACKLOG.md) and [risks](../07-decisions/RISKS_AND_QUESTIONS.md#low-poly-migration-risks).

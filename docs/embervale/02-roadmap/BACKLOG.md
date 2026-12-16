@@ -1,8 +1,10 @@
 # Implementation backlog
 
-[16 December district evidence and next checks](../06-development/visual-review-2026-12-16/README.md) connect ART-001 to ART-003, ART-005 to ART-007, ENG-007, GAME-005, QA-003 and QA-005 to the review scenes. Human acceptance and text scaling remain open. The pilot adds evidence without changing task status.
+**16 December · [Low-poly 3D migration](LOW_POLY_3D.md)** · [R4 client work](#low-poly-3d-client) · [R6 release work](#low-poly-3d-release)
 
-**11 December 2026** · [Work order](MASTER_ROADMAP.md#16-current-executable-work-order) · [Current evidence](../01-current-state/CURRENT_STATUS.md) · [Machine-readable records](BACKLOG.json)
+The [district review](../06-development/visual-review-2026-12-16/README.md) supplies the 2D comparison. The 17 additions below keep all original IDs and statuses. Sprite-specific work stays recorded for the fallback. Direct new production art to the 3D pilot.
+
+**16 December 2026** · [Work order](MASTER_ROADMAP.md#16-current-executable-work-order) · [Current evidence](../01-current-state/CURRENT_STATUS.md) · [Machine-readable records](BACKLOG.json)
 
 ## How to use this backlog
 
@@ -14,6 +16,7 @@ P0 protects integrity or a prerequisite. P1 is required for the named milestone.
 
 | Work | Current bounded result | Remaining acceptance |
 |---|---|---|
+| Low-poly 3D | Owner selected the direction. QA-006 has the [recorded 2D reference](../01-current-state/EVIDENCE_LEDGER.md#low-poly-migration-baseline). | Capture resolved inputs, prototype rendering and deliver the first playable bank visit. |
 | Player integrity | ENG-003, ENG-004 and GAME-009 cover failed-primary preservation, inventory overflow and crafting escrow. [S1–S2 fixes](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) add exclusive local sessions and recovery copies on the character branch. | [S3 and J1–J3](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) need final package checks, a full starter replay and device review. |
 | Windows verification | [Previous save safety build](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#windows-verification) passed 132 Windows CTest checks including 103 headless. Python ran 81 with two skips. | [Earlier builds](../01-current-state/EVIDENCE_LEDGER.md) retain their own results. Real hardware and fresh-player checks remain open. |
 | Player actions | REL-004 complete: original melee/equipment plus current Mining/audio are combined | ART-005 quality remains deferred; human/device acceptance stays open |
@@ -30,7 +33,7 @@ P0 protects integrity or a prerequisite. P1 is required for the named milestone.
 
 ## Next work
 
-Follow [the current work order](MASTER_ROADMAP.md#16-current-executable-work-order). Make the active slot obvious on launch and verify relaunch before moving on to quest credit, missing tools and full bags. The [original cases](../06-development/playtest-research-2026-12-10/README.md) remain available for comparison.
+Begin QA-006 and ENG-009 in parallel. Then demonstrate GAME-013 before wider production. Follow [the work order](MASTER_ROADMAP.md#16-current-executable-work-order) and retain the [original cases](../06-development/playtest-research-2026-12-10/README.md) as regression tests. A reference image cannot complete an implementation task.
 
 View [R0](#r0) · [R1](#r1) · [R2](#r2) · [R3](#r3) · [R4](#r4) · [R5](#r5) · [R6](#r6) · [R7](#r7) · [R8](#r8) · [R9](#r9) · [R10](#r10)
 
@@ -129,6 +132,25 @@ View [R0](#r0) · [R1](#r1) · [R2](#r2) · [R3](#r3) · [R4](#r4) · [R5](#r5) 
 | GAME-012 | P1 | Provide accessible character appearance controls | In progress | GAME-011 | Provide a compatible default and labelled appearance preview with rotate, motion, keyboard focus, Apply and Cancel; mutate live or persistent appearance only after whole-descriptor validation and explicit application. |
 | QA-005 | P1 | Accept custom characters across the real player journey | In progress | ART-007; ENG-007; GAME-011; GAME-012 | Record actual visual and runtime evidence for appearance combinations, eight-way movement, equipment/gathering/combat/death, save migration, creator cancellation, missing-asset fallback and measured resource/frame-time impact. |
 
+#### Low-poly 3D client
+
+| Planning ID | Priority | Work package | Status | Depends on | Acceptance criterion |
+|---|---|---|---|---|---|
+| QA-006 | P0 | Freeze the district gameplay baseline | In progress | None | Reproduce the district manifest, story and reload results. Archive input cases for movement, service use and combat with the build identity. |
+| ENG-008 | P0 | Separate input and presentation from simulation | Planned | QA-006 | Run the 2D client and headless tests through shared intent and read-only state boundaries. Preserve command order and once-only events during catch-up. |
+| ENG-009 | P0 | Prove an optional 3D client on native hardware | Planned | None | Build the old client and headless configuration independently. Draw a depth-tested mesh with a movable camera in a separate target and handle missing GPU support cleanly. |
+| ART-008 | P1 | Prove a repeatable low-poly model pipeline | Planned | ENG-009 | Validate and round-trip one tree, modular wall and animated actor with origin, scale, bounds, materials, licences and safe fallback for bad assets. |
+| ENG-011 | P0 | Make camera rotation and world picking reliable | Planned | ENG-008, ENG-009 | Four headings and both zoom limits select the expected tile, actor or station through cutaways. UI clicks and stale targets never leak to world actions. |
+| GAME-013 | P1 | Walk from spawn to the staffed bank in 3D | Planned | ART-008, ENG-011 | In temporary play use the district spawn, speak to Mara, enter the bank, deposit and withdraw one tool and exit. Match 2D balances, queued commands and final position. |
+| WORLD-005 | P1 | Build the low-poly district and interiors | Planned | GAME-013 | Account for the full district map, all doors, service positions, resource states and bridge approaches with matching collision and no false paths. |
+| ART-009 | P1 | Rig the traveller and the complete cast | Planned | GAME-013 | Verify the modular traveller, saved looks, six residents, teller and all creature families at near and far zoom with stable foot and attachment placement. |
+| ART-010 | P1 | Bind 3D actions and audio to game events | Planned | ART-009 | Record locomotion, tool contact, melee, hit, block, miss, death, recovery and interruptions without duplicate cues or gameplay writes. |
+| GAME-014 | P1 | Deliver the complete low-poly interface | Planned | GAME-013 | Cover all current screens and controls including 28 bag slots, five equipment slots, skills, search, shop, crafting, recovery and scaled keyboard input. |
+| GAME-015 | P1 | Finish the 3D starter journey | Planned | WORLD-005, ART-010, GAME-014 | Complete all six quests through each reward branch, practice, both bosses, banking and a death and recovery run in the 3D client. |
+| ART-011 | P2 | Light the districts for day and night | Planned | WORLD-005 | Review identical views in daylight, dusk and rain with readable routes and cues, a reduced-effects option and unchanged rules. |
+| STUDIO-064 | P1 | Preview published district content in 3D | Planned | GAME-013 | Edit, undo, save a copy, validate and preview the same placement IDs and footprints in Studio and the client without touching player slots. |
+| QA-007 | P0 | Demonstrate 2D and 3D gameplay parity | Planned | GAME-015, STUDIO-064 | Compare command and event traces, story, economy, recovery and canonical saves. Record a fresh uncoached route with hardware, visual and accessibility findings. |
+
 ### R5
 
 | Planning ID | Priority | Work package | Status | Depends on | Acceptance criterion |
@@ -153,6 +175,14 @@ View [R0](#r0) · [R1](#r1) · [R2](#r2) · [R3](#r3) · [R4](#r4) · [R5](#r5) 
 | REL-001 | P1 | Define versioned release metadata | Planned | STUDIO-093 | Tie engine/content/schema/assets/save compatibility and known issues to a reproducible release commit. |
 | REL-002 | P1 | Package and verify clean installation | Planned | REL-001; QA-001 | Install/run on supported clean environments, verify dependencies, first launch, save location, update and rollback. |
 | REL-003 | P1 | Establish release and maintenance ownership | Planned | REL-001; DOC-003 | Release checklist, issue triage, rollback decision and documentation freshness have named maintainers or explicit unassigned roles. |
+
+#### Low-poly 3D release
+
+| Planning ID | Priority | Work package | Status | Depends on | Acceptance criterion |
+|---|---|---|---|---|---|
+| QA-008 | P1 | Profile and harden the 3D release candidate | Planned | QA-007, ART-011 | Measure cold load, frame percentiles, resource use and device recovery on named hardware at both quality levels and verify a clean install. |
+| REL-005 | P0 | Ship an opt-in 3D playtest with rollback | Planned | QA-008 | Run separate clean installs, restore copied profiles and replay on the 2D fallback. Verify manifests, failed loads and independent save locations. |
+| REL-006 | P1 | Decide the default client from playtest evidence | Planned | REL-005 | Record owner acceptance, outstanding defects, support matrix and a successful rollback rehearsal before promoting the 3D client. |
 
 ### R7
 

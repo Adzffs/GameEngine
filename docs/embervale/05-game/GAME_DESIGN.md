@@ -1,5 +1,7 @@
 # Embervale game design
 
+**16 December · [Low-poly 3D direction](low-poly-3d/README.md).** Test an elevated, rotatable follow camera with zoom and recenter. Keep point-and-click movement, distinct service entrances and readable ground, actor and equipment silhouettes. The [first playable journey](../02-roadmap/LOW_POLY_3D.md#first-implementation-brief) tests these choices without moving stations or changing progression.
+
 **Living design · 10 December 2026** · [Current implementation](../01-current-state/CURRENT_STATUS.md) · [Playtest findings](../06-development/playtest-research-2026-12-10/README.md)
 
 The character branch implements [appearance choices, equipment presentation and saved looks](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) for one human fit family. Broader [character designs](CUSTOM_CHARACTERS.md) remain planned. The prepared replay reaches food purchase at tick 454 and the tutorial return at 741. Actual first-visit pacing remains unmeasured.

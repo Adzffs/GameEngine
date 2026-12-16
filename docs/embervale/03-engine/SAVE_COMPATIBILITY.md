@@ -1,5 +1,7 @@
 # Save compatibility and content migration
 
+**16 December district reference.** The [current player format](../../../src/Persistence/PlayerSaveData.h) is version 14 on the River Crossing playtest branch. The [3D proposal](../07-decisions/ADR_022_LOW_POLY_CLIENT.md#proposed-contracts) keeps this format and the separate appearance profile. Initial previews run without saving. Rehearse both directions with copies before opt-in distribution. Retain the compatible map and executable with each backup. The earlier version 13 and draft records below remain historical.
+
 **Appearance persistence, 10 December 2026.** [Local character profiles](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) use a bounded version 1 file named by appending `.look` to the selected save. Gameplay format 13 and its migration rules are unchanged. Back up the whole saves directory. A missing look has a deterministic default. Failed writes keep both the selected look and the previous file. A temporary launch has no cosmetic path.
 
 **Local recovery.** The [11 December changes](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) extend failed-primary protection to concurrent sessions and missing-primary recovery. Only a verified committed backup can restore a missing primary automatically. Uncommitted writes require an explicit recovery copy. The empty `.lock` sibling carries no player data. The lifecycle also compares exact bytes before replacement. Crafting projection, capacity rejection and controlled exit remain in effect.

@@ -1,5 +1,9 @@
 # Embervale handbook
 
+**Next game milestone · [Low-poly 3D migration](02-roadmap/LOW_POLY_3D.md)** · [Visual direction](05-game/low-poly-3d/README.md) · [Client design](07-decisions/ADR_022_LOW_POLY_CLIENT.md) · [Implementation backlog](02-roadmap/BACKLOG.md#low-poly-3d-client)
+
+The current game runs in 2D. Use [the baseline check](02-roadmap/LOW_POLY_3D.md#reproduce-the-baseline) to compare it with future clients.
+
 **16 December** · [Visual review, research, banking and next art passes](06-development/visual-review-2026-12-16/README.md) · [Current district map](../../content/worlds/river-crossing.districts.svg)
 
 [Phase 4 district life and player animation fix](06-development/DISTRICT_LIFE_2026-12-16.md)
@@ -17,7 +21,7 @@
 | Play River Crossing | [First visit, controls and saves](05-game/CONTROLS_AND_RECOVERY.md) | [Character editor](06-development/CHARACTER_APPEARANCE_2026-12-10.md) |
 | Understand what works | [Current status](01-current-state/CURRENT_STATUS.md) | [Evidence and limitations](01-current-state/EVIDENCE_LEDGER.md) |
 | Decide what to fix | [Known playtest issues](06-development/playtest-research-2026-12-10/README.md) | [Work order](02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Task status](02-roadmap/BACKLOG.md) |
-| Change the map | [Visual editor](04-studio/VISUAL_WORLD_EDITOR.md) | [Current map](../../content/worlds/river-crossing.overview.svg) · [Design](05-game/RIVER_CROSSING.md) |
+| Change the map | [Visual editor](04-studio/VISUAL_WORLD_EDITOR.md) | [District map](../../content/worlds/river-crossing.districts.svg) · [Design](05-game/RIVER_CROSSING.md) |
 | Add art or equipment | [Character workflow](05-game/CUSTOM_CHARACTER_WORKFLOW.md) | [Shared motion](05-game/ANIMATION_GUIDE.md) · [Held items](06-development/CHARACTER_HELD_ITEMS_2026-11-26.md) |
 | Build, test or package | [Getting started](06-development/GETTING_STARTED.md) | [Tests](06-development/TESTING.md) · [Release process](06-development/RELEASE_PROCESS.md) |
 | Find an earlier result | [Dated reports by subject](06-development/REPORTS.md) | [Development history](01-current-state/DEVELOPMENT_HISTORY.md) |

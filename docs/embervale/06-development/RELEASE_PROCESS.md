@@ -1,5 +1,7 @@
 # Release, packaging and rollback process
 
+**3D transition.** Apply the [additional client gates](../02-roadmap/RELEASE_GATES.md#low-poly-3d-client) before making a build available. Record the backend, shader and model package versions, hardware assumptions, map hash, executable, compatible player format and fallback together. The first 3D distribution is planned as opt-in.
+
 **Proposed release procedure** · [Current test package](CHARACTER_APPEARANCE_2026-12-10.md#verification-and-scope) · [Build and package commands](CHARACTER_APPEARANCE_2026-12-10.md#reproduce)
 
 The Windows character archive is a playtest candidate. Use [the player guide](../05-game/CONTROLS_AND_RECOVERY.md) for the two packaged launchers. Review [open save risks](playtest-research-2026-12-10/saves-and-launch.md) before wider distribution. No public release is declared here.

@@ -1,5 +1,16 @@
 # Embervale / GameEngine
 
+**Next milestone · Low-poly 3D River Crossing** · [Migration plan](docs/embervale/02-roadmap/LOW_POLY_3D.md) · [Seven concept views](docs/embervale/05-game/low-poly-3d/README.md) · [Work order](docs/embervale/02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Backlog](docs/embervale/02-roadmap/BACKLOG.md#low-poly-3d-client)
+
+The current playable build is 2D. The first planned 3D demo follows the same character from spawn to Mara and the staffed bank, using the existing game rules. The [architecture proposal](docs/embervale/07-decisions/ADR_022_LOW_POLY_CLIENT.md) keeps the 2D client available during migration.
+
+<details>
+<summary>Preview the low-poly art direction · concept only</summary>
+
+![River Crossing village reference](docs/embervale/05-game/low-poly-3d/01-River-Crossing.png)
+
+</details>
+
 **District visual build · 16 December** · [Compare the art, bank and HUD](docs/embervale/06-development/visual-review-2026-12-16/README.md) · [District map](content/worlds/river-crossing.districts.svg) · [Next work](docs/embervale/02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order)
 
 Use the `--districts` package in its own folder and start with **Try without saving** or an empty slot. The blue-bannered bank has a teller inside. The forge tools flank its entrance. Press H for the full plan. Earlier packages and the historical blockout keep their own layouts.

@@ -1,5 +1,7 @@
 # Testing, validation and evidence
 
+**2D reference for the 3D client.** Run the [reference commands](../02-roadmap/LOW_POLY_3D.md#reproduce-the-baseline) before comparing presentation paths. The checker verifies recorded images, district reachability and optionally a fresh headless replay. [Native GPU and client checks](../02-roadmap/RELEASE_GATES.md#low-poly-3d-client) need separate evidence.
+
 **11 December 2026** · [Current Windows configurations](../01-current-state/CURRENT_STATUS.md#executed-checks) · [Earlier build comparisons](../01-current-state/EVIDENCE_LEDGER.md#earlier-build-comparisons)
 
 [Launcher and starter checks](./RIVER_CROSSING_LAUNCHER_2026-12-11.md#verification) cover menu controls, stale selections, independent quest counters, tool protection and loot capacity. Run both configurations again before packaging the candidate.

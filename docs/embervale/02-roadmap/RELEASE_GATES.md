@@ -3,6 +3,22 @@
 **Status:** Proposed acceptance contract. No Studio release is marked complete by this document.\
 **Purpose:** Make completion observable and prevent unfinished foundations from being hidden behind a large feature list.
 
+## Low-poly 3D client
+
+These gates supplement the existing starter, save, character and distribution checks. [Route and commands](LOW_POLY_3D.md) · [Client tasks](BACKLOG.md#low-poly-3d-client) · [Release tasks](BACKLOG.md#low-poly-3d-release)
+
+| Decision | Required proof | Stop or return when |
+|---|---|---|
+| Choose the renderer | Native depth, lit and animated mesh, overlay, rotate, resize and high-DPI picking. Record graphics API, shader build, GPU, driver and an unsupported-device path. Headless and 2D still build independently. | A shader or dependency is missing from a clean install, an unsupported device damages a session or core tests need graphics. |
+| Expand beyond the pilot | Record a real GAME-013 session from four headings at both zoom limits. Verify dialogue, door visibility, counter, queue, deposit, search, withdrawal and exit. Compare the same resolved inputs on the 2D client. | A hidden item can be used through a wall, UI input leaks, quantities differ or temporary play writes a save. |
+| Begin native playtesting | Verify every placement and doorway, all five replay routes and seven save checks, cancelled crafts, all menu actions, death and recovery. Compare aligned commands, target IDs, outcomes, inventory, XP, quest flags and canonical saves. Run uncoached newcomer sessions. | Any blocking action, item duplication, lost progress, unexpected save upgrade or divergent simulation remains. |
+| Offer an optional build | Supply two isolated packages, matching content and model manifests, probes for absent assets and shaders, measured frame pacing, accessible controls and explicit failure and rollback steps. Test both on a clean Windows machine. | A developer checkout is required, a real save is at risk, or the selected device and performance criteria fail. |
+| Change the default | Log owner review of the seven scenes in motion, supported devices, accessibility, recovery and outstanding issues. Require a successfully rehearsed rollback on a disposable copy. Record the release commit and distribution checksum. | A blocking defect remains. Keep 2D selectable. Retirement needs a later decision. |
+
+**Proposed performance experiment.** Select named minimum and target machines before judging performance. Start at 1280 × 720 low with a 33.3 ms frame budget and 1920 × 1080 standard with 16.7 ms. Treat these as candidate p95 frame-time targets. Measure three warm two-minute passes of town, dense woodland, cave approach, night rain and combat per configuration. Keep a separate cold start. Record p50, p95, p99, longest hitch, CPU and GPU time, peak RAM and VRAM, draw counts, load time and missed ticks. Report driver, resolution, quality, frame cap and sync settings. Repeat with shadows, rain and reflections reduced. This is a measurement plan with no 3D results yet.
+
+**Recovery drill.** Hash a disposable 2D source slot and its profile. Close the writer. Copy to a separate directory for 3D, then test ordinary save, autosave, damaged input, conflict, explicit recovery, interrupted crafting and death deferral. Close 3D. Load the compatible resulting copy in the pinned 2D build and compare inventory, bank, location, appearance and quest state. Verify the source hash. If compatibility fails, restore the untouched original with its matching map and executable. Preserve failed copies for diagnosis. Never overwrite a player's only progress.
+
 ## 1. Evidence required for every gate
 
 Record the exact source commit, content hash/version, build configuration, tool versions, platform, commands, results and known limitations. Keep automated results separate from manual observations. A screenshot establishes appearance; it does not establish collision, reachability or save compatibility. An exported file establishes output; it does not establish successful runtime loading.
@@ -65,7 +81,7 @@ An uncoached tester can complete the intended first gameplay loop. The test reco
 
 Before claiming the economy balanced, reproduce and address any confirmed GAME-008 profit chain, validate multi-step transformations and check repeatable coin/item sources and sinks. Keep permanent upgrades, consumable sinks and recovery purchases distinguishable.
 
-Art and audio use a consistent, validated asset set. Sprite size does not alter gameplay footprint. Visual state is clear without colour alone, UI text matches the implemented objectives and missing assets fail or fall back visibly according to policy.
+Art and audio use a consistent, validated asset set. Neither sprite nor model size alters the gameplay footprint. Visual state is clear without colour alone, UI text matches the implemented objectives and missing assets fail or fall back visibly according to policy.
 
 ## 7. Per-workspace authoring gate
 

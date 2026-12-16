@@ -1,12 +1,12 @@
 # Embervale master roadmap
 
-**11 December 2026** · [Current build](../01-current-state/CURRENT_STATUS.md) · [Work order](#16-current-executable-work-order) · [Backlog by milestone](BACKLOG.md) · [Release gates](RELEASE_GATES.md)
+**16 December 2026** · [Low-poly 3D migration](LOW_POLY_3D.md) · [Current build](../01-current-state/CURRENT_STATUS.md) · [Work order](#16-current-executable-work-order) · [Backlog](BACKLOG.md) · [Release gates](RELEASE_GATES.md)
 
 Use this roadmap for sequencing. The backlog records the status and acceptance criterion of each task. The [reports](../06-development/REPORTS.md) record what was tested at a particular revision. The original Studio plan IDs remain traceable in the backlog.
 
 ## 1. The destination
 
-Build a coherent, expandable RPG whose world can be authored through dependable tools. The first player-facing objective is a balanced, flat River Crossing starter area with believable geography, distributed services and satisfying gathering, crafting and combat progression. The first tooling objective is a complete, reversible map-editing workflow available to both a person and an AI.
+Move Embervale to **low-poly 3D** while preserving the existing game and editing workflows. The first playable goal is a walk from spawn to Mara and the staffed bank in a separate 3D client. River Crossing stays a balanced, distributed settlement with gathering, crafting and combat. The current 2D client remains playable as a reference and fallback. The [seven concept views](../05-game/low-poly-3d/README.md) guide style. They do not set new gameplay rules.
 
 Longer-term work includes richer assets and content, multiple regions, elevation, repeatable encounters, companions and multiplayer research. Each is a separately scoped investment. None is a prerequisite for proving that the current game can support an enjoyable starter experience.
 
@@ -14,7 +14,7 @@ Longer-term work includes richer assets and content, multiple regions, elevation
 
 The [character build](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) supports saved looks, a separate temporary equipment test and an approved eight-way walk. The map editor, integrated actions, autosave, fixed world publication and first sound pass have working implementations. The [current status page](../01-current-state/CURRENT_STATUS.md) lists the limits of each.
 
-**Verify the first visit before extending the region.** The [launcher candidate](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) brings character selection, starter guidance and inventory checks together. The [work order](#16-current-executable-work-order) keeps a clean Windows package and two complete starter routes ahead of input and encounter experiments.
+**Start with evidence and a working camera.** The [16 December district build](../06-development/visual-review-2026-12-16/README.md) is the current comparison. Record the existing input and save behaviour while trying an isolated native 3D client. Reuse the C++ simulation where tests confirm equal outcomes. [ADR-022](../07-decisions/ADR_022_LOW_POLY_CLIENT.md) explains the proposed separation and the decision still needed on rendering technology.
 
 ## 3. Roadmap at a glance
 
@@ -26,9 +26,9 @@ R0–R4 are partially implemented. Studio can edit, validate, recover and publis
 | **R1 — Safe authored-content foundation** | Versioned content model, read-only export, validators, IDs and equivalence fixtures | R0 | Unchanged development world represented as content |
 | **R2 — First complete editing slice** | CLI, minimal GUI, safe edits, recovery, preview and game loading | R1 | **Studio Alpha 0.1** |
 | **R3 — Flat starter area and placement tools** | Full current placement categories and a playable River Crossing blockout | R2 | **Studio Alpha 0.2 / starter blockout** |
-| **R4 — Art pipeline and starter vertical slice** | Coherent small art set, readable UI/audio and a measured starter adventure | R3 | **Starter vertical slice** |
+| **R4 — Low-poly 3D and starter vertical slice** | Camera, picking, model pipeline, complete district, all player actions, Studio preview and journey comparison | R3 reference map and current 2D evidence | **Walk to the bank**, then six-quest parity |
 | **R5 — Gameplay authoring workspaces** | Items, recipes, dialogue, quests, enemies, loot and economy tools, delivered separately | R2 foundation; R3/R4 feedback | Incremental Studio feature releases |
-| **R6 — Reliable beta and distribution** | Compatibility, packaging, performance and maintainable authoring workflows | R4; selected R5 tools required by the game | **Studio / game beta candidate** |
+| **R6 — Reliable beta and distribution** | Native performance, compatibility, optional 3D package and rehearsed recovery | R4 and relevant R5 tools | **Opt-in playtest**, then a default-client decision |
 | **R7 — Elevation experiment** | Tested surfaces, transitions, targeting and save compatibility | R3 plus relevant R6 compatibility gates | Isolated elevation preview |
 | **R8 — Multiple regions and world expansion** | Explicit transitions, regional ownership and measured loading strategy | R4 plus relevant R6 gates | Two connected playable regions |
 | **R9 — Multiplayer feasibility and foundation** | Proven network authority and persistence prototype | R0 authority audit; R6 reliability; R8 identity decisions | Small multiplayer technical prototype |
@@ -40,10 +40,10 @@ The milestone numbers organise the work; they are not a rule that every optional
 
 | Workstream | Near-term focus | Later focus | Decision rule |
 |---|---|---|---|
-| Engine | Preserve current semantics during content extraction | Surfaces, regions, performance and network authority | Change engine behaviour only with a concrete requirement and regression evidence |
-| Studio | One complete safe editing loop | Specialised content workspaces and optional MCP | Each tool must reduce a demonstrated authoring problem |
-| Game | Fresh-player progression and flat geography | More encounters, regions and repeatable content | Validate with playtests before expanding content count |
-| Presentation | Keep readable placeholders; prove asset import | Consistent art, animation, audio and accessibility | Pilot a small set before large production |
+| Engine | Separate simulation, view samples and input decisions | Native 3D client, camera and selection | Preserve committed commands and save bytes across both clients |
+| Studio | Retain shared map operations and add validated 3D preview | Specialised content workspaces | One source of truth for placement and collision |
+| Game | Play the same route to the bank, then the full journey | More encounters, regions and repeatable content | Compare outcomes before expanding content |
+| Presentation | Prove a rig, a tree and a doorway at gameplay scale | Cohesive cast, terrain, menus, lighting, weather and sound | Review in motion on real hardware before mass production |
 | Delivery | Reproducible builds, evidence and clear docs | Versioned releases, packaging, support and operations | Completion requires reproducible evidence |
 
 ## 5. R0 — Recover and record the baseline
@@ -155,9 +155,9 @@ A fresh-player playthrough can reach essential NPCs and services, gather, proces
 
 ## 9. R4 — Asset pipeline and starter vertical slice
 
-**Goal:** Make the starter experience readable, coherent and measurable.
+**16 December direction.** The [low-poly client plan](LOW_POLY_3D.md) now leads this milestone. Reference capture has begun. Implementation, visual acceptance, native performance and promotion are open. Use the [R4 task rows](BACKLOG.md#low-poly-3d-client) for dependencies and the [seven views](../05-game/low-poly-3d/README.md) for art direction.
 
-First import a grass tile and a tree through a versioned asset manifest. Verify pivots, transparency, atlas boundaries, sprite size, collision footprint, selection and depth order in both editor and game. Keep a diagnostic primitive-rendering mode available. Then expand to the smallest coherent terrain, character, resource, building-prop and UI set needed by River Crossing.
+Begin with the existing flat district. Prove one model, actor rig, material set, camera and doorway, then complete the temporary bank journey. Expand to all authored homes, activities, screens and recovery flows only after this works. Preserve the 2D rendering tests. Direct new art production to the 3D pilot. Sprite progress below describes the retained baseline.
 
 Add readable combat and interaction feedback, basic audio with independent volume controls, clear visual state without colour-only signalling and UI text that matches current objectives. Maintain provenance and licence metadata for every external asset. Generated concepts are references until cleaned up and validated as runtime assets.
 
@@ -173,7 +173,7 @@ The [original improvement register](../06-development/CUSTOM_CHARACTER_REVIEW_20
 
 Use the [character design](../05-game/CUSTOM_CHARACTERS.md) for the wider acceptance matrix. Compare live and preview timings, near and far hands, shoulder and hem coverage, interrupted edits and return visits before expanding the equipment catalogue. ART-005 remains deferred.
 
-**Work packages:** STUDIO-060–063; ART-001–007; ENG-007; GAME-006–007, GAME-011–012; QA-005.
+**Work packages** include the [low-poly client tasks](BACKLOG.md#low-poly-3d-client). Preserve original references STUDIO-060–063, ART-001–007, ENG-007, GAME-006–007, GAME-011–012 and QA-005.
 
 ## 10. R5 — Gameplay authoring workspaces
 
@@ -196,6 +196,8 @@ Each workspace is a focused release. Its definition format should reuse the exis
 
 ## 11. R6 — Reliable beta and distribution
 
+Run the [3D release tasks](BACKLOG.md#low-poly-3d-release) and [additional acceptance checks](RELEASE_GATES.md#low-poly-3d-client) for this client. Keep the last tested 2D package available. Switching the default and retiring the old client require separate decisions.
+
 **Goal:** Make the tool/game combination dependable enough for regular use outside its author's machine.
 
 Establish a compatibility matrix for engine versions, authored schema versions, assets and player saves. Produce deterministic content manifests and repeatable distribution packages. Test installation, first launch, normal save/reload, missing assets, invalid content, update and rollback. Record known issues rather than masking them with a fallback.
@@ -210,7 +212,7 @@ Finish Git conflict handling, documentation checks and scoped automation. An opt
 
 ## 12. R7 — Elevation experiment
 
-**Goal:** Prove higher/lower ground without destabilising the flat game.
+**Goal.** Prove higher and lower ground without destabilising the flat game. This simulation change remains independent of 3D rendering. R4 may show relief on scenery while retaining the ground contract.
 
 Use an isolated 24×24 test map. Introduce explicit surface identity and transitions, then test stairs/ramps, cliff blocking, diagonal corners, NPC movement, interaction and combat reach, camera selection, rendering order, respawn and save/reload. Add overlapping walkable surfaces only after basic transitions work.
 
@@ -256,17 +258,21 @@ These are aspirations, not promised release dates. Keep features that reinforce 
 
 ## 16. Current executable work order
 
-**District playtest · 16 December** · [Visual review and production order](../06-development/visual-review-2026-12-16/README.md#production-order-and-exit-checks) · [Evidence](../06-development/visual-review-2026-12-16/README.md#verification-record)
+**Low-poly 3D is the active direction.** The [delivery plan](LOW_POLY_3D.md) owns the route, scope and checklists. Track status in the [backlog](BACKLOG.md#low-poly-3d-client). Earlier 2D art suggestions are reference material. Resolve shared bugs and fallback regressions as needed.
 
-The district build now has a staffed bank, a regrouped forge, softened terrain joins, layered residents and a compact HUD. Run the first visit again with the new service positions. Keep the original save checks in force.
+| Order | Outcome | Evidence required to continue |
+|---|---|---|
+| 1 · QA-006 and ENG-009 | Reproducible 2D comparison and a separate renderer experiment | Record the map and story check, input traces, hardware, shader packaging and a controllable camera with depth. |
+| 2 · ENG-008, ART-008 and ENG-011 | Share commands, load the first rigged assets and select the right target | Verify a wall, tree, actor and entrance from four camera headings. Demonstrate no headless dependency on graphics. |
+| 3 · GAME-013 | Temporary play from spawn to the bank | Talk to Mara, enter, deposit, filter, withdraw, leave and repeat. Compare with the 2D route and review in motion. |
+| 4 · District production | Complete cast, animations, lighting, accessible UI, services, Studio preview and story | Meet the [full feature matrix](LOW_POLY_3D.md#district-and-feature-coverage) and QA-007 checks. Preserve 2D authoring and game behaviour. |
+| 5 · QA-008, REL-005 and REL-006 | A reversible 3D release | Native performance, clean installation, isolated progress, rollback and explicit acceptance before any default change. |
 
-1. Measure whether a fresh player finds Mara, the bank, both forge tools and the guide unaided. Verify deposit, withdrawal, close and recovery after reload before adding more services.
-2. Finish river and bridge joins. Test scalable text on the densest bank and quest states, then extend to dialogue, trade, crafting, launcher and recovery. Keep rendering and hit regions together.
-3. Differentiate the cast, buildings and encounter silhouettes. Record actual play from spawn through both boss encounters, death and return with the intended display and audio hardware. Keep ART-005 acceptance open.
+### Continuing player and release checks
 
-The table below remains the cross-project release sequence. The visual work supplies evidence for those gates.
+Keep the following cross-project checks during migration. Their order applies to release safety and player testing.
 
-**16 December update:** Use the [integrated review and game plan](../06-development/RIVER_CROSSING_REVIEW_2026-12-16.md) for current Windows evidence, remaining acceptance work and the proposed story route. The timings below are from earlier revisions.
+Use the [district baseline](../01-current-state/EVIDENCE_LEDGER.md#low-poly-migration-baseline) for current results and the [earlier integrated review](../06-development/RIVER_CROSSING_REVIEW_2026-12-16.md) for background. The timings below are from earlier revisions.
 
 The [research IDs](../06-development/playtest-research-2026-12-10/README.md) track playtest findings. The [save safety build](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) addresses S1 and S2 for local sessions. S3 and J1–J3 now have [source changes and focused tests](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md). Rebuild the pinned source, verify the ZIP and repeat both routes before judging pacing.
 

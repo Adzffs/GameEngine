@@ -4,6 +4,11 @@ This log records changes on the branch where they appear. See [development histo
 
 ## Unreleased
 
+### 16 December 2026 · Low-poly 3D direction
+
+- Record the [owner-selected visual direction](docs/embervale/05-game/low-poly-3d/README.md) with seven concept views, prompts and earlier studies.
+- Plan the [3D client migration](docs/embervale/02-roadmap/LOW_POLY_3D.md) across 17 new backlog entries. Add a read-only district and story reference check. The playable client, content, save format and distribution defaults remain unchanged.
+
 ### 16 December 2026 · Path corner fix
 
 - Join both edges of dirt and stone bends on the path itself. Remove the detached triangular marks on grass. Add pixel checks for all four turn directions and [refresh the reference views](docs/embervale/06-development/visual-review-2026-12-16/README.md#path-corner-fix).

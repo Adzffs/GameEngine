@@ -18,6 +18,17 @@ The [11 December follow-up](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) 
 
 This ledger is the factual boundary for the documentation pack. A roadmap can describe ambitious future work while this file remains conservative about what exists and what was verified.
 
+## Low-poly migration baseline
+
+**16 December 2026 · Windows Debug.** Rechecked the existing client at [fe7fc6f](https://github.com/Adzffs/GameEngine/commit/fe7fc6f764d4b94b66fbc9e1ef41e0adb8191ad4) on the River Crossing playtest branch for [QA-006](../02-roadmap/BACKLOG.md#low-poly-3d-client). This is separate from the older master and character-branch snapshots below.
+
+| Evidence | Result and limit |
+|---|---|
+| Rebuild and CTest with dummy SDL video and audio, software rendering | 143 of 143 passed. Includes client, graphics and non-graphics checks. This run exercised the 2D game. |
+| District validator and [reference manifest](../06-development/visual-review-2026-12-16/after/verification.json) | 100 × 100, spawn (5,28), 225 resources, six NPC spawns, four monster spawns, three stations and 11 buildings. The static check reached 8,242 tiles and an approach for each placement and interior. |
+| [Reproduction commands](../02-roadmap/LOW_POLY_3D.md#reproduce-the-baseline) | Verified the district and 21 existing 2D capture hashes. The headless report matched the complete [recorded JSON](../06-development/visual-review-2026-12-16/replay.json) with five story routes and seven save round trips. The [five checker tests](../../../tests/test_3d_baseline.py) passed, including deliberately changed map and story inputs. No new GPU frames were measured. |
+| [Visual target](../05-game/low-poly-3d/README.md) | Seven reference images and earlier studies preserved. No playable 3D scene, device profile, paired command trace or visual sign-off exists. QA-006 remains open for input evidence. |
+
 ## 1. Status vocabulary
 
 | Status | Meaning | Evidence required to use it |

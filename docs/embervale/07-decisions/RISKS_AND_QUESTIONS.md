@@ -2,6 +2,21 @@
 
 **11 December 2026** · [Current status](../01-current-state/CURRENT_STATUS.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order)
 
+## Low-poly migration risks
+
+**16 December · All open.** [Decision](ADR_022_LOW_POLY_CLIENT.md) · [Release checks](../02-roadmap/RELEASE_GATES.md#low-poly-3d-client)
+
+| Risk | Early warning | Response and decision owner |
+|---|---|---|
+| RISK-023 · Gameplay splits across two clients | Identical inputs give different quantities, commands or quest credit | Engine and QA compare tick traces from QA-006. Keep rules in World. Block promotion on divergence. |
+| RISK-024 · Camera hides a destination | A doorway vanishes or a click hits scenery or the wrong actor | ENG-011 tests four headings, zoom extremes and high DPI. Use cutaways and shared target priority. |
+| RISK-025 · Art suggests unreachable routes | Players try to climb a decorative slope or cross through a bridge support | Environment team and Studio compare every approach. Use existing ground surfaces until R7 proves elevation. |
+| RISK-026 · Asset pipeline grows too quickly | Characters need unique rigs or a clean install lacks models or shaders | ART-008 and ENG-009 validate a small kit and packaging before scaling. Compare another backend if the native experiment fails. |
+| RISK-027 · Rain or forests overload devices | Frames stall or action cues repeat during catch-up | QA-008 records native distributions and reduced-effects results. Reject slower simulation as a performance workaround. |
+| RISK-028 · Save or editor damage | Two clients share a writable slot or normals and meshes leak into the world schema | REL-005 tests separate copies, failure and fallback. STUDIO-064 previews validated IDs without writing player state. |
+
+Keep technical choices open until measured. The owner selected low-poly 3D. The GPU backend, target hardware, final camera range, model tooling and date for changing the default remain unresolved.
+
 ## Open playtest findings
 
 These are review references, independent of the numbered backlog. “Open” means the fix or acceptance evidence is outstanding.

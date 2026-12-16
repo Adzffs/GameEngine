@@ -4,7 +4,7 @@
 
 ## 1. What we are building
 
-Embervale is a tile-based RPG being developed in a custom C++20 / SDL3 GameEngine. The present source already supports a substantial collection of RPG systems. A bounded world editor is now implemented. Current work is to reconcile the playable source versions and measure the starter journey; broader authoring remains planned.
+Embervale is a tile-based RPG in a custom C++20 engine. The current game uses SDL3 for its 2D client and includes a working map editor. The owner selected [low-poly 3D](../05-game/low-poly-3d/README.md) as the next visual direction. The [delivery plan](../02-roadmap/LOW_POLY_3D.md) keeps the 2D client available while a new client proves the same gameplay loop.
 
 The project has three connected parts:
 
@@ -25,7 +25,7 @@ The following are design constraints from this project's conversation. They are 
 - Current entity positions are temporary. Their current coordinates are a compatibility baseline to preserve during migration, not a permanent world design.
 - **River Crossing** is the settlement direction to develop. The precise final geographic layout remains open to blockout and playtesting.
 - The present game has **flat ground**. Higher ground, cliffs, stairs, bridges with separate walkable layers and upper floors need actual runtime work.
-- The present artwork is basic. Retain usable placeholders while proving a small, coherent art pipeline; choose final art production after seeing it in the game.
+- Move the game to **low-poly 3D**. Preserve the existing art while the 3D asset pipeline and first playable bank route are evaluated.
 - Studio must be useful to the user visually and to an AI programmatically. The CLI and GUI should operate on the same content rules and commands.
 - Documentation should be easy to understand, organised for GitHub and expandable as new systems arrive.
 
@@ -35,13 +35,13 @@ The [game design](../05-game/GAME_DESIGN.md), [River Crossing proposal](../05-ga
 
 The local simulation runs in 600 ms ticks. It supports walking and running, gathering, crafting, equipment, combat, quests, shops, banking and persisted progress. The [character branch](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) adds a fitted player, saved looks and an F4 editor. The map editor already supports shared edits, history, guarded drafts, recovery, validation and published world versions.
 
-The [original compiled map](../03-engine/STARTER_WORLD_BASELINE.md) and [authored River Crossing](../../../content/worlds/river-crossing.blockout.json) have different placement counts. The authored 100 × 100 map has 18 resources, three stations, six villagers, four creatures and one separate workshop building. A spawn record does not guarantee that an actor is alive at a particular tick.
+The [current district map](../../../content/worlds/river-crossing.districts.json) has 225 resource placements, three stations, six villager spawns, four monster spawns and 11 buildings. Use this map to evaluate 3D. Keep the [compiled map](../03-engine/STARTER_WORLD_BASELINE.md) and [earlier blockout](../../../content/worlds/river-crossing.blockout.json) as separate fixtures. A spawn record does not guarantee that an actor is alive at a particular tick.
 
 The current goal is one coherent, playable starting region. A released Studio product and online multiplayer remain future work.
 
 ## 4. Current verification and work order
 
-Read [the reviewed configurations](../01-current-state/CURRENT_STATUS.md#executed-checks) for the test totals. The previously separate action and audio work is integrated. The [playtest](../06-development/playtest-research-2026-12-10/README.md) uncovered two ways to lose progress plus problems with the guide, loot and interface. Follow [the work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) for fixes. Real players, a physical audio device and a GPU are still needed for final acceptance.
+Read the [district checks](../01-current-state/EVIDENCE_LEDGER.md#low-poly-migration-baseline) and [work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) before starting the bank pilot. The [earlier playtest](../06-development/playtest-research-2026-12-10/README.md) identified save, guidance, loot and interface risks that must be exercised again in 3D. Real player, audio and native GPU evidence remain open.
 
 ## 5. The first valuable release
 

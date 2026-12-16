@@ -3,7 +3,7 @@
 **16 December · District banking.** The owner requested a bank in place of the outdoor chest. The [district implementation and review](../06-development/visual-review-2026-12-16/README.md) put one clickable teller and counter inside the countinghouse using the existing bank session. Elia keeps her conversations outside. The shared station target avoids competing dialogue and storage interactions. The exact art direction and wayfinding still require playtest feedback.
 
 **Purpose:** Preserve why choices were made and distinguish agreed direction from implementation proposals.\
-**Updated:** 22 November 2026; earlier decisions retain their implementation/evidence scope. Use the [ADR template](../08-templates/ADR_TEMPLATE.md) for decisions that need more detail.
+**Updated 16 December 2026.** Earlier decisions retain their original evidence scope. Use the [ADR template](../08-templates/ADR_TEMPLATE.md) for decisions that need more detail.
 
 ## 1. Decision status
 
@@ -21,6 +21,7 @@
 | DEC-006 | Make documentation comprehensive, organised and expandable; publish it cleanly to GitHub | User direction | One canonical index/roadmap, evidence-based status and focused repository changes |
 | DEC-007 | Use PixelLab as the artwork production service, with editors/exporters supporting cleanup and integration | User direction, 22 November | Preserve original generated art and reusable motions; do not resume rejected procedural body polishing by default |
 | DEC-008 | Reuse a compatible base with separate appearance layers | Owner direction, playable for one fit family on the character branch | Keep gameplay equipment independent. Validate additional fits individually. |
+| DEC-009 | Adopt [low-poly 3D](../05-game/low-poly-3d/README.md) for the next Embervale client | User direction, 16 December 2026 | Preserve the existing game during migration. DEC-007 applies to the earlier sprite pipeline. Select 3D model tooling through a measured pilot. |
 
 ## 3. Technical decision register
 
@@ -47,6 +48,7 @@
 | [ADR-019](ADR_019_BOUNDED_SPAWN_SETTINGS.md) | Existing monster spawn settings | Implemented bounded spawn settings in schemas 3 and 4. Wider visual review remains open. | New actor identities, friendly wandering and population filling remain separate |
 | [ADR-020](ADR_020_STATIC_BUILDING_SHELLS.md) | Static building shells | Schema-4 rectangular shells, shared wall/door collision, readonly Studio footprint and independent roof visibility | More building styles, entrances and authoring controls remain separate |
 | [ADR-021](ADR_021_MODULAR_CHARACTER_APPEARANCE.md) | Modular character appearance | Accepted direction, first implementation on the character branch | [F4 and appearance profiles](../06-development/CHARACTER_APPEARANCE_2026-12-10.md) cover one fit family. Further fit and acceptance work remains. |
+| [ADR-022](ADR_022_LOW_POLY_CLIENT.md) | Low-poly 3D client | 3D direction chosen. Shared C++ simulation and an optional SDL GPU client proposed. | ENG-009 and GAME-013 must demonstrate native rendering, input and the bank route before broad production. |
 
 ## 4. Rationale for the key proposals
 

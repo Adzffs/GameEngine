@@ -1,5 +1,7 @@
 # River Crossing · Art review and production plan
 
+**Later direction on 16 December.** Use the [low-poly migration plan](../../02-roadmap/LOW_POLY_3D.md) for new production work. The 2D captures, district data and story results below are the reference for regression comparison. The original visual work order remains here for context.
+
 **16 December 2026 · Windows district playtest**
 
 [District map](../../../../content/worlds/river-crossing.districts.svg) · [World data](../../../../content/worlds/river-crossing.districts.json) · [Master roadmap](../../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Verification](after/verification.json) · [Story results](replay.json)
