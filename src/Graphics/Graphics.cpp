@@ -276,6 +276,20 @@ void Graphics::DrawPlayerSaveNotice(Uint64 now)
 
 void Graphics::DrawProgressionFeedback()
 {
+    if (worldView)
+    {
+        // Keep the centre of the 3D view clear when several rewards arrive.
+        float y = 18;
+        for (auto it=progressionNotices.rbegin(); it!=progressionNotices.rend() && y<78; ++it)
+        {
+            RiverHud::Frame(renderer,{678,y,334,28});
+            const auto color = it->type==ProgressionEventType::XP_GAINED ? RiverHud::mint : RiverHud::ivory;
+            const int scale = it->text.size()>25 ? 1 : 2;
+            RiverHud::Text(renderer,694,y+(scale==2 ? 7 : 11),it->text,color,scale);
+            y += 31;
+        }
+        return;
+    }
     float y = 22.0f;
     for (const ActiveProgressionNotice &notice : progressionNotices)
     {
@@ -339,6 +353,7 @@ Graphics::~Graphics()
     appearancePanel.reset();
     characterFit.reset();
 #endif
+    worldView.reset();
     forestSprites.Clear();
     if (renderer != nullptr)
     {
@@ -365,7 +380,17 @@ bool Graphics::Initialize()
         return false;
     }
 
-    if (!SDL_CreateWindowAndRenderer(
+    if (worldView)
+    {
+        window = SDL_CreateWindow("Embervale  /  River Crossing 3D  /  Temporary play",
+            WindowWidth, WindowHeight, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        if (!window) return false;
+        SDL_SetWindowMinimumSize(window, 800, 450);
+        renderer = SDL_CreateRenderer(window, "gpu");
+        if (!renderer) return false;
+        worldView->Initialize(renderer);
+    }
+    else if (!SDL_CreateWindowAndRenderer(
             "GameEngine",
             WindowWidth,
             WindowHeight,
@@ -392,6 +417,7 @@ bool Graphics::Initialize()
         return false;
     }
 
+    if (worldView) return true;
     SDL_SetWindowTitle(window, "Embervale - Adventure Prototype");
 
     forestSprites.Initialize(renderer);
@@ -1760,6 +1786,17 @@ bool Graphics::ConfirmExitWithoutSaving()
     return selected == 1;
 }
 
+bool Graphics::OverWorldHud(float x, float y) const
+{
+    const float noticeHeight = 31.f*std::min<std::size_t>(2,progressionNotices.size());
+    return IsPointInsideRectangle(x,y,RiverHud::vitals) ||
+        IsPointInsideRectangle(x,y,RiverHud::chart) ||
+        (combatShown && IsPointInsideRectangle(x,y,{304,18,360,60})) ||
+        (actionShown && IsPointInsideRectangle(x,y,{480,660,320,42})) ||
+        (noticeHeight>0 && IsPointInsideRectangle(x,y,{678,18,334,noticeHeight})) ||
+        IsPointInsideRectangle(x,y,{18,674,225,23});
+}
+
 void Graphics::ProcessEvents(bool &running, const World *world)
 {
     SDL_Event event;
@@ -1775,6 +1812,7 @@ void Graphics::ProcessEvents(bool &running, const World *world)
     {
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
         {
+            orbitPending = false;
             // A release in another window must never commit an old drag here.
             craftingDragActive = false;
             craftingDragSlotIndices.clear();
@@ -1787,6 +1825,21 @@ void Graphics::ProcessEvents(bool &running, const World *world)
                 SDL_ConvertEventToRenderCoordinates(renderer, &event);
             mouseX = event.motion.x;
             mouseY = event.motion.y;
+            if (worldView && orbitPending)
+            {
+                if (std::hypot(mouseX-orbitStartX,mouseY-orbitStartY)>4) orbitMoved = true;
+                if (orbitMoved) worldView->Orbit(event.motion.xrel,event.motion.yrel);
+                continue;
+            }
+        }
+        if (worldView && orbitPending && event.type==SDL_EVENT_MOUSE_BUTTON_UP &&
+            event.button.button==SDL_BUTTON_RIGHT)
+        {
+            orbitPending = false;
+            if (!orbitMoved && !gameGuideVisible && !stationMenuOpen &&
+                !dialoguePresentationState.IsOpen() && !shopPresentationState.IsOpen())
+                OpenWorldContextMenu(orbitStartX,orbitStartY,world);
+            continue;
         }
 #ifdef EMBERVALE_CHARACTER_FIT
         if (appearancePanel && appearancePanel->IsOpen())
@@ -1856,7 +1909,12 @@ void Graphics::ProcessEvents(bool &running, const World *world)
             for (const SDL_FRect &tab : GetSidePanelLayout().tabBounds)
                 overSideUi = overSideUi ||
                     IsPointInsideRectangle(mouseX, mouseY, tab);
-            if (!overSideUi)
+            if (worldView)
+            {
+                if (!overSideUi && !worldContextMenu.open)
+                    worldView->Zoom(event.wheel.y*(event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED ? -1.f : 1.f));
+            }
+            else if (!overSideUi)
                 AdjustCameraZoom(
                     event.wheel.y > 0.0f ? 1 : -1,
                     mouseX,
@@ -1893,7 +1951,7 @@ void Graphics::ProcessEvents(bool &running, const World *world)
                     (event.key.scancode == SDL_SCANCODE_F9 ? -10 : 10));
                 continue;
             }
-            if (event.key.scancode == SDL_SCANCODE_F6)
+            if (!worldView && event.key.scancode == SDL_SCANCODE_F6)
             {
                 worldArtEnabled = !worldArtEnabled;
                 worldContextMenu.open = false;
@@ -1976,6 +2034,8 @@ void Graphics::ProcessEvents(bool &running, const World *world)
                 gameGuideVisible = true;
                 continue;
             }
+            if (worldView && !stationMenuOpen && !shopPresentationState.IsOpen() && !worldContextMenu.open)
+                worldView->Key(event.key.scancode);
             if (event.key.scancode == SDL_SCANCODE_R && !stationMenuOpen &&
                 !shopPresentationState.IsOpen())
                 runTogglePending = !runTogglePending;
@@ -2069,6 +2129,29 @@ void Graphics::ProcessEvents(bool &running, const World *world)
                 continue;
             }
 
+            if (worldView)
+            {
+                if (mouseX<0 || mouseX>=WindowWidth || mouseY<0 || mouseY>=WindowHeight ||
+                    OverWorldHud(mouseX,mouseY)) continue;
+                if (event.button.button==SDL_BUTTON_RIGHT)
+                {
+                    orbitPending = true;
+                    orbitMoved = false;
+                    orbitStartX = mouseX;
+                    orbitStartY = mouseY;
+                    continue;
+                }
+                if (orbitPending) continue;
+                const auto hit = worldView->Pick(mouseX,mouseY);
+                if (!hit) continue;
+                projectedClick = hit;
+                clickedTileX = hit->x;
+                clickedTileY = hit->y;
+                clickedMouseX = int(mouseX);
+                clickedMouseY = int(mouseY);
+                clickPending = hasClickedTile = true;
+                continue;
+            }
             if (event.button.button == SDL_BUTTON_RIGHT)
             {
                 OpenWorldContextMenu(mouseX, mouseY, world);
@@ -2518,6 +2601,12 @@ bool Graphics::ConsumeClickedTile(
 
     // Map painted object pixels back to their authoritative interaction tile.
     // UI/modals and explicit Walk here use their existing paths.
+    if (worldView)
+    {
+        worldView->Follow(tileX,tileY);
+        clickPending = false;
+        return true;
+    }
     const auto spriteTarget = PickSpriteObject(mouseX, mouseY);
     if (spriteTarget.HasTarget())
     {
@@ -2541,6 +2630,7 @@ bool Graphics::ConsumeWalkTile(int &tileX, int &tileY)
 
     tileX = walkTileX;
     tileY = walkTileY;
+    if (worldView) worldView->Follow(tileX,tileY);
     walkClickPending = false;
     return true;
 }
@@ -3670,8 +3760,15 @@ void Graphics::DrawWorldHoverFeedback()
 
 void Graphics::OpenWorldContextMenu(float screenX, float screenY, const World *world)
 {
-    const SDL_FPoint worldPoint = ScreenToWorldPoint(screenX, screenY);
-    if (world != nullptr)
+    SDL_FPoint worldPoint = ScreenToWorldPoint(screenX, screenY);
+    if (worldView)
+    {
+        const auto hit = worldView->Pick(screenX,screenY);
+        if (!hit) return;
+        worldPoint = {(hit->x+.5f)*TileSize,(hit->y+.5f)*TileSize};
+        worldHoverTarget = hit->target;
+    }
+    else if (world != nullptr)
     {
         // A click may arrive before a hover frame (or after the world changed).
         // Resolve its actual position now; only value commands leave Graphics.
@@ -3729,6 +3826,7 @@ bool Graphics::HandleWorldContextMenuClick(float screenX, float screenY)
         clickedTileY = worldContextMenu.tileY;
         clickedMouseX = worldContextMenu.screenX;
         clickedMouseY = worldContextMenu.screenY;
+        if (worldView) projectedClick = WorldHit{clickedTileX,clickedTileY,worldContextMenu.target};
         hasClickedTile = true;
         clickPending = true;
     }
@@ -4114,6 +4212,7 @@ void Graphics::DrawCombatTargetPanel(
             attacker = monster;
     }
     const Monster *displayed = selected != nullptr ? selected : attacker;
+    combatShown = displayed != nullptr;
     if (displayed == nullptr) return;
 
     const NpcDefinition *definition =
@@ -5235,7 +5334,8 @@ void Graphics::DrawWorldHud(const Player &player,
         Text(renderer,272,96,"[H] Plan",mint);
         const bool arrival = !player.GetTutorialState().IsCompleted() &&
             static_cast<int>(player.GetTutorialState().GetStep()) == 0;
-        auto lines = WrapGuideLines({arrival ? "Right-click Mara to talk" : guidance.objective}, 28);
+        const char *firstStep = worldView ? "Click Mara Vale to talk" : "Right-click Mara to talk";
+        auto lines = WrapGuideLines({arrival ? firstStep : guidance.objective}, 28);
         if (lines.size() == 1)
         {
             Text(renderer,32,120,lines.front());
@@ -5264,7 +5364,9 @@ void Graphics::DrawGameGuide(const StarterJourney::Guidance &guidance, const std
     RiverHud::Frame(renderer,panel);
     RiverHud::Text(renderer,350,154,guidance.questId != QuestId::NONE ?
         "Your next quest" : "Welcome to Embervale",RiverHud::gold);
-    RiverHud::Text(renderer,350,177,"Click to move    Right-click to interact    R to run    Esc to close",RiverHud::mint,1);
+    RiverHud::Text(renderer,350,177,worldView ?
+        "RMB drag orbit   Wheel zoom   WASD pan   Space follow   N night   R run   Esc close" :
+        "Click to move    Right-click to interact    R to run    Esc to close",RiverHud::mint,1);
     SDL_SetRenderDrawColor(renderer, 225, 225, 215, 255);
     if (guidance.questId != QuestId::NONE)
     {
@@ -6299,9 +6401,16 @@ void Graphics::DrawDialoguePanel()
     SDL_SetRenderDrawColor(renderer, 205, 180, 120, 255);
     SDL_RenderRect(renderer, &panel);
 
-    SDL_SetRenderDrawColor(renderer, 255, 244, 210, 255);
-    SDL_RenderDebugText(renderer, 240.0f, 468.0f,
-                        dialoguePresentationState.GetNpcName().c_str());
+    if (worldView)
+    {
+        RiverHud::Frame(renderer,panel);
+        RiverHud::Text(renderer,240,465,dialoguePresentationState.GetNpcName(),RiverHud::gold);
+    }
+    else
+    {
+        SDL_SetRenderDrawColor(renderer, 255, 244, 210, 255);
+        SDL_RenderDebugText(renderer, 240.0f, 468.0f,dialoguePresentationState.GetNpcName().c_str());
+    }
 
     SDL_SetRenderDrawColor(renderer, 200, 205, 190, 255);
     SDL_RenderDebugText(renderer, 240.0f, 490.0f,
@@ -6356,6 +6465,15 @@ void Graphics::DrawDialoguePanel()
         const bool focused = controlIndex == dialogueFocusIndex && !dialogueCommandInFlight;
         if (focused) label = "> " + label;
         const SDL_FRect button = control.bounds;
+        if (worldView)
+        {
+            const bool active = focused || IsPointInsideRectangle(mouseX,mouseY,button);
+            RiverHud::Box(renderer,button.x,button.y,button.w,button.h,active ? RiverHud::brass : 0x31585a);
+            RiverHud::Box(renderer,button.x+1,button.y+1,button.w-2,button.h-2,active ? 0x36584b : 0x1c393e);
+            SDL_SetRenderDrawColor(renderer,255,241,208,255);
+            SDL_RenderDebugText(renderer,button.x+12,button.y+(button.h-8)*.5f,label.c_str());
+            continue;
+        }
         SDL_SetRenderDrawColor(renderer, focused ? 80 : 55, focused ? 70 : 50, 45, 255);
         SDL_RenderFillRect(renderer, &button);
         SDL_SetRenderDrawColor(renderer, 190, 170, 130, 255);
@@ -6640,10 +6758,15 @@ void Graphics::Render(
             0.05f);
     }
     lastPresentationTick = presentationTick;
+    if (worldView && (std::abs(visualPlayerX-playerX)>2.5f || std::abs(visualPlayerY-playerY)>2.5f))
+        visualPlayerInitialized = false;
     PreparePlayerMovement(playerX, playerY);
     const auto nextPosition = NextPlayerPosition(playerX, playerY);
-    UpdateCamera(nextPosition, map);
-    UpdateSpritePicking(resources, stations, groundItems);
+    if (!worldView)
+    {
+        UpdateCamera(nextPosition, map);
+        UpdateSpritePicking(resources, stations, groundItems);
+    }
     UpdateProgressionFeedback(player, inventory);
     if (displayedToolNotice != player.GetTutorialState().ProtectedToolNotice())
     {
@@ -6712,53 +6835,72 @@ void Graphics::Render(
         dialoguePresentationState.IsOpen() || gameGuideVisible ||
         pointerOverSideUi ||
         (displayedJourneyActive && IsPointInsideRectangle(mouseX, mouseY, TutorialPanel));
-    worldHoverTarget = worldHoverBlocked
-        ? WorldHoverTarget{}
-        : ResolveWorldHoverTarget(
-            mouseX / cameraZoom + cameraPixelX,
-            mouseY / cameraZoom + cameraPixelY,
-            entities,
-            resources,
-            stations,
-            groundItems);
-    SDL_SetRenderDrawColor(
-        renderer,
-        20,
-        20,
-        20,
-        255);
+    if (worldView)
+    {
+        visualPlayerX = nextPosition.x;
+        visualPlayerY = nextPosition.y;
+        visualPlayerInitialized = true;
+        const bool allowCamera = !stationMenuOpen && !worldContextMenu.open && !gameGuideVisible &&
+            !shopPresentationState.IsOpen() && !dialoguePresentationState.IsOpen() &&
+            deathRecoveryTicksRemaining < 0;
+        if (!allowCamera) orbitPending = false;
+        const bool allowHover = allowCamera && !worldHoverBlocked && !orbitPending &&
+            !OverWorldHud(mouseX,mouseY);
+        worldView->Draw(renderer, {map, player, entities, resources, stations, groundItems,
+            combatFeedbacks, woodcuttingPresentation, miningPresentation, meleePresentation,
+            selectedCombatTargetID, nextPosition,
+            presentationDeltaSeconds, allowCamera, allowHover, mouseX, mouseY});
+    }
+    else
+    {
+        worldHoverTarget = worldHoverBlocked
+            ? WorldHoverTarget{}
+            : ResolveWorldHoverTarget(
+                mouseX / cameraZoom + cameraPixelX,
+                mouseY / cameraZoom + cameraPixelY,
+                entities,
+                resources,
+                stations,
+                groundItems);
+        SDL_SetRenderDrawColor(
+            renderer,
+            20,
+            20,
+            20,
+            255);
 
-    SDL_RenderClear(renderer);
+        SDL_RenderClear(renderer);
 
-    SDL_SetRenderScale(renderer, cameraZoom, cameraZoom);
-    const SDL_Rect worldViewport{
-        -static_cast<int>(std::round(cameraPixelX)),
-        -static_cast<int>(std::round(cameraPixelY)),
-        map.GetWidth() * TileSize,
-        map.GetHeight() * TileSize};
-    SDL_SetRenderViewport(renderer, &worldViewport);
+        SDL_SetRenderScale(renderer, cameraZoom, cameraZoom);
+        const SDL_Rect worldViewport{
+            -static_cast<int>(std::round(cameraPixelX)),
+            -static_cast<int>(std::round(cameraPixelY)),
+            map.GetWidth() * TileSize,
+            map.GetHeight() * TileSize};
+        SDL_SetRenderViewport(renderer, &worldViewport);
 
-    if (worldArtEnabled) forestSprites.PrepareWorld(map, resources, stations, entities);
-    DrawMap(map);
-    if (showGrid) DrawGrid(map);
-    DrawClickedTile();
-    DrawGroundItems(groundItems);
-    DrawWorldObjects(map, entities, resources, stations, playerX, playerY,
-        selectedCombatTargetID, player.GetID());
-    DrawGatheringFeedback(woodcuttingPresentation);
-    DrawGatheringFeedback(miningPresentation);
-    if (worldArtEnabled)
-        for (const auto &building : map.GetBuildings())
-            forestSprites.DrawBuildingRoof(building, visualPlayerRectangle, presentationDeltaSeconds);
-    if (attackPresentations != nullptr)
-        DrawMeleeAttackPresentations(entities, *attackPresentations);
-    DrawMonsterHealthBars(entities);
-    DrawMonsterCombatFeedback(entities, combatFeedbacks);
-    DrawWorldHoverFeedback();
+        if (worldArtEnabled) forestSprites.PrepareWorld(map, resources, stations, entities);
+        DrawMap(map);
+        if (showGrid) DrawGrid(map);
+        DrawClickedTile();
+        DrawGroundItems(groundItems);
+        DrawWorldObjects(map, entities, resources, stations, playerX, playerY,
+            selectedCombatTargetID, player.GetID());
+        DrawGatheringFeedback(woodcuttingPresentation);
+        DrawGatheringFeedback(miningPresentation);
+        if (worldArtEnabled)
+            for (const auto &building : map.GetBuildings())
+                forestSprites.DrawBuildingRoof(building, visualPlayerRectangle, presentationDeltaSeconds);
+        if (attackPresentations != nullptr)
+            DrawMeleeAttackPresentations(entities, *attackPresentations);
+        DrawMonsterHealthBars(entities);
+        DrawMonsterCombatFeedback(entities, combatFeedbacks);
+        DrawWorldHoverFeedback();
 
-    SDL_SetRenderViewport(renderer, nullptr);
-    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
-    SDL_SetRenderClipRect(renderer, nullptr);
+        SDL_SetRenderViewport(renderer, nullptr);
+        SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+        SDL_SetRenderClipRect(renderer, nullptr);
+    }
     const auto tutorialDestination = TutorialDestination(tutorialGuidance,
         player, entities, resources, stations, false, practice);
     if (!stationMenuOpen && !gameGuideVisible && !shopPresentationState.IsOpen())
@@ -6801,6 +6943,7 @@ void Graphics::Render(
         break;
     }
 
+    actionShown = activeAction && activeAction->GetType()!=ActionType::MELEE_ATTACK;
     DrawActionProgress(
         activeAction);
 

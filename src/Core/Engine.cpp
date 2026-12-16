@@ -197,7 +197,7 @@ bool Engine::Run()
         }
         graphics.EnableCharacterPlaytest(profile, customCharacter, created);
     }
-    else graphics.ShowGameGuide();
+    else if (!graphics.HasWorldView()) graphics.ShowGameGuide();
     audioFeedback.Reset(playerID);
     audio.Initialize(); // Optional presentation: device failure never blocks play.
     audio.ApplySettings(graphics.GetAudioSettings());

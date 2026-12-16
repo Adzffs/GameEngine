@@ -256,6 +256,45 @@ public:
             return type != WorldHoverTargetType::NONE;
         }
     };
+    // Optional world presentation. Simulation data is borrowed for one frame.
+    // Menus, audio, tick scheduling and command handling remain in the client.
+    struct WorldFrame
+    {
+        const Map &map;
+        const Player &player;
+        const std::vector<std::unique_ptr<Entity>> &entities;
+        const std::vector<ResourceNode> &resources;
+        const std::vector<CraftingStation> &stations;
+        const std::vector<GroundItem> &items;
+        const std::map<int,MeleeCombatFeedback> &feedback;
+        const GatheringPresentationState &woodcutting, &mining;
+        const MeleePresentationState &melee;
+        int combatTarget;
+        SDL_FPoint position;
+        float dt;
+        bool cameraEnabled, hoverEnabled;
+        float mouseX, mouseY;
+    };
+    struct WorldHit
+    {
+        int x, y;
+        WorldHoverTarget target;
+    };
+    struct WorldView
+    {
+        virtual ~WorldView() = default;
+        virtual void Initialize(SDL_Renderer *renderer) = 0;
+        virtual void Draw(SDL_Renderer *renderer, const WorldFrame &frame) = 0;
+        virtual std::optional<WorldHit> Pick(float x, float y) const = 0;
+        virtual void Orbit(float dx, float dy) = 0;
+        virtual void Zoom(float steps) = 0;
+        virtual void Key(SDL_Scancode code) = 0;
+        virtual void Follow(int x, int y) = 0;
+    };
+    void SetWorldView(std::unique_ptr<WorldView> view) { worldView = std::move(view); }
+    bool HasWorldView() const { return worldView != nullptr; }
+    const std::optional<WorldHit> &ProjectedClick() const { return projectedClick; }
+
     WorldHoverTarget ResolveWorldHoverTarget(
         float screenX,
         float screenY,
@@ -540,6 +579,12 @@ private:
     friend struct GraphicsTestAccess;
     friend class RiverCrossingLauncher;
 
+    std::unique_ptr<WorldView> worldView;
+    std::optional<WorldHit> projectedClick;
+    bool orbitPending = false, orbitMoved = false;
+    bool actionShown = false, combatShown = false;
+    bool OverWorldHud(float x, float y) const;
+    float orbitStartX = 0, orbitStartY = 0;
     ForestSprites forestSprites;
 #ifdef EMBERVALE_CHARACTER_FIT
     std::optional<CharacterFitPreview> characterFit;

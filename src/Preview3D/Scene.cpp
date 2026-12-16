@@ -34,21 +34,32 @@ float hit(const Ray &line, Vec a, Vec b, Vec c)
 }
 }
 
-Scene::Scene(const Snapshot &snapshot) : district(snapshot)
+static void addBatch(const Mesh &mesh, std::vector<Batch> &batches, unsigned first,
+                     Target target, bool cutaway)
+{
+    if (first == mesh.size()) return;
+    Vec lo = mesh[first].pos, hi = lo;
+    for (auto i = first; i < mesh.size(); ++i)
+    {
+        Vec p = mesh[i].pos;
+        lo = {std::min(lo.x,p.x), std::min(lo.y,p.y), std::min(lo.z,p.z)};
+        hi = {std::max(hi.x,p.x), std::max(hi.y,p.y), std::max(hi.z,p.z)};
+    }
+    batches.push_back({first, unsigned(mesh.size()-first), lo, hi, target, cutaway});
+}
+
+void Scene::finishActor(unsigned first, Target target)
+{
+    addBatch(moving,movingBatches,first,target,false);
+}
+
+Scene::Scene(const Snapshot &snapshot, bool live) : district(snapshot)
 {
     mesh.reserve(1200000);
     unsigned first = 0;
     auto finish = [&](Target target, bool cutaway = false)
     {
-        if (first == mesh.size()) return;
-        Vec lo = mesh[first].pos, hi = lo;
-        for (auto i = first; i < mesh.size(); ++i)
-        {
-            Vec p = mesh[i].pos;
-            lo = {std::min(lo.x,p.x), std::min(lo.y,p.y), std::min(lo.z,p.z)};
-            hi = {std::max(hi.x,p.x), std::max(hi.y,p.y), std::max(hi.z,p.z)};
-        }
-        batches.push_back({first, unsigned(mesh.size()-first), lo, hi, target, cutaway});
+        addBatch(mesh,batches,first,target,cutaway);
         first = unsigned(mesh.size());
     };
     environment(mesh, district);
@@ -64,6 +75,7 @@ Scene::Scene(const Snapshot &snapshot) : district(snapshot)
     using enum StarterWorldExport::PlacementKind;
     for (const auto &item : district.placements)
     {
+        if (live && (item.kind == NpcSpawn || item.kind == MonsterSpawn)) continue;
         const auto kind = item.kind == Resource ? Kind::Resource :
             item.kind == Station ? Kind::Station : item.kind == NpcSpawn ? Kind::Actor : Kind::Creature;
         Target target{kind, item.position.GetX(), item.position.GetY(), item.id};
@@ -106,19 +118,24 @@ std::optional<Target> Scene::pick(const View &view, float u, float v) const
         for (const auto &b : district.buildings)
             if (b.IsDoor(x,y)) result = Target{Kind::Door,x,y,b.id};
     }
-    for (const auto &b : batches)
+    auto test = [&](const Mesh &vertices, const std::vector<Batch> &objects)
     {
-        if (!b.visible || b.target.kind == Kind::Ground || !intersects(b,line,nearest)) continue;
-        for (unsigned i = b.first; i < b.first + b.count; i+=3)
+        for (const auto &b : objects)
         {
-            float t = hit(line,mesh[i].pos,mesh[i+1].pos,mesh[i+2].pos);
-            if (t >= View::nearZ && t < nearest)
+            if (!b.visible || b.target.kind == Kind::Ground || !intersects(b,line,nearest)) continue;
+            for (unsigned i = b.first; i < b.first + b.count; i+=3)
             {
-                nearest = t;
-                result = b.target;
+                float t = hit(line,vertices[i].pos,vertices[i+1].pos,vertices[i+2].pos);
+                if (t >= View::nearZ && t < nearest)
+                {
+                    nearest = t;
+                    result = b.target;
+                }
             }
         }
-    }
+    };
+    test(mesh,batches);
+    test(moving,movingBatches);
     return result;
 }
 

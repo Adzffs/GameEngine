@@ -22,6 +22,10 @@ public:
     Engine();
     explicit Engine(EngineConfiguration configuration);
     bool Run();
+    void SetWorldView(std::unique_ptr<Graphics::WorldView> view)
+    {
+        graphics.SetWorldView(std::move(view));
+    }
 
 private:
     friend struct EngineTestAccess;

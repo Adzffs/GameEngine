@@ -183,7 +183,7 @@ string(SHA256 world_validator_revision "${world_validation_signature}")
 configure_file(src/Content/Publication/WorldValidatorRevision.h.in Generated/WorldValidatorRevision.h @ONLY)
 target_include_directories(GameEngineCore PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 
-if(GAMEENGINE_BUILD_CLIENT OR GAMEENGINE_BUILD_GRAPHICS_TESTS)
+if(GAMEENGINE_BUILD_CLIENT OR GAMEENGINE_BUILD_GRAPHICS_TESTS OR GAMEENGINE_BUILD_3D)
     add_library(GameEngineAudio src/Audio/SdlAudioPlayer.cpp)
     target_link_libraries(GameEngineAudio PUBLIC GameEngineCore SDL3::SDL3)
 endif()

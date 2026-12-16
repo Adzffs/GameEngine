@@ -41,7 +41,7 @@ Renderer::~Renderer()
     for (auto b : {terrain,actors}) if (b) SDL_ReleaseGPUBuffer(device,b);
     for (auto b : {upload,download}) if (b) SDL_ReleaseGPUTransferBuffer(device,b);
     if (window) SDL_ReleaseWindowFromGPUDevice(device,window);
-    SDL_DestroyGPUDevice(device);
+    if (!borrowed) SDL_DestroyGPUDevice(device);
 }
 
 SDL_GPUTexture *Renderer::texture(unsigned w, unsigned h, SDL_GPUTextureFormat format,
@@ -120,9 +120,10 @@ void Renderer::copy(SDL_GPUCommandBuffer *cmd, SDL_GPUBuffer *dest,
     SDL_EndGPUCopyPass(pass);
 }
 
-void Renderer::open(SDL_Window *native, const Scene &scene)
+void Renderer::open(SDL_Window *native, const Scene &scene, SDL_GPUDevice *shared)
 {
-    device = check(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXBC,false,"direct3d12"),
+    borrowed = shared!=nullptr;
+    device = shared ? shared : check(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXBC,false,"direct3d12"),
                    "3D preview needs Direct3D 12. The 2D client remains available");
     std::cout << SDL_GetGPUDeviceDriver(device);
 #if SDL_VERSION_ATLEAST(3,4,0)
@@ -163,7 +164,8 @@ void Renderer::open(SDL_Window *native, const Scene &scene)
 
     if (!window)
     {
-        capture = texture(1280,720,captureFormat,SDL_GPU_TEXTUREUSAGE_COLOR_TARGET);
+        capture = texture(1280,720,captureFormat,SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
+        if (borrowed) return;
         SDL_GPUTransferBufferCreateInfo readback{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD,1280*720*4};
         download = check(SDL_CreateGPUTransferBuffer(device,&readback),"Frame download");
     }

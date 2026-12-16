@@ -393,7 +393,7 @@ void house(Mesh &mesh, const Building &h, bool upper)
     }
 }
 
-void character(Mesh &mesh, Vec p, float angle, float step, unsigned shirt, int style)
+void character(Mesh &mesh, Vec p, float angle, float step, unsigned shirt, int style, Outfit outfit)
 {
     Builder b{mesh,p,angle};
     unsigned skin = style==2 ? 0xbb7750 : 0xffb576;
@@ -419,6 +419,47 @@ void character(Mesh &mesh, Vec p, float angle, float step, unsigned shirt, int s
         b.gem({s*.208f,1.37f,-.047f},{.117f,.175f,.201f},hair);
         b.box({s*.092f,1.311f,.225f},{.037f,.064f,.028f},0x342234);
         Vec hand{s*.323f,.67f,-s*.232f*std::sin(step)};
+        // Pose three is the contact phase in the shared game presentations.
+        // These joint offsets affect only the model, never action timing.
+        constexpr float swings[] = {.38f,-.44f,-.93f,1.57f,1.91f,1.65f,1.14f,.69f};
+        float swing = .72f;
+        if (s<0 && outfit.pose>=0)
+        {
+            swing = swings[std::min(7,outfit.pose)];
+            hand = {-.34f,1.03f+.32f*std::cos(swing),.21f+.24f*std::sin(swing)};
+        }
+        if (s>0 && outfit.shield)
+        {
+            hand = {.34f,.81f,.18f};
+            Vec front = hand+Vec{.13f,0,.082f};
+            b.cone(hand,front,.319f,.31f,oak,10);
+            b.cone(front,front+(front-hand)*.13f,.29f,.266f,brass,10);
+            b.cone(front+(front-hand)*.13f,front+(front-hand)*.19f,.22f,.22f,0x674027,10);
+        }
+        if (s<0 && outfit.held!=ItemType::NONE)
+        {
+            const auto item = outfit.held;
+            const bool pick = item==ItemType::BRONZE_PICKAXE || item==ItemType::LOANED_PICKAXE ||
+                item==ItemType::STEEL_PICKAXE || item==ItemType::IRON_PICKAXE;
+            const bool sword = item==ItemType::BRONZE_SWORD || item==ItemType::DEVELOPER_GODSWORD;
+            Vec axis{0,std::cos(swing),std::sin(swing)};
+            Vec edge{0,-axis.z,axis.y};
+            Vec tip = hand+axis*.56f;
+            unsigned metal = item==ItemType::BRONZE_AXE || item==ItemType::BRONZE_PICKAXE ||
+                item==ItemType::BRONZE_SWORD ? 0xd5894d : 0xabc7d4;
+            b.beam(hand-axis*.15f,tip,.062f,oak);
+            if (pick)
+            {
+                for (float dir : {-1.f,1.f})
+                    b.cone(tip,tip+edge*(dir*.265f)-axis*.08f,.084f,.019f,metal,5);
+            }
+            else if (sword)
+            {
+                b.beam(hand+axis*.12f-edge*.147f,hand+axis*.12f+edge*.147f,.047f,brass);
+                b.cone(hand+axis*.14f,tip+axis*.26f,.088f,.008f,metal,4);
+            }
+            else b.cone(tip-edge*.055f,tip+edge*.183f,.065f,.148f,metal,5);
+        }
         Vec shoulder{s*.225f,1,0}, elbow = (shoulder+hand)*.5f;
         b.cone(elbow,shoulder,.114f,.102f,shirt);
         b.cone(hand,elbow,.069f,.085f,skin);
@@ -434,6 +475,63 @@ void character(Mesh &mesh, Vec p, float angle, float step, unsigned shirt, int s
     {
         b.beam({0,1.079f,-.18f},{-.33f,1.057f,-.32f},.127f,0xd32a20);
         b.beam({-.33f,1.057f,-.32f},{-.56f,.935f,-.45f},.112f,0xfa4932);
+    }
+}
+
+void cutawayTrunk(Mesh &mesh, Vec p)
+{
+    Builder b{mesh,p};
+    b.cone(Y*.44f,Y*1.13f,.233f,.155f,0x77412b);
+    b.gem(Y*1.16f,{.39f,.22f,.35f},0x78a734);
+    b.gem({.22f,1,.08f},{.25f,.17f,.26f},0x9bc637);
+}
+
+void drop(Mesh &mesh, Vec p)
+{
+    Builder b{mesh,p};
+    b.cone(Y*.018f,Y*.27f,.18f,.14f,0xb97134);
+    b.cone(Y*.27f,Y*.34f,.11f,.16f,0xf4c474);
+    b.cone(Y*.23f,Y*.27f,.156f,.145f,brass);
+}
+
+void creature(Mesh &mesh, Vec p, float yaw, bool practice)
+{
+    Builder b{mesh,p,yaw};
+    if (practice)
+    {
+        b.gem(Y*.48f,{.52f,.52f,.48f},0x62953c);
+        for (float side : {-1.f,1.f})
+        {
+            b.gem({side*.16f,.5f,.385f},{.074f,.105f,.075f},dark);
+            b.gem({side*.22f,.11f,.13f},{.18f,.12f,.23f},0x375542);
+            b.cone(Y*.89f,{side*.36f,1.22f,.12f},.16f,0,0xaad638,5);
+        }
+        return;
+    }
+    for (float s : {-1.f,1.f})
+    {
+        for (float z : {-.31f,.26f})
+        {
+            Vec paw{s*.245f,.115f,z};
+            b.cone(paw,paw+Y*.36f,.102f,.147f,0x83331d);
+            b.gem(paw+Z*.05f,{.159f,.142f,.188f},0x52252b);
+        }
+    }
+    b.cone({0,.4f,-.3f},{.15f,.9f,-.86f},.17f,.052f,0xb14524);
+    b.gem({0,.47f,0},{.5f,.44f,.61f},0x933d32);
+    b.gem({0,.68f,.38f},{.48f,.42f,.45f},0xd86128);
+    for (float s : {-1.f,1.f})
+    {
+        b.cone({s*.23f,.89f,.32f},{s*.4f,1.26f,.25f},.19f,0,dark,4);
+        b.gem({s*.156f,.751f,.711f},{.115f,.108f,.066f},0x3e2430);
+        b.box({s*.156f,.751f,.768f},{.098f,.055f,.026f},brass,1);
+        b.gem({s*.102f,.565f,.789f},{.173f,.13f,.127f},0xffc17a);
+        b.cone({s*.155f,.5f,.838f},{s*.142f,.369f,.851f},.051f,0,cream,5);
+    }
+    b.gem({0,.63f,.88f},{.115f,.081f,.089f},0x3c2430);
+    for (float s : {-1.f,1.f})
+    {
+        b.cone({s*.293f,.534f,.42f},{s*.55f,.376f,.27f},.157f,0,0xf49643,5);
     }
 }
 
@@ -479,31 +577,7 @@ void prop(Mesh &mesh, const Placement &item, bool crown)
     }
     else if (item.kind==StarterWorldExport::PlacementKind::MonsterSpawn)
     {
-        for (float s : {-1.f,1.f})
-        {
-            for (float z : {-.31f,.26f})
-            {
-                Vec paw{s*.245f,.115f,z};
-                b.cone(paw,paw+Y*.36f,.102f,.147f,0x83331d);
-                b.gem(paw+Z*.05f,{.159f,.142f,.188f},0x52252b);
-            }
-        }
-        b.cone({0,.4f,-.3f},{.15f,.9f,-.86f},.17f,.052f,0xb14524);
-        b.gem({0,.47f,0},{.5f,.44f,.61f},0x933d32);
-        b.gem({0,.68f,.38f},{.48f,.42f,.45f},0xd86128);
-        for (float s : {-1.f,1.f})
-        {
-            b.cone({s*.23f,.89f,.32f},{s*.4f,1.26f,.25f},.19f,0,dark,4);
-            b.gem({s*.156f,.751f,.711f},{.115f,.108f,.066f},0x3e2430);
-            b.box({s*.156f,.751f,.768f},{.098f,.055f,.026f},brass,1);
-            b.gem({s*.102f,.565f,.789f},{.173f,.13f,.127f},0xffc17a);
-            b.cone({s*.155f,.5f,.838f},{s*.142f,.369f,.851f},.051f,0,cream,5);
-        }
-        b.gem({0,.63f,.88f},{.115f,.081f,.089f},0x3c2430);
-        for (float s : {-1.f,1.f})
-        {
-            b.cone({s*.293f,.534f,.42f},{s*.55f,.376f,.27f},.157f,0,0xf49643,5);
-        }
+        creature(mesh,p,0,false);
     }
     else if (id=="station.furnace")
     {

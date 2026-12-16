@@ -9,6 +9,7 @@ class Renderer
 {
     SDL_Window *window{};
     SDL_GPUDevice *device{};
+    bool borrowed = false;
     SDL_GPUGraphicsPipeline *mainPipeline{}, *shadowPipeline{};
     SDL_GPUTexture *depth{}, *shadow{}, *capture{}, *multisample{};
     SDL_GPUTextureFormat colorFormat{};
@@ -29,7 +30,8 @@ public:
     Renderer(const Renderer &) = delete;
     Renderer &operator=(const Renderer &) = delete;
     ~Renderer();
-    void open(SDL_Window *native, const Scene &scene);
+    void open(SDL_Window *native, const Scene &scene, SDL_GPUDevice *shared = nullptr);
+    SDL_GPUTexture *image() const { return capture; }
     bool render(const Scene &scene, const Camera &camera, const Mesh &dynamic,
                 unsigned actorCount, float time, bool night, const char *filename);
 };
