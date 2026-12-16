@@ -60,11 +60,20 @@ inline void TestIntroductoryEncounterState(TestContext &test)
             test.Expect(result == expected, "Committed damage has correct classification");
             const int remaining = valid ? after : hp;
             test.Expect(state.GetRemainingHealth() == remaining, "Health budget matches only committed damage");
+            const bool defeated = valid && after == 0;
+            test.Expect(state.HasCommittedDefeat(safe, 11, 22, 0, cap) == defeated,
+                "Only the committed final hit authorizes private kill credit");
+            test.Expect(!state.HasCommittedDefeat(safe, 12, 22, 0, cap), "Foreign killer cannot claim defeat");
+            test.Expect(!state.HasCommittedDefeat(safe, 11, 23, 0, cap), "Foreign target cannot claim defeat");
+            test.Expect(!state.HasCommittedDefeat(next, 11, 22, 0, cap), "Later checkpoint cannot claim defeat");
+            test.Expect(!state.HasCommittedDefeat(safe, 11, 22, 1, cap), "Living target cannot claim defeat");
+            test.Expect(!state.HasCommittedDefeat(safe, 11, 22, 0, cap + 1), "Wrong health cap cannot claim defeat");
             if (valid && after < hp)
                 test.Expect(state.RecordCommittedDamage(safe, 11, 22, hp, after, cap, hp - after) == Commit::REJECTED,
                     "Positive commit cannot be replayed");
             test.Expect(state.TryUnbind(11, 22), "Matching target can be retired");
             test.Expect(!state.CanAttack(safe, 11, 22, remaining, cap), "Retired target rejects stale actions");
+            test.Expect(!state.HasCommittedDefeat(safe, 11, 22, 0, cap), "Retired binding cannot claim defeat again");
             if (remaining == 0)
             {
                 test.Expect(!state.SaveHealth(safe), "Cannot save half-completed defeat");

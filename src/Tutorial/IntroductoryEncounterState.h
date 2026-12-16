@@ -64,6 +64,17 @@ public:
         return remainingHealth == 0 ? DamageCommit::DEFEATED : DamageCommit::DAMAGED;
     }
 
+    // A private death may generate kill credit only for the exact zero-health
+    // transition already committed by its owner. No client or unrelated death
+    // event can substitute for the bound encounter.
+    bool HasCommittedDefeat(TutorialStep step, int ownerID, int targetID,
+                             int currentHealth, int maximumHealth) const
+    {
+        return step == TutorialStep::SAFE_COMBAT && remainingHealth == 0 &&
+            Matches(ownerID, targetID) && currentHealth == 0 &&
+            maximumHealth == MaximumHealth;
+    }
+
     // Only after World has retired the matching target and its queued actions.
     // Abandonment, death and logout must not refill the saved health budget.
     bool TryUnbind(int ownerID, int targetID)

@@ -2105,9 +2105,9 @@ void World::Update()
     ProcessMeleeEngagementSystem();
     ProcessEntityDeathRewards();
     ScheduleMonsterRespawnsFromDeathEvents();
-    PublishActionLifecycleEvents();
     TickPlayerStatusEffects();
     ProcessTutorialProgress();
+    PublishActionLifecycleEvents();
 
     publishedCommandProcessingResults =
         std::move(pendingCommandProcessingResults);
@@ -2168,6 +2168,37 @@ void World::ProcessTutorialProgress()
             break;
         }
         if (complete) player->GetTutorialState().Advance();
+    }
+
+    // The normal death reward pass has already run. Keep the private target
+    // registered through that pass and checkpoint advancement, then retire
+    // it before the tick returns. Also retire stale/abandoned owner bindings
+    // (death, skip or completion via an ordinary kill) without resetting HP.
+    std::vector<int> retiredPracticeTargets;
+    for (const auto &entity : entityManager.GetEntities())
+    {
+        const auto *monster = dynamic_cast<const Monster *>(entity.get());
+        if (!monster || !monster->GetIntroductoryOwnerID()) continue;
+        const auto *owner = entityManager.GetEntityByID(*monster->GetIntroductoryOwnerID());
+        if (!AllowsIntroductoryCombat(owner, monster))
+            retiredPracticeTargets.push_back(monster->GetID());
+    }
+    for (int targetID : retiredPracticeTargets)
+    {
+        CancelActionsForEntity(targetID, ActionCancelReason::TARGET_MISSING);
+        CancelMeleeActionsTargetingEntity(targetID, ActionCancelReason::TARGET_MISSING);
+        for (auto presentation = meleeAttackPresentations.begin();
+             presentation != meleeAttackPresentations.end();)
+        {
+            if (presentation->second.attackerEntityID == targetID ||
+                presentation->second.defenderEntityID == targetID)
+                presentation = meleeAttackPresentations.erase(presentation);
+            else
+                ++presentation;
+        }
+        // RemoveEntity clears engagement/movement and the matching binding.
+        // Preserve this tick's committed combat and death event receipts.
+        RemoveEntity(targetID);
     }
 }
 
@@ -4121,7 +4152,18 @@ void World::ProcessCompletedActions(
                 continue;
             }
 
-            RecordActionCompletedEvent(action);
+            // Only the owner attacking their private target receives the
+            // introductory rule; retaliation and shared fights stay standard.
+            auto *practiceTarget = dynamic_cast<Monster *>(defenderEntity);
+            Player *practiceOwner = nullptr;
+            if (practiceTarget && practiceTarget->GetIntroductoryOwnerID())
+            {
+                auto *attackerEntity = entityManager.GetEntityByID(action.GetOwnerID());
+                if (!AllowsIntroductoryCombat(attackerEntity, practiceTarget))
+                    continue;
+                practiceOwner = dynamic_cast<Player *>(attackerEntity);
+                if (!practiceOwner) continue;
+            }
 
             const bool defenderWasAliveBeforeAttack =
                 defender->IsAlive();
@@ -4129,12 +4171,47 @@ void World::ProcessCompletedActions(
             MeleeAttackResult resolvedAttack =
                 combatService.EvaluateMeleeAttack(
                     meleeOutcome.attackerRatings,
-                    meleeOutcome.defenderRatings);
+                    meleeOutcome.defenderRatings,
+                    practiceOwner ? MeleeDamageRule::INTRODUCTORY_MINIMUM_ONE :
+                        MeleeDamageRule::STANDARD);
 
-            resolvedAttack.actualDamageApplied =
-                combatService.ApplyMeleeDamage(
-                    resolvedAttack.rolledDamage,
-                    *defender);
+            if (practiceOwner)
+            {
+                // Prepare the value-only budget before touching HP. Monster's
+                // HealthPool clamps damage to [0, current HP]. Publish the
+                // candidate only after observing that exact committed change.
+                auto &state = practiceOwner->GetIntroductoryEncounter();
+                auto candidate = state;
+                const int before = practiceTarget->GetCurrentHealth();
+                const int damage = std::clamp(resolvedAttack.rolledDamage, 0, before);
+                const int after = before - damage;
+                const auto commit = candidate.RecordCommittedDamage(
+                    practiceOwner->GetTutorialState().GetStep(),
+                    practiceOwner->GetID(), practiceTarget->GetID(),
+                    before, after, practiceTarget->GetMaximumHealth(), damage);
+                if (commit == IntroductoryEncounterState::DamageCommit::REJECTED)
+                    continue;
+
+                resolvedAttack.actualDamageApplied =
+                    combatService.ApplyMeleeDamage(resolvedAttack.rolledDamage, *defender);
+                if (resolvedAttack.actualDamageApplied != damage ||
+                    practiceTarget->GetCurrentHealth() != after)
+                {
+                    // Invariant failure: suppress XP/kill attribution. The
+                    // invalid target is retired after this tick without
+                    // refilling the last committed budget.
+                    Logger::Game("[COMBAT] Practice damage did not match prepared budget");
+                    continue;
+                }
+                state = candidate;
+            }
+            else
+            {
+                resolvedAttack.actualDamageApplied =
+                    combatService.ApplyMeleeDamage(resolvedAttack.rolledDamage, *defender);
+            }
+
+            RecordActionCompletedEvent(action);
 
             lastMeleeAttackResult =
                 resolvedAttack;
@@ -5210,6 +5287,21 @@ void World::HandleCombatantDeath(
         combatant->IsAlive())
     {
         return;
+    }
+
+    // A private target is not a valid kill unless its owner's bound
+    // lifetime budget reached zero. The sanitized event drives both the
+    // existing loot pipeline and the tutorial checkpoint.
+    if (const auto *practice = dynamic_cast<const Monster *>(entity);
+        practice && practice->GetIntroductoryOwnerID())
+    {
+        const auto *killer = dynamic_cast<const Player *>(
+            entityManager.GetEntityByID(killerEntityID));
+        if (!killer || practice->GetIntroductoryOwnerID() != killerEntityID ||
+            !killer->GetIntroductoryEncounter().HasCommittedDefeat(
+                killer->GetTutorialState().GetStep(), killerEntityID, deadEntityID,
+                practice->GetCurrentHealth(), practice->GetMaximumHealth()))
+            killerEntityID = EntityDiedEvent::InvalidKillerEntityID;
     }
 
     const bool firstProcessedDeath =
