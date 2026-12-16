@@ -9,6 +9,10 @@
 
 struct GraphicsTestAccess
 {
+    static SDL_FRect TabBounds(const Graphics& graphics, std::size_t index)
+    {
+        return graphics.GetSidePanelLayout().tabBounds.at(index);
+    }
     static SDL_Renderer* Renderer(Graphics& graphics) { return graphics.renderer; }
     static void DrawQuest(Graphics& graphics, const Player& player)
     {
@@ -101,13 +105,8 @@ int CountPixelsDifferentFrom(
 
 void SelectTab(Graphics &graphics, std::size_t index)
 {
-    const SDL_FRect panel = graphics.GetSidePanelRectangle();
-    constexpr float tabWidth = 45.0f;
-    constexpr float tabHeight = 30.0f;
-    constexpr float tabGap = 2.0f;
-    graphics.HandleSidePanelClick(
-        panel.x + static_cast<float>(index) * (tabWidth + tabGap) + tabWidth / 2.0f,
-        panel.y - tabHeight - 4.0f + tabHeight / 2.0f);
+    const auto tab = GraphicsTestAccess::TabBounds(graphics, index);
+    graphics.HandleSidePanelClick(tab.x + tab.w / 2, tab.y + tab.h / 2);
 }
 }
 

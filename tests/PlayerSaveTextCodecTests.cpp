@@ -76,7 +76,8 @@ namespace
 int main()
 {
     TestContext test;
-    const std::array<std::pair<ItemType, std::string_view>, 24> itemTokens{{
+    const std::array<std::pair<ItemType, std::string_view>, 26> itemTokens{{
+        {ItemType::LOANED_AXE,"LOANED_AXE"},{ItemType::LOANED_PICKAXE,"LOANED_PICKAXE"},
         {ItemType::NONE,"NONE"},{ItemType::LOG,"LOG"},{ItemType::OAK_LOG,"OAK_LOG"},
         {ItemType::WILLOW_LOG,"WILLOW_LOG"},{ItemType::COPPER_ORE,"COPPER_ORE"},
         {ItemType::TIN_ORE,"TIN_ORE"},{ItemType::IRON_ORE,"IRON_ORE"},{ItemType::COAL,"COAL"},
@@ -188,6 +189,14 @@ int main()
                 RecipeType::WILLOW_PLANKS) !=
                 decodedDiscoveries.GetSaveData()->knownRecipes.end(),
         "Version 9 recipe discoveries survive text round-trip");
+    auto loan = ValidSave();
+    loan.inventorySlots[0] = {ItemType::LOANED_AXE, 1};
+    loan.inventorySlots[1] = {ItemType::LOANED_PICKAXE, 1};
+    const auto restoredLoan = PlayerSaveTextCodec::Decode(Encode(loan));
+    test.Expect(restoredLoan.IsSuccess() && restoredLoan.GetSaveData() &&
+                    restoredLoan.GetSaveData()->inventorySlots[0].itemType == ItemType::LOANED_AXE &&
+                    restoredLoan.GetSaveData()->inventorySlots[1].itemType == ItemType::LOANED_PICKAXE,
+                "Both emergency tools survive a save round-trip");
     PlayerSaveData plankSave = ValidSave();
     plankSave.inventorySlots[1] = {ItemType::WOODEN_PLANKS, 4};
     const std::string plankText = Encode(plankSave);
