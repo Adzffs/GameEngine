@@ -247,8 +247,17 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
     std::map<ItemType, int> inventoryBeforeCombat;
     for (const auto item : ItemDatabase::GetAllItemTypes())
         inventoryBeforeCombat[item] = player.GetInventory().GetItemAmount(item);
-    const int target = Npc(world, NpcType::PASSIVE_DEVELOPMENT_MONSTER);
+    int target = 0;
+    for (const auto &entity : world.GetEntities())
+        if (auto *monster = dynamic_cast<const Monster *>(entity.get());
+            monster && monster->GetIntroductoryOwnerID() == player.GetID())
+        {
+            Require(!target && monster->GetCurrentHealth() == 10, "invalid starter practice target");
+            target = monster->GetID();
+        }
+    Require(target != 0, "missing starter practice target");
     int damageTaken = 0, damageDealt = 0, firstKillTick = -1, minimumHealth = player.GetCurrentHealth();
+    bool checkedPartial = false;
     const auto observeCombat = [&]
     {
         minimumHealth = std::min(minimumHealth, player.GetCurrentHealth());
@@ -256,6 +265,29 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         {
             if (event.defenderEntityID == player.GetID()) damageTaken += event.actualDamageApplied;
             if (event.attackerEntityID == player.GetID()) damageDealt += event.actualDamageApplied;
+        }
+        if (!checkedPartial && damageDealt > 0 && damageDealt < 10)
+        {
+            auto partial = RoundTrip(replay, "mid-fight", snapshot, saves, saveChecks);
+            auto &owner = Actor(*partial.world, partial.actorID);
+            AuthoritativeReplay branch{*partial.world, owner};
+            branch.Step();
+            int restoredID = 0;
+            for (const auto &entity : partial.world->GetEntities())
+                if (auto *monster = dynamic_cast<const Monster *>(entity.get());
+                    monster && monster->GetIntroductoryOwnerID() == owner.GetID())
+                {
+                    Require(!restoredID && monster->GetCurrentHealth() == 10 - damageDealt,
+                        "practice health refilled or target duplicated on reload");
+                    restoredID = monster->GetID();
+                }
+            Require(restoredID != 0, "no practice target on reload");
+            const auto beforeSkip = Owned(*partial.world, owner);
+            branch.Submit(SkipTutorialCommand{owner.GetID()});
+            Require(!partial.world->GetEntityByID(restoredID) &&
+                owner.GetTutorialState().IsSkipped() && Owned(*partial.world, owner) == beforeSkip,
+                "skipping left a live practice target or granted loot");
+            checkedPartial = true;
         }
         for (const auto &event : world.GetEntityDiedEvents())
             if (event.deadEntityID == target && event.killerEntityID == player.GetID())
@@ -272,6 +304,9 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         else replay.Step();
         observeCombat();
     }
+    Require(!world.GetEntityByID(target) && damageDealt == 10 &&
+        player.GetTutorialState().GetStep() == TutorialStep::LOOT_AND_BANK,
+        "practice fight did not retire and advance exactly once");
     checkpoint("defeat_mossling", replay);
     RoundTrip(replay, "awaiting-bank", snapshot, saves, saveChecks);
     std::vector<ItemAmount> loot;

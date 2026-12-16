@@ -513,7 +513,7 @@ static Guidance Lesson(const Player &player, const CraftingSessionSnapshot *craf
             return {"Make room for the first fight", "The Mossling's loot needs two free bag slots.",
                 "Bank spare items before starting the fight.", Destination::BANK};
         return {"Defeat a creature and return safely",
-            "A passive Mossling is the suggested first fight.",
+            "Try the gold-ringed Practice Mossling. Any kill counts.",
             "Keep two bag slots free for loot. Left-click food to heal.", Destination::MOSSLING};
     case TutorialStep::LOOT_AND_BANK:
         return {"Deposit an item in the bank",

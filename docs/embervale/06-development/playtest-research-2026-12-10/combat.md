@@ -1,5 +1,32 @@
 # C1. How long should the first Mossling fight last?
 
+## Local Windows candidate, 16 December 2026
+
+The integrated build now offers one Practice Mossling during SAFE_COMBAT near the
+authored passive spawn. The gold ring identifies it before selection. If the four
+neighbouring positions are unavailable, shared enemies still count. The private
+target uses the saved 10 HP budget and minimum positive-capability hit rule.
+Shared enemies, retaliation and XP rates retain their existing rules.
+
+Run `EmbervaleEconomyReport --compare-first-fights --world content/worlds/river-crossing.blockout.json`.
+The comparison starts fresh on every row with combat seed 1337. Times below
+span the first resolved player attack through defeat at 0.6 seconds per tick.
+They exclude approach and first wind-up. These are individual replays, not medians.
+
+| Route | Style | Attempts | Seconds | Damage taken | Attack / Defence XP |
+|---|---|---:|---:|---:|---:|
+| Sword only | Accurate | 12 | 26.4 | 1 | 40 / 0 |
+| Sword only | Aggressive | 10 | 21.6 | 3 | 50 / 0 |
+| Sword only | Defensive | 12 | 26.4 | 2 | 20 / 20 |
+| Prepared | Accurate | 11 | 24.0 | 1 | 40 / 0 |
+| Prepared | Aggressive | 10 | 21.6 | 2 | 50 / 0 |
+| Prepared | Defensive | 18 | 40.8 | 2 | 20 / 20 |
+
+Each run confirmed 10 damage, delivered loot and the banking checkpoint.
+The journey replay separately verifies partial health after reload and skipping
+without loot. Manual play, mid-fight death and broader seed sampling remain open.
+Earlier design and inactive-factory notes below describe previous revisions.
+
 [Research index](README.md) · [600 runs in CSV](mossling-runs.csv) · [Current NPC ratings](../../../../src/NPC/NpcDefinitionDatabase.cpp) · [Combat formulas](../../../../src/Combat/CombatFormulas.cpp) · [World events and XP](../../../../src/World/World.cpp)
 
 **Try 10 HP and a minimum of one damage after a successful player accuracy check for the introductory encounter.** This is the best candidate among the six variants for a proposed 20–40 second lesson. Keep repeat enemies and rewards unchanged until separate balance tests. None of the experimental variants shipped.

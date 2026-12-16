@@ -14,6 +14,7 @@
 #include "World/World.h"
 #include "AuthoritativeReplay.h"
 #include "StarterJourneyReplay.h"
+#include "Entity/Monster/Monster.h"
 
 #include <algorithm>
 #include <array>
@@ -37,6 +38,7 @@ namespace
         "Usage: EmbervaleEconomyReport [--replay-timber-cycle <starting-coins> <cycles> [--world <snapshot.json>]]\n"
         "       EmbervaleEconomyReport --replay-starter-upgrade [--world <snapshot.json>]\n"
         "       EmbervaleEconomyReport --replay-starter-journey --world <snapshot.json>\n"
+        "       EmbervaleEconomyReport --compare-first-fights --world <snapshot.json>\n"
         "       EmbervaleEconomyReport --help\n"
         "No arguments: validate content and report current starter prices, recipes and quest guidance.\n"
         "Timber replay uses explicit seed coins; starter replay gathers all its own materials and coins.\n"
@@ -141,8 +143,54 @@ namespace
         return result.str();
     }
 
+    std::string FirstFight(AuthoritativeReplay &replay, CombatStyle style, bool quick)
+    {
+        auto &player = replay.player;
+        auto &world = replay.world;
+        const int id = player.GetID();
+        if (!quick && player.GetCurrentHealth() < player.GetMaximumHealth())
+            replay.Submit(UseInventoryItemCommand{id, replay.Slot(ItemType::COOKED_MEAT)});
+        replay.Submit(SetCombatStyleCommand{id, style});
+        int target = 0;
+        for (const auto &entity : world.GetEntities())
+            if (const auto *monster = dynamic_cast<const Monster *>(entity.get());
+                monster && monster->GetIntroductoryOwnerID() == id) target = monster->GetID();
+        if (!target) throw std::runtime_error("practice target missing");
+        const auto xp = [&](SkillType skill) { return player.GetSkills().GetSkill(skill).GetXP(); };
+        const int attack = xp(SkillType::ATTACK), defence = xp(SkillType::DEFENCE);
+        int first = -1, attempts = 0, damage = 0, incoming = 0;
+        replay.Submit(AttackCommand{id, target});
+        for (int tick = 0; ; ++tick)
+        {
+            if (tick >= 2000) throw std::runtime_error("practice encounter timeout");
+            for (const auto &event : world.GetMeleeCombatEvents())
+            {
+                if (event.attackerEntityID == id && event.defenderEntityID == target)
+                {
+                    if (first < 0) first = replay.ticks;
+                    ++attempts;
+                    damage += event.actualDamageApplied;
+                }
+                if (event.defenderEntityID == id) incoming += event.actualDamageApplied;
+            }
+            if (!world.GetEntityByID(target)) break;
+            replay.Step();
+        }
+        if (damage != 10 || player.GetTutorialState().GetLessonLoot() != LessonLoot::DELIVERED ||
+            player.GetTutorialState().GetStep() != TutorialStep::LOOT_AND_BANK)
+            throw std::runtime_error("invalid practice outcome");
+        std::ostringstream row;
+        row << (quick ? "sword" : "prepared") << ','
+            << (style == CombatStyle::ACCURATE ? "accurate" :
+                style == CombatStyle::AGGRESSIVE ? "aggressive" : "defensive")
+            << ',' << attempts << ',' << replay.ticks - first << ',' << damage << ',' << incoming
+            << ',' << xp(SkillType::ATTACK) - attack << ',' << xp(SkillType::DEFENCE) - defence << '\n';
+        return row.str();
+    }
+
     std::string StarterReplay(const std::optional<StarterWorldExport::Snapshot> &snapshot,
-        bool completeJourney = false, bool *journeyPassed = nullptr)
+        bool completeJourney = false, bool *journeyPassed = nullptr,
+        std::optional<CombatStyle> comparison = {}, bool quick = false)
     {
         QuietRuntime quiet;
         constexpr unsigned CombatSeed = 1337U, RewardSeed = 7331U, GatheringSeed = 9001U;
@@ -153,7 +201,7 @@ namespace
         if (player == nullptr || player->GetInventory().GetItemAmount(ItemType::COINS) != 0)
             throw std::runtime_error("starter replay did not create an unfunded fresh character");
         Replay replay{world, *player};
-        const auto plan = StarterJourney::GetMaterialPlan(true);
+        const auto plan = StarterJourney::GetMaterialPlan(!quick);
         const auto *gathering = QuestDefinitionDatabase::TryGet(QuestId::GATHERING_BASICS);
         const auto *mining = QuestDefinitionDatabase::TryGet(QuestId::MINING_BASICS);
         if (gathering == nullptr || mining == nullptr || gathering->objectiveItem != ItemType::LOG ||
@@ -185,8 +233,8 @@ namespace
         checkpoint("accept_basic_quests");
 
         replay.Equip(ItemType::BRONZE_AXE);
-        const int logs = std::max(plan.normalLogs, gathering->requiredAmount);
-        const int copper = std::max(plan.copperOre, mining->requiredAmount);
+        const int logs = quick ? plan.normalLogs : std::max(plan.normalLogs, gathering->requiredAmount);
+        const int copper = quick ? plan.copperOre : std::max(plan.copperOre, mining->requiredAmount);
         replay.Gather(ResourceType::NORMAL_TREE, ItemType::LOG, logs);
         checkpoint("gather_normal_logs");
         replay.OpenStation(stationId(StationType::CRAFTING_TABLE));
@@ -198,11 +246,11 @@ namespace
             ItemType::WOODEN_PLANKS, ItemType::NONE, ItemType::WOODEN_PLANKS,
             ItemType::WOODEN_PLANKS, ItemType::WOODEN_PLANKS, ItemType::WOODEN_PLANKS,
             ItemType::NONE, ItemType::WOODEN_PLANKS, ItemType::NONE};
-        replay.Craft(shieldGrid);
+        if (!quick) replay.Craft(shieldGrid);
         replay.Submit(CloseStationCommand{player->GetID()});
-        replay.Equip(ItemType::WOODEN_SHIELD);
+        if (!quick) replay.Equip(ItemType::WOODEN_SHIELD);
         const int firstUpgradeTick = replay.ticks;
-        checkpoint("craft_and_equip_shield");
+        if (!quick) checkpoint("craft_and_equip_shield");
 
         replay.Equip(ItemType::BRONZE_PICKAXE);
         replay.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, copper);
@@ -221,6 +269,7 @@ namespace
         replay.Equip(ItemType::BRONZE_SWORD);
         const int swordTick = replay.ticks;
         checkpoint("forge_and_equip_sword");
+        if (quick) return FirstFight(replay, comparison.value(), true);
 
         replay.OpenStation(stationId(StationType::BANK), StationType::BANK);
         while (player->GetInventory().GetItemAmount(ItemType::LOG) > 0)
@@ -247,6 +296,7 @@ namespace
         replay.Submit(ShopBuyCommand{player->GetID(), shop, ItemType::COOKED_MEAT, 2});
         replay.Submit(ShopCloseCommand{player->GetID(), shop});
         checkpoint("claim_rewards_and_buy_food");
+        if (comparison) return FirstFight(replay, *comparison, false);
 
         if (player->GetTutorialState().GetStep() != TutorialStep::SAFE_COMBAT ||
             !player->GetEquipment().IsEquipped(ItemType::BRONZE_SWORD) ||
@@ -369,6 +419,16 @@ int main(int argc, char **argv)
             bool validContent = false;
             std::cout << StarterReport(validContent);
             return validContent && std::cout ? 0 : 1;
+        }
+        if (argc == 4 && std::string_view(argv[1]) == "--compare-first-fights" &&
+            std::string_view(argv[2]) == "--world")
+        {
+            const auto snapshot = StarterWorldImport::LoadFile(argv[3]);
+            std::cout << "route,style,attempts,elapsed_ticks,damage,incoming,attack_xp,defence_xp\n";
+            for (bool quick : {true, false})
+                for (auto style : {CombatStyle::ACCURATE, CombatStyle::AGGRESSIVE, CombatStyle::DEFENSIVE})
+                    std::cout << StarterReplay(snapshot, false, nullptr, style, quick);
+            return std::cout ? 0 : 1;
         }
         if ((argc == 2 || argc == 4) && (std::string_view(argv[1]) == "--replay-starter-upgrade" ||
              std::string_view(argv[1]) == "--replay-starter-journey"))

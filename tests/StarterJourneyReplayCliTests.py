@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Production CLI replay checks; never edits gameplay state to arrange outcomes."""
 import argparse
+import csv
 import json
 import os
 from pathlib import Path
@@ -42,6 +43,19 @@ class StarterJourneyReplayCliTests(unittest.TestCase):
             ["saves/development-player.save", "world with spaces.json"])
         self.assertEqual(list(self.scratch.iterdir()), [])
 
+    def test_first_fight_routes_and_style_rewards(self):
+        result = self.run_tool("--compare-first-fights", "--world", self.world)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = list(csv.DictReader(result.stdout.splitlines()))
+        rewards = {"accurate": (40, 0), "aggressive": (50, 0), "defensive": (20, 20)}
+        self.assertCountEqual([(r["route"], r["style"]) for r in rows],
+                              [(route, style) for route in ("sword", "prepared") for style in rewards])
+        for row in rows:
+            self.assertEqual(int(row["damage"]), 10)
+            self.assertEqual((int(row["attack_xp"]), int(row["defence_xp"])), rewards[row["style"]])
+            self.assertGreater(int(row["attempts"]), 0)
+        self.assert_isolated()
+
     def test_full_journey_repeatable_and_isolated(self):
         first = self.run_tool("--replay-starter-journey", "--world", self.world)
         second = self.run_tool("--replay-starter-journey", "--world", self.world)
@@ -61,7 +75,7 @@ class StarterJourneyReplayCliTests(unittest.TestCase):
         self.assertFalse(journey["injected_damage_stats_items_or_xp"])
         self.assertFalse(journey["human_pacing_measured"])
         self.assertFalse(journey["visible_playthrough_performed"])
-        self.assertGreater(journey["first_combat_damage_dealt"], 0)
+        self.assertEqual(journey["first_combat_damage_dealt"], 10)
         self.assertGreater(journey["first_combat_damage_taken"], 0)
         self.assertGreater(journey["first_combat_minimum_health"], 0)
         self.assertGreater(journey["food_consumed"], 0)
@@ -78,7 +92,7 @@ class StarterJourneyReplayCliTests(unittest.TestCase):
         self.assertEqual(journey["primary_play_sessions"], 2)
         self.assertTrue(journey["world_and_rng_restart_on_reload"])
         checks = {c["stage"]: c for c in journey["save_round_trips"]}
-        self.assertEqual(set(checks), {"prepared", "awaiting-bank", "awaiting-mara",
+        self.assertEqual(set(checks), {"prepared", "mid-fight", "awaiting-bank", "awaiting-mara",
                                      "post-combat", "pending-recovery", "recovered"})
         for check in checks.values():
             self.assertTrue(check["canonical_bytes_equal"])

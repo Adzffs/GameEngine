@@ -2307,6 +2307,58 @@ void World::ProcessTutorialProgress()
         }
         if (complete) player->GetTutorialState().Advance();
     }
+
+    // Rewards and quest events still need the defeated monster earlier this
+    // tick. Retire it only after advancing the checkpoint, before autosave.
+    std::vector<int> retire;
+    std::vector<Player *> learners;
+    const Monster *anchor = nullptr;
+    for (const auto &entity : entityManager.GetEntities())
+    {
+        if (auto *player = dynamic_cast<Player *>(entity.get());
+            player && player->IsAlive() &&
+            player->GetTutorialState().GetStep() == TutorialStep::SAFE_COMBAT)
+            learners.push_back(player);
+        const auto *monster = dynamic_cast<const Monster *>(entity.get());
+        if (!monster) continue;
+        if (monster->GetNpcSpawnId() == NpcSpawnId::PASSIVE_DEVELOPMENT_SPAWN)
+            anchor = monster;
+        if (auto owner = monster->GetIntroductoryOwnerID())
+        {
+            const auto *player = dynamic_cast<const Player *>(entityManager.GetEntityByID(*owner));
+            if (!player || !player->IsAlive() || !monster->IsAlive() ||
+                player->GetTutorialState().GetStep() != TutorialStep::SAFE_COMBAT)
+                retire.push_back(monster->GetID());
+        }
+    }
+    for (int id : retire)
+    {
+        CancelActionsForEntity(id, ActionCancelReason::TARGET_MISSING);
+        CancelMeleeActionsTargetingEntity(id, ActionCancelReason::TARGET_MISSING);
+        RemoveEntity(id);
+    }
+    if (!anchor) return;
+    for (auto *player : learners)
+    {
+        const auto &entities = entityManager.GetEntities();
+        if (std::any_of(entities.begin(), entities.end(), [&](const auto &entity) {
+            const auto *monster = dynamic_cast<const Monster *>(entity.get());
+            return monster && monster->GetIntroductoryOwnerID() == player->GetID();
+        })) continue;
+        // Use the authored clearing, including edited maps. Never displace
+        // an occupant. If blocked, ordinary enemies still count for the lesson.
+        for (auto [dx, dy] : {std::pair{0,1}, {1,0}, {-1,0}, {0,-1}})
+        {
+            const int x = anchor->GetOriginalSpawnX() + dx;
+            const int y = anchor->GetOriginalSpawnY() + dy;
+            if (!map.IsValidPosition(x,y) || GetResourceAt(x,y) || GetStationAt(x,y) ||
+                std::any_of(entities.begin(), entities.end(), [&](const auto &entity) {
+                    return entity->GetPosition().GetX() == x && entity->GetPosition().GetY() == y;
+                }) || !IsStarterSpawnReachableFrom(x,y)) continue;
+            entityManager.CreateIntroductoryMossling(player->GetID(), x, y);
+            break;
+        }
+    }
 }
 
 void World::ProcessGroundItemPickups()
@@ -4336,16 +4388,37 @@ void World::ProcessCompletedActions(
                 continue;
             }
 
-            RecordActionCompletedEvent(action);
-
+            const auto *targetMonster = dynamic_cast<const Monster *>(defenderEntity);
+            Player *learner = nullptr;
+            if (targetMonster && targetMonster->GetIntroductoryOwnerID())
+            {
+                learner = dynamic_cast<Player *>(entityManager.GetEntityByID(action.GetOwnerID()));
+                if (!AllowsIntroductoryCombat(learner, targetMonster)) continue;
+            }
             const bool defenderWasAliveBeforeAttack =
                 defender->IsAlive();
 
             MeleeAttackResult resolvedAttack =
                 combatService.EvaluateMeleeAttack(
                     meleeOutcome.attackerRatings,
-                    meleeOutcome.defenderRatings);
+                    meleeOutcome.defenderRatings,
+                    learner ? MeleeDamageRule::INTRODUCTORY_MINIMUM_ONE : MeleeDamageRule::STANDARD);
 
+            // Stage the matching health debit before mutating the monster.
+            // HealthPool caps damage at current HP, including overkill.
+            if (learner)
+            {
+                const int before = defender->GetCurrentHealth();
+                const int damage = std::min(before, resolvedAttack.rolledDamage);
+                auto next = learner->GetIntroductoryEncounter();
+                if (next.RecordCommittedDamage(learner->GetTutorialState().GetStep(),
+                        learner->GetID(), targetMonster->GetID(), before, before - damage,
+                        defender->GetMaximumHealth(), damage) ==
+                    IntroductoryEncounterState::DamageCommit::REJECTED) continue;
+                learner->GetIntroductoryEncounter() = next;
+            }
+
+            RecordActionCompletedEvent(action);
             resolvedAttack.actualDamageApplied =
                 combatService.ApplyMeleeDamage(
                     resolvedAttack.rolledDamage,

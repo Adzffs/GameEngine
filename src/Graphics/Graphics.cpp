@@ -105,6 +105,13 @@ namespace
                 monster->GetNpcType() == NpcType::PASSIVE_DEVELOPMENT_MONSTER) ||
                 (destination == Destination::QUEST_NPC && monster->GetNpcType() == guidance.npcTarget)))
             {
+                if (const auto owner = monster->GetIntroductoryOwnerID())
+                {
+                    if (*owner != player.GetID() || destination != Destination::MOSSLING) continue;
+                    closest.reset();
+                    consider(monster->GetPosition().GetX(), monster->GetPosition().GetY(), "Practice Mossling");
+                    break;
+                }
                 const auto *definition = NpcDefinitionDatabase::TryGet(monster->GetNpcType());
                 consider(monster->GetPosition().GetX(), monster->GetPosition().GetY(),
                     definition == nullptr ? "Creature" : definition->name, monster->IsAlive());
@@ -3680,7 +3687,8 @@ Graphics::WorldHoverTarget Graphics::ResolveWorldHoverTarget(
             const NpcDefinition *definition =
                 NpcDefinitionDatabase::TryGet(monster->GetNpcType());
             return {WorldHoverTargetType::MONSTER, monster->GetID(), bounds,
-                definition == nullptr ? "Enemy" : definition->name, "Attack"};
+                monster->GetIntroductoryOwnerID() ? "Practice Mossling" :
+                    definition == nullptr ? "Enemy" : definition->name, "Attack"};
         }
     }
 
@@ -3997,7 +4005,7 @@ void Graphics::DrawMonster(const Monster &value, int selectedCombatTargetID, int
         const bool attackingPlayer =
             monster->GetAggressionTargetEntityID() == localPlayerID;
 
-        if (selected)
+        if (selected || monster->GetIntroductoryOwnerID() == localPlayerID)
         {
             const SDL_FRect targetRing{
                 monsterRectangle.x - 5.0f,
@@ -4175,7 +4183,8 @@ void Graphics::DrawCombatTargetPanel(
         incoming ? 65 : 75,
         255);
     SDL_RenderRect(renderer, &panel);
-    const std::string name = definition == nullptr ? "Enemy" : definition->name;
+    const std::string name = displayed->GetIntroductoryOwnerID() ? "Practice Mossling" :
+        definition == nullptr ? "Enemy" : definition->name;
     const std::string heading = name + "  Lv " + std::to_string(level) +
         "  " + (aggressive ? "AGGRESSIVE" : "PASSIVE");
     SDL_RenderDebugText(renderer, panel.x + 12.0f, panel.y + 12.0f,
