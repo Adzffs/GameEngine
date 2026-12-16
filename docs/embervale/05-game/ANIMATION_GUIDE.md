@@ -1,5 +1,7 @@
 # Animation guide
 
+**[Playable 3D study](../06-development/game-3d-2026-12-16/README.md).** For an active gather or attack, read the shared presentation phase and facing after the simulation commits. Use the same visible geometry for actor picking and rendering. Preserve a live tree silhouette under cutaway so players can distinguish it from a depleted stump.
+
 **3D production plan.** The [rig and action brief](low-poly-3d/README.md#production-brief) calls for editable rigs and attachment sockets. Review actions from changing camera angles, including near and far hands, clothing, shield occlusion, planted feet, contact and interrupted blends. Use committed outcomes and existing action timing for effects. The 2D tests and earlier approvals remain specific to their recorded builds.
 
 The [16 December resident animation record](../06-development/visual-review-2026-12-16/README.md#animation-and-rendering-decisions) covers the five layered villagers and the bank attendant. Cache by appearance, draw at the shared foot pivot and stagger the idle phase. Never dress the player as a side effect of drawing a resident. Compare player frames before and after resident drawing. Check feet against the floor, hands against the desk and click targets with the roof both visible and hidden. Keep Mara's separate motion and picking aligned.

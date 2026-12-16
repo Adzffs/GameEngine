@@ -2,7 +2,7 @@
 
 **Next game milestone · [Low-poly 3D migration](02-roadmap/LOW_POLY_3D.md)** · [Visual direction](05-game/low-poly-3d/README.md) · [Client design](07-decisions/ADR_022_LOW_POLY_CLIENT.md) · [Implementation backlog](02-roadmap/BACKLOG.md#low-poly-3d-client)
 
-[Build the Windows 3D preview, try the camera and see the GPU captures](06-development/preview-3d-2026-12-16/README.md). Full gameplay still runs in 2D. Use [the baseline check](02-roadmap/LOW_POLY_3D.md#reproduce-the-baseline) to compare it with future clients.
+[Run the playable Windows 3D game](06-development/game-3d-2026-12-16/README.md) · [Earlier camera study](06-development/preview-3d-2026-12-16/README.md) · [Reference checks](02-roadmap/LOW_POLY_3D.md#reproduce-the-baseline). Use the 2D client for persistent characters.
 
 **16 December** · [Visual review, research, banking and next art passes](06-development/visual-review-2026-12-16/README.md) · [Current district map](../../content/worlds/river-crossing.districts.svg)
 

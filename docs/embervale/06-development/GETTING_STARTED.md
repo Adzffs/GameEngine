@@ -1,5 +1,7 @@
 # Getting started with GameEngine and Embervale
 
+**Playable Windows 3D client** · [Build Embervale3D and run the native route](game-3d-2026-12-16/README.md). The character is temporary and progress ends when you close the window.
+
 **Optional Windows 3D preview** · [Build, run and test the renderer and camera](preview-3d-2026-12-16/README.md). This separate target uses the district map without player saves. The existing game and headless builds keep their defaults.
 
 **Windows character branch · 11 December 2026** · [Play and save safely](../05-game/CONTROLS_AND_RECOVERY.md) · [Verified configurations](../01-current-state/CURRENT_STATUS.md#executed-checks)

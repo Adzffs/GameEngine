@@ -1917,14 +1917,17 @@
       "milestone": "R4",
       "priority": "P0",
       "title": "Separate input and presentation from simulation",
-      "status": "planned",
+      "status": "in_progress",
       "dependencies": [
         "QA-006"
       ],
       "acceptance": "Run the 2D client and headless tests through shared intent and read-only state boundaries. Preserve command order and once-only events during catch-up.",
-      "notes": "Start with walking and one bank session. Extend the boundary as later systems move.",
+      "notes": "Both clients run Engine and the 3D view consumes a read-only frame. Compare per-tick traces across clients, including catch-up.",
       "github_issue": null,
-      "evidence": []
+      "evidence": [
+        "docs/embervale/06-development/game-3d-2026-12-16/README.md",
+        "src/Preview3D/GameView.cpp"
+      ]
     },
     {
       "id": "ENG-009",
@@ -1967,12 +1970,14 @@
         "ENG-009"
       ],
       "acceptance": "Four headings and both zoom limits select the expected tile, actor or station through cutaways. UI clicks and stale targets never leak to world actions.",
-      "notes": "Static picking and overlay checks pass in the native preview. Shared live commands, stale targets and physical high-DPI input remain open.",
+      "notes": "Projected picks now reach real commands. Context actions, bank UI and Elia dismissal tested. Add stale-target and physical scaled-display cases.",
       "github_issue": null,
       "evidence": [
         "docs/embervale/06-development/preview-3d-2026-12-16/README.md",
         "src/Preview3D/CameraTests.cpp",
-        "src/Preview3D/Main.cpp"
+        "src/Preview3D/Main.cpp",
+        "docs/embervale/06-development/game-3d-2026-12-16/README.md",
+        "src/Preview3D/RouteTests.cpp"
       ]
     },
     {
@@ -1980,15 +1985,18 @@
       "milestone": "R4",
       "priority": "P1",
       "title": "Walk from spawn to the staffed bank in 3D",
-      "status": "planned",
+      "status": "in_progress",
       "dependencies": [
         "ART-008",
         "ENG-011"
       ],
       "acceptance": "In temporary play use the district spawn, speak to Mara, enter the bank, deposit and withdraw one tool and exit. Match 2D balances, queued commands and final position.",
-      "notes": "First owner review at gameplay scale. Do not mass-produce the remaining assets before this demonstration.",
+      "notes": "The native 3D test walks from spawn through Mara and Elia to the counter, transfers an axe and returns via the teller. Paired 2D traces, rig review and owner acceptance remain open.",
       "github_issue": null,
-      "evidence": []
+      "evidence": [
+        "docs/embervale/06-development/game-3d-2026-12-16/README.md",
+        "src/Preview3D/RouteTests.cpp"
+      ]
     },
     {
       "id": "WORLD-005",

@@ -18,6 +18,10 @@ The [11 December follow-up](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) 
 
 This ledger is the factual boundary for the documentation pack. A roadmap can describe ambitious future work while this file remains conservative about what exists and what was verified.
 
+## Temporary 3D gameplay
+
+[Native test and package report](../06-development/game-3d-2026-12-16/README.md) · ENG-008 and GAME-013 now have a live 3D game on the playtest branch. The accelerated test covers the staffed bank journey through withdrawal and revisit, plus quest acceptance, gathering, tool use, furnace access and a combat result. The 2D suite passed 143/143. Paired traces, imported rigs and broader acceptance remain open.
+
 ## Low-poly camera preview
 
 **16 December 2026 · Windows Release** · [Source, native checks and ten GPU captures](../06-development/preview-3d-2026-12-16/README.md). ENG-009 and ENG-011 have a separate Direct3D 12 preview. The window resize and camera checks passed on an RTX 3080 Ti. A forced driver mismatch exited cleanly. This evidence covers static targets and preview movement. Live commands, moving targets, physical high-DPI checks and multi-device performance remain open.

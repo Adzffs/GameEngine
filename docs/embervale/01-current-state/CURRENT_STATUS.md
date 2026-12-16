@@ -1,6 +1,6 @@
 # Current project status
 
-**16 December · Low-poly 3D chosen for the next client.** The [playable reference](https://github.com/Adzffs/GameEngine/commit/fe7fc6f764d4b94b66fbc9e1ef41e0adb8191ad4) remains 2D. [QA-006](EVIDENCE_LEDGER.md#low-poly-migration-baseline) has reference evidence. The [Windows 3D preview](../06-development/preview-3d-2026-12-16/README.md) renders the district with a movable camera, cutaways and a temporary traveller. Shared game commands, rigged models and the staffed bank journey remain open. See the [first playable brief](../02-roadmap/LOW_POLY_3D.md#first-implementation-brief) and [seven reference images](../05-game/low-poly-3d/README.md).
+**16 December · [Playable 3D game on Windows](../06-development/game-3d-2026-12-16/README.md)** · The same Engine now drives a temporary 3D session. The bank route, tool changes, gathering, XP, furnace opening and combat event passed. Retain the 2D client for saves and character customisation. [Migration plan](../02-roadmap/LOW_POLY_3D.md) · [Evidence](EVIDENCE_LEDGER.md#low-poly-migration-baseline)
 
 **16 December · District visual build** · [Review and follow-up plan](../06-development/visual-review-2026-12-16/README.md) · [Map](../../../content/worlds/river-crossing.districts.svg)
 

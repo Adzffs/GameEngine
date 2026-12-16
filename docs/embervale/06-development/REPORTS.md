@@ -1,5 +1,7 @@
 # Development reports by subject
 
+**16 December · [3D gameplay](game-3d-2026-12-16/README.md)** · Live session, bank journey, gathering, combat and native test captures.
+
 **16 December · [3D renderer and camera](preview-3d-2026-12-16/README.md)** · Native preview, nine viewpoints, controls, build commands and test evidence.
 
 **16 December · 3D planning.** [Source and baseline evidence](../01-current-state/EVIDENCE_LEDGER.md#low-poly-migration-baseline) · [Concept studies and prompts](../05-game/low-poly-3d/README.md) · [Architecture proposal](../07-decisions/ADR_022_LOW_POLY_CLIENT.md) · [First playable target](../02-roadmap/LOW_POLY_3D.md)

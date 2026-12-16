@@ -1,6 +1,6 @@
 # Embervale · Moving River Crossing to low-poly 3D
 
-**16 December 2026 · Renderer and camera preview running · Phase 1 in progress**
+**16 December 2026 · Temporary gameplay running · Phase 1 in progress**
 
 [Master work order](MASTER_ROADMAP.md#16-current-executable-work-order) · [17 migration tasks](BACKLOG.md#low-poly-3d-client) · [Architecture proposal](../07-decisions/ADR_022_LOW_POLY_CLIENT.md) · [All seven concepts](../05-game/low-poly-3d/README.md) · [Release checks](RELEASE_GATES.md#low-poly-3d-client)
 
@@ -35,7 +35,7 @@ Work belongs to the existing R4 starter and R6 release milestones. Start the two
 
 ## First implementation brief
 
-**[Build and test the Windows preview](../06-development/preview-3d-2026-12-16/README.md).** The separate target in step 2 now runs. The camera, selection and cutaways in steps 3–4 work on a local traveller and procedural models. Keep the numbered brief as the acceptance sequence. Step 1 still needs paired input traces. Step 3 needs live game commands.
+**[Build and test the 3D game](../06-development/game-3d-2026-12-16/README.md).** Steps 2 and 3 now have a working implementation with the existing Engine. The native journey in step 5 runs on procedural models. Step 1 still needs paired traces, step 4 needs imported models, and the bank journey needs a paired comparison and visual review.
 
 1. Pin the reference in a clean checkout. Run the [baseline check](#reproduce-the-baseline). Record a deterministic input sequence for a successful service visit, a blocked destination and an interrupted action. Capture submitted command, resolved target, result, tick, state and emitted events. Never commit a real player save.
 2. Add a default-off CMake option `GAMEENGINE_BUILD_3D` and isolated `Embervale3DPreview` target. Start with coloured ground, boxes on actual footprints and one authored model. Read a validated snapshot. Prove depth, resize, camera, selection and graceful failure with no graphics dependency in the core.
