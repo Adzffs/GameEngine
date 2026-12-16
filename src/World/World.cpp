@@ -2192,22 +2192,7 @@ void World::ProcessTutorialProgress()
             retiredPracticeTargets.push_back(monster->GetID());
     }
     for (int targetID : retiredPracticeTargets)
-    {
-        CancelActionsForEntity(targetID, ActionCancelReason::TARGET_MISSING);
-        CancelMeleeActionsTargetingEntity(targetID, ActionCancelReason::TARGET_MISSING);
-        for (auto presentation = meleeAttackPresentations.begin();
-             presentation != meleeAttackPresentations.end();)
-        {
-            if (presentation->second.attackerEntityID == targetID ||
-                presentation->second.defenderEntityID == targetID)
-                presentation = meleeAttackPresentations.erase(presentation);
-            else
-                ++presentation;
-        }
-        // RemoveEntity clears engagement/movement and the matching binding.
-        // Preserve this tick's committed combat and death event receipts.
         RemoveEntity(targetID);
-    }
 
     // Spawn only after all entity iteration and retirement have finished.
     // Stay in the authored passive Mossling area, not beside a bank, furnace
@@ -5869,6 +5854,46 @@ bool World::ScheduleMonsterRespawn(
 
 bool World::RemoveEntity(int entityID)
 {
+    // Retire a departing player's private targets before removing the owner.
+    // Collect IDs first: recursive removal invalidates the entity vector's
+    // iterators, and the manager needs the live owner to release its binding.
+    if (dynamic_cast<const Player *>(entityManager.GetEntityByID(entityID)))
+    {
+        std::vector<int> ownedTargets;
+        for (const auto &entity : entityManager.GetEntities())
+        {
+            const auto *monster = dynamic_cast<const Monster *>(entity.get());
+            if (monster && monster->GetIntroductoryOwnerID() == entityID)
+                ownedTargets.push_back(monster->GetID());
+        }
+        for (int targetID : ownedTargets)
+            if (!RemoveEntity(targetID))
+                return false;
+    }
+
+    // All practice retirement paths share cancellation and presentation
+    // cleanup, including explicit removal before the next tutorial tick.
+    if (const auto *monster = dynamic_cast<const Monster *>(
+            entityManager.GetEntityByID(entityID));
+        monster && monster->GetIntroductoryOwnerID())
+    {
+        const int ownerID = *monster->GetIntroductoryOwnerID();
+        if (GetMeleeTargetEntityID(ownerID) == entityID)
+            ClearPendingMovementForEntity(ownerID);
+        CancelActionsForEntity(entityID, ActionCancelReason::TARGET_MISSING);
+        CancelMeleeActionsTargetingEntity(entityID, ActionCancelReason::TARGET_MISSING);
+        for (auto presentation = meleeAttackPresentations.begin();
+             presentation != meleeAttackPresentations.end();)
+        {
+            if (presentation->second.attackerEntityID == entityID ||
+                presentation->second.defenderEntityID == entityID)
+                presentation = meleeAttackPresentations.erase(presentation);
+            else
+                ++presentation;
+        }
+        // Preserve committed combat and death event receipts for this tick.
+    }
+
     for (const auto &entity : entityManager.GetEntities())
     {
         const auto pending = interactionSystem.GetInteraction(entity->GetID());

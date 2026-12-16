@@ -7,6 +7,14 @@
 #include "../src/Tutorial/IntroductoryMosslingPlacement.h"
 #include "../src/Entity/Monster/Monster.h"
 
+struct WorldTestAccess
+{
+    static bool RemoveEntity(World &world, int id)
+    {
+        return world.RemoveEntity(id);
+    }
+};
+
 namespace
 {
     int Slot(const Player &player, ItemType item)
@@ -91,6 +99,79 @@ int main()
         test.Expect(practiceID() == 0, "Multi-actor world retires practice target pending visibility support");
         world.Update();
         test.Expect(practiceID() == 0, "Multi-actor world cannot respawn a practice target");
+    }
+    {
+        World world(83U);
+        const int ownerID = world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+        auto *owner = dynamic_cast<Player *>(world.GetEntityByID(ownerID));
+        test.Expect(owner != nullptr, "Owner removal fixture has a player");
+        if (!owner) return test.Finish();
+        owner->GetTutorialState().TryRestore(TutorialStep::SAFE_COMBAT, false);
+        owner->GetPosition().SetPosition(6, 1);
+        const auto findPractice = [&]() -> Monster * {
+            for (const auto &entity : world.GetEntities())
+                if (auto *monster = dynamic_cast<Monster *>(entity.get());
+                    monster && monster->GetIntroductoryOwnerID() == ownerID)
+                    return monster;
+            return nullptr;
+        };
+        world.Update();
+        auto *target = findPractice();
+        test.Expect(target != nullptr, "World creates a lesson before removal");
+        if (!target) return test.Finish();
+        const int targetID = target->GetID();
+        // Seed a consistent partially completed lesson, without rolling
+        // combat or granting XP in this lifecycle-specific fixture.
+        test.ExpectEqual(target->ApplyDamage(3), 3, "Seed partial target damage");
+        test.Expect(owner->GetIntroductoryEncounter().RecordCommittedDamage(
+            TutorialStep::SAFE_COMBAT, ownerID, targetID, 10, 7, 10, 3) ==
+            IntroductoryEncounterState::DamageCommit::DAMAGED,
+            "Seed matching committed damage budget");
+        owner->GetPosition().SetPosition(target->GetPosition().GetX(),
+                                        target->GetPosition().GetY());
+        test.Expect(world.TryStartMeleeAttack(ownerID, targetID, 6) &&
+                    world.TryStartMeleeAttack(targetID, ownerID, 6),
+            "Both directions have outstanding actions before target removal");
+        test.Expect(WorldTestAccess::RemoveEntity(world, targetID),
+            "Direct practice removal succeeds");
+        test.Expect(world.GetEntityByID(targetID) == nullptr &&
+                    !world.GetActionForEntity(ownerID) &&
+                    !world.GetActionForEntity(targetID) &&
+                    !world.GetMeleeAttackPresentations().contains(ownerID) &&
+                    !world.GetMeleeAttackPresentations().contains(targetID),
+            "Direct removal immediately cancels both actions and presentations");
+        test.Expect(owner->GetIntroductoryEncounter().SaveHealth(TutorialStep::SAFE_COMBAT) == 7,
+            "Direct removal preserves the seven-HP save budget");
+
+        owner->GetPosition().SetPosition(6, 1);
+        world.Update();
+        auto *replacement = findPractice();
+        test.Expect(replacement && replacement->GetID() != targetID &&
+                    replacement->GetCurrentHealth() == 7,
+            "Next eligible tick rebinds a new identity with seven HP");
+        if (!replacement) return test.Finish();
+        const int replacementID = replacement->GetID();
+        owner->GetPosition().SetPosition(replacement->GetPosition().GetX(),
+                                        replacement->GetPosition().GetY());
+        test.Expect(world.TryStartMeleeAttack(ownerID, replacementID, 6) &&
+                    world.TryStartMeleeAttack(replacementID, ownerID, 6),
+            "Both replacement actions are live before owner departure");
+        const int sharedID = world.CreateMonster(19, 3, CombatRatings{1, 1, 1, 20});
+        test.Expect(WorldTestAccess::RemoveEntity(world, ownerID),
+            "Removing owner synchronously retires the owned practice target");
+        test.Expect(world.GetEntityByID(ownerID) == nullptr &&
+                    world.GetEntityByID(replacementID) == nullptr &&
+                    world.GetEntityByID(sharedID) != nullptr &&
+                    !world.GetActionForEntity(ownerID) &&
+                    !world.GetActionForEntity(replacementID) &&
+                    !world.GetMeleeAttackPresentations().contains(ownerID) &&
+                    !world.GetMeleeAttackPresentations().contains(replacementID),
+            "No orphan target, action or presentation; shared monster preserved");
+        test.Expect(!WorldTestAccess::RemoveEntity(world, replacementID),
+            "Repeated target removal fails safely");
+        world.Update();
+        test.Expect(world.GetEntityByID(replacementID) == nullptr,
+            "No orphan respawn after owner departure");
     }
     {
         World world(71U);
