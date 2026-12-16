@@ -44,18 +44,19 @@ int main()
     TestContext test;
     {
         using namespace IntroductoryMosslingPlacement;
-        const auto walkable = [](Tile tile) {
+        using PlacementTile = IntroductoryMosslingPlacement::Tile;
+        const auto walkable = [](PlacementTile tile) {
             return tile.first >= 0 && tile.first < 8 && tile.second >= 0 && tile.second < 8;
         };
-        const auto free = [](Tile) { return true; };
+        const auto free = [](PlacementTile) { return true; };
         const auto first = Find({3, 3}, {3, 3}, walkable, free);
-        test.Expect(first == Tile{3, 1}, "Cardinal search has deterministic north-first tie-breaking");
+        test.Expect(first == PlacementTile{3, 1}, "Cardinal search has deterministic north-first tie-breaking");
         test.Expect(!Find({0, 0}, {7, 7}, walkable, free), "Outside activation radius");
-        test.Expect(!Find({3, 3}, {3, 3}, walkable, [](Tile) { return false; }),
+        test.Expect(!Find({3, 3}, {3, 3}, walkable, [](PlacementTile) { return false; }),
             "No available placement fails without a target");
-        const auto isolated = [](Tile tile) { return tile == Tile{1, 1} || tile == Tile{3, 3}; };
+        const auto isolated = [](PlacementTile tile) { return tile == PlacementTile{1, 1} || tile == PlacementTile{3, 3}; };
         test.Expect(!Find({1, 1}, {3, 3}, isolated, free), "Unreachable anchor area does not spawn");
-        test.Expect(!Find({3, 3}, {4, 4}, [](Tile tile) { return tile == Tile{3, 3}; }, free),
+        test.Expect(!Find({3, 3}, {4, 4}, [](PlacementTile tile) { return tile == PlacementTile{3, 3}; }, free),
             "Blocked authored anchor fails closed");
     }
     {
