@@ -6,6 +6,7 @@
 #include "../src/Player/Player.h"
 #include "../src/StatusEffect/StatusEffectDefinition.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -93,11 +94,31 @@ namespace
         return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
     }
 
+    bool SameEntries(const std::vector<SavedBankEntry> &left,
+                     const std::vector<SavedBankEntry> &right)
+    {
+        return std::equal(left.begin(), left.end(), right.begin(), right.end(),
+            [](const SavedBankEntry &a, const SavedBankEntry &b)
+            { return a.itemType == b.itemType && a.quantity == b.quantity; });
+    }
+
     bool SameSave(const PlayerSaveData &left, const PlayerSaveData &right)
     {
         if (left.version != right.version || left.positionX != right.positionX ||
             left.positionY != right.positionY || left.currentHealth != right.currentHealth ||
-            left.skills.size() != right.skills.size() || left.equipment.size() != right.equipment.size()) return false;
+            left.skills.size() != right.skills.size() || left.equipment.size() != right.equipment.size() ||
+            left.tutorialStep != right.tutorialStep || left.tutorialSkipped != right.tutorialSkipped ||
+            left.introductoryEncounterHealth != right.introductoryEncounterHealth ||
+            left.combatStyle != right.combatStyle || !SameEntries(left.bank, right.bank) ||
+            !std::is_permutation(left.knownRecipes.begin(), left.knownRecipes.end(),
+                                 right.knownRecipes.begin(), right.knownRecipes.end()) ||
+            !std::is_permutation(left.quests.begin(), left.quests.end(), right.quests.begin(), right.quests.end(),
+                [](const SavedQuestRecord &a, const SavedQuestRecord &b)
+                { return a.id == b.id && a.state == b.state && a.progress == b.progress; })) return false;
+        const auto &a = left.recoveryPile;
+        const auto &b = right.recoveryPile;
+        if (a.active != b.active || a.positionX != b.positionX || a.positionY != b.positionY ||
+            a.remainingTicks != b.remainingTicks || !SameEntries(a.items, b.items)) return false;
         for (std::size_t i = 0; i < left.inventorySlots.size(); ++i)
             if (left.inventorySlots[i].itemType != right.inventorySlots[i].itemType ||
                 left.inventorySlots[i].quantity != right.inventorySlots[i].quantity) return false;
@@ -434,6 +455,94 @@ int main()
     test.Expect(normalized && normalized->GetCurrentHealth() == 100, "Player reconstruction normalizes temporary over-maximum health");
     test.Expect(ReadBytes(boostedTarget).find("current_health=150\n") != std::string::npos,
                 "Load and reconstruction do not rewrite stored temporary health");
+
+    // Exercise non-default v14 fields through the file store, independently of
+    // the codec's own golden-text fixture and the World encounter lifecycle.
+    PlayerSaveData progress = ValidSave();
+    progress.tutorialStep = TutorialStep::SAFE_COMBAT;
+    progress.introductoryEncounterHealth = 1;
+    progress.combatStyle = CombatStyle::DEFENSIVE;
+    progress.bank = {{ItemType::COINS, 42}};
+    progress.knownRecipes.push_back(RecipeType::IRON_BAR);
+    progress.recoveryPile = {true, 17, 9, 412,
+        {{ItemType::COAL, 7}, {ItemType::BRONZE_AXE, 1}}};
+    const auto gathering = std::find_if(progress.quests.begin(), progress.quests.end(),
+        [](const SavedQuestRecord &record) { return record.id == QuestId::GATHERING_BASICS; });
+    test.Expect(gathering != progress.quests.end(), "progress fixture has gathering quest");
+    if (gathering == progress.quests.end()) return test.Finish();
+    gathering->state = QuestState::ACTIVE;
+    gathering->progress = 3;
+
+    // Self-check the comparison oracle: previously these differences were
+    // invisible even when a file-store round-trip claimed full equality.
+    const auto rejectsChange = [&](auto change, const char *name)
+    {
+        auto changed = progress;
+        change(changed);
+        test.Expect(!SameSave(progress, changed) && !SameSave(changed, progress), name);
+    };
+    rejectsChange([](auto &s) { s.tutorialStep = TutorialStep::LOOT_AND_BANK; }, "comparison sees tutorial step");
+    rejectsChange([](auto &s) { s.tutorialSkipped = true; }, "comparison sees skipped flag");
+    rejectsChange([](auto &s) { s.introductoryEncounterHealth = 10; }, "comparison sees practice health reset");
+    rejectsChange([](auto &s) { s.combatStyle = CombatStyle::ACCURATE; }, "comparison sees combat style");
+    rejectsChange([](auto &s) { s.quests.front().id = QuestId::NONE; }, "comparison sees quest identity");
+    rejectsChange([](auto &s) { s.quests.front().state = QuestState::UNAVAILABLE; }, "comparison sees quest state");
+    rejectsChange([](auto &s) { ++s.quests.front().progress; }, "comparison sees quest progress");
+    rejectsChange([](auto &s) { s.quests.pop_back(); }, "comparison sees missing quest");
+    rejectsChange([](auto &s) { s.bank.front().itemType = ItemType::COAL; }, "comparison sees bank item");
+    rejectsChange([](auto &s) { ++s.bank.front().quantity; }, "comparison sees bank quantity");
+    rejectsChange([](auto &s) { s.bank.clear(); }, "comparison sees missing bank entry");
+    rejectsChange([](auto &s) { s.knownRecipes.pop_back(); }, "comparison sees missing recipe");
+    rejectsChange([](auto &s) { s.knownRecipes.front() = s.knownRecipes.back(); }, "comparison sees duplicate recipe");
+    rejectsChange([](auto &s) { s.recoveryPile.active = false; }, "comparison sees recovery active flag");
+    rejectsChange([](auto &s) { ++s.recoveryPile.positionX; }, "comparison sees recovery x");
+    rejectsChange([](auto &s) { ++s.recoveryPile.positionY; }, "comparison sees recovery y");
+    rejectsChange([](auto &s) { --s.recoveryPile.remainingTicks; }, "comparison sees recovery expiry");
+    rejectsChange([](auto &s) { s.recoveryPile.items.front().itemType = ItemType::COINS; }, "comparison sees recovery item");
+    rejectsChange([](auto &s) { ++s.recoveryPile.items.front().quantity; }, "comparison sees recovery quantity");
+    rejectsChange([](auto &s) { s.recoveryPile.items.pop_back(); }, "comparison sees missing recovery item");
+    auto reordered = progress;
+    std::reverse(reordered.quests.begin(), reordered.quests.end());
+    std::reverse(reordered.knownRecipes.begin(), reordered.knownRecipes.end());
+    test.Expect(SameSave(progress, reordered), "unordered quest and recipe records compare semantically");
+
+    const auto progressTarget = root / "progress-v14.save";
+    const auto progressBackup = std::filesystem::path(progressTarget.string() + ".bak");
+    const auto progressTemp = std::filesystem::path(progressTarget.string() + ".tmp");
+    const auto progressRetained = std::filesystem::path(progressTemp.string() + ".retained");
+    const std::string progressBytes = Encode(progress);
+    test.Expect(!progressBytes.empty(), "non-default progress encodes");
+    const auto progressSaved = PlayerSaveFileStore::Save(progressTarget, progress);
+    test.Expect(progressSaved.IsSuccess(), "non-default progress saves");
+    if (!progressSaved.IsSuccess()) return test.Finish();
+    const auto progressLoaded = PlayerSaveFileStore::Load(progressTarget);
+    test.Expect(progressLoaded.IsSuccess() && progressLoaded.GetSaveData() &&
+                SameSave(*progressLoaded.GetSaveData(), progress), "file round-trip preserves every progress field");
+
+    // Model an interrupted replacement: the older committed one-HP lesson is
+    // authoritative, while the distinct temporary candidate must survive.
+    auto skipped = progress;
+    skipped.tutorialStep = TutorialStep::COMPLETE;
+    skipped.tutorialSkipped = true;
+    skipped.introductoryEncounterHealth = IntroductoryEncounterState::MaximumHealth;
+    const std::string skippedBytes = Encode(skipped);
+    test.Expect(!skippedBytes.empty() && skippedBytes != progressBytes, "skipped tutorial candidate encodes distinctly");
+    std::error_code moveError;
+    std::filesystem::rename(progressTarget, progressBackup, moveError);
+    test.Expect(!moveError, "simulate interrupted replacement after backup");
+    if (moveError) return test.Finish();
+    WriteBytes(progressTemp, skippedBytes);
+    const auto recovered = PlayerSaveFileStore::Load(progressTarget);
+    test.Expect(recovered.IsSuccess() && recovered.GetSaveData() &&
+                SameSave(*recovered.GetSaveData(), progress), "backup recovery preserves committed one-HP progress");
+    test.ExpectEqual(ReadBytes(progressTarget), progressBytes, "recovered primary has exact committed bytes");
+    test.ExpectEqual(ReadBytes(progressRetained), skippedBytes, "distinct interrupted candidate remains recoverable");
+    const auto retained = PlayerSaveFileStore::Inspect(progressRetained);
+    test.Expect(retained.IsSuccess() && retained.GetSaveData() &&
+                SameSave(*retained.GetSaveData(), skipped), "retained candidate keeps skipped tutorial and other progress");
+    const auto reopened = PlayerSaveFileStore::Load(progressTarget);
+    test.Expect(reopened.IsSuccess() && reopened.GetSaveData() &&
+                SameSave(*reopened.GetSaveData(), progress), "second reopen does not reset recovered progress");
 
     return test.Finish();
 }
