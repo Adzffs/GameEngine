@@ -796,3 +796,42 @@ python tools/prepare_integration.py . ../embervale-combined-review-quest-persist
 #65 descends from #56; the latter is not a separate pin. Do not override a native conflict or mismatch. Native `git ls-remote` retried and failed DNS resolution (Git 2.47.3, CMake 3.31.6 available). No new native C++ compilation or production regression execution; SDL full-render behavior, actual save recovery, Windows and both starter routes remain unverified. Run the complete headless gate, then QuestGraphicsTests in an SDL build, the full client/graphics inventory and a fresh Windows package. Verify text clipping and overlapping notices at real display scale; a successful headless runner does not cover that. Prior component results remain historical.
 
 Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 15 open PRs, two open issues and the current sibling recursive trees. Burger's #51 `edb6d83` is unchanged, excluded and remains proposed lore. No new feature work, no roadmap status closure, no CI change, no spending or deployment. Master and source sibling branches untouched. Next: full native integrated acceptance rather than another source-only expansion.
+
+### 17 December — integrated Linux evidence and next acceptance work
+
+The [21:00 UTC exact-pin build report](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7820792638) supersedes the earlier **absence of integrated Linux results**, not the release gates. The report identifies runtime `b6178b0cf3dd614e2e95939a50c42fde6fb09d17`, tree `43664280fca4af59f7b528c87757c969309dff3e`, and runner `6173efa3eb4e262f6289182f368a3a12904a301a`. The 21:55 UTC review confirmed master `756d207d2715360289841c0b59c1b92e35f62670`, the current #50 base, all eleven included descendant pins (including #65 which incorporates #56), 15 open PRs and issues #52/#53. The pins still match the prior checkpoint. #51 remains proposed lore and excluded.
+
+| Evidence reported by the separate Linux build | Result | Boundary |
+|---|---|---|
+| Headless CTest | 109/109 passed, all 24 mandatory names, zero skips | Includes production persistence suites and prepared journey CLI; not a Windows build |
+| Python unit tests | 92/92 | Reported against the pinned candidate |
+| Documentation | 159 Markdown files / 2,313 links checked | Does not include this new documentation increment |
+| Direct optimized persistence process tests | 3/3 passed under PYTHONOPTIMIZE=1; injected wrong crash exit, changed ownership evidence and leftover autosave temp file rejected | Actual production probes, not the earlier stand-ins |
+| SDL 3.4.20 client (dummy video/audio) | 138/139 in first CTest sweep; all 63 Quest render assertions passed | CharacterFitPreviewTests reached its 150-second timeout |
+| CharacterFitPreviewTests isolated retry | Passed in 122.1 seconds without changing source, test, driver or timeout | Record separately; do not rewrite the first sweep as 139/139 |
+
+Provenance: this is a transcription of the linked contributor report, not a new execution or independent validation of its raw JUnit/logs. No workflow runs were returned for the exact combined head; the current worker's native Git checkout still fails DNS. The linked report does not supply the raw build receipts or replay JSON. Preserve those from the build host if available before release review. Do not infer that an actual Git three-way merge produced the expected tree from the successful synthetic snapshot build.
+
+#### What the green journey test does and does not establish
+
+Source inspection at the exact runtime pin: [EconomyReportMain.cpp](https://github.com/Adzffs/GameEngine/blob/b6178b0cf3dd614e2e95939a50c42fde6fb09d17/src/Tools/EconomyReportMain.cpp#L145-L287), [StarterJourneyReplayCliTests.py](https://github.com/Adzffs/GameEngine/blob/b6178b0cf3dd614e2e95939a50c42fde6fb09d17/tests/StarterJourneyReplayCliTests.py), and the runner's mandatory set show a real coverage distinction. Both CLI modes call the same preparation: accept both basic quests, gather max(material plan, quest amount), craft/equip shield before sword, bank spare logs, claim both rewards, buy two food items. The journey test requires shield before sword, and then exercises the prepared continuation twice, private ten-HP target, bank/return gates, save round trips, and recovery. The upgrade-only mode ends at SAFE_COMBAT, so it is not a second route. The reported complete headless pass therefore supports the prepared command replay; it does **not** prove the short sword-only route where the first normal log is used immediately and Gathering Basics is still unpaid at first combat.
+
+| Roadmap order / finding | Next evidence or implementation | Status |
+|---|---|---|
+| 1 / QA-002, S1–S3 | Retain exact headless/client receipts; run clean Windows extraction, both launch modes, appearance round trip and recovery to separate slot with developer save unchanged | Linux automated evidence reported; Windows and release open |
+| 2 / J1 | Extend the existing authoritative replay (not a parallel harness) with a separately named short-route mode. Accept both basics, gather only sword materials initially, check Gather 1/10 and Mine 3/5 before combat, use no shield or injected resources, earn remaining quest credit after combat and require a committed bank deposit plus live return. Keep prepared default/output stable. Compare both route reports from fresh profiles and retain deterministic repeatability and sentinel-file isolation. | Next engineering priority |
+| 2 / J2–J3 | Replay an old stranded slot with the side reward spent, no tools or funds; exercise loaner authority, reload, duplicate requests, capacity 0/1/2 and committed reward outcomes. Do not assume a focused fixture covers the complete recovery route. | Open |
+| 3 / C1, U1–U4 | Compare short/prepared practice encounter, XP/loot, repeat shared enemy behavior and all supported combat styles; inspect the timed-out fit test on the same build, preserve initial failure and retry records | #53 and hardware/UI acceptance open |
+| 4 / W1–W2 | Separate story-chain command replay and actual fresh-player visit; observe navigation, real display/input, sound and reload | Open; no measured human duration |
+
+On a host with the pinned build, first retain the existing prepared replay evidence (from the runtime root; put output outside the source and use an isolated working directory for the executable if needed):
+
+```sh
+ctest --test-dir /path/to/headless-build -R '^StarterJourneyReplayCliTests$' --output-on-failure
+/path/to/headless-build/EmbervaleEconomyReport --replay-starter-journey --world "$PWD/content/worlds/river-crossing.blockout.json" > /path/to/evidence/prepared-journey.json
+ctest --test-dir /path/to/client-build -R '^CharacterFitPreviewTests$' --output-on-failure
+```
+
+The direct replay uses its private scratch saves; do not supply an existing player save. The short mode described above is proposed, not implemented; do not run a guessed flag or treat the existing upgrade command as equivalent. Record per-route ticks, committed damage, XP, loot, food, bank and quest state; simulation ticks are not human elapsed time. Retain original first-sweep failure information and time the graphics test under comparable load; do not change its timeout just to make a report green.
+
+Decision: shift work from repeated isolated verification toward the missing short route and clean-platform acceptance now that integrated Linux evidence exists. No new C++ or tooling changes, no source repin, no roadmap/backlog checkbox closure, no CI or deployment changes. The full #52 milestone and #53 remain open.
