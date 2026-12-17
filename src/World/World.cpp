@@ -37,6 +37,8 @@
 #include "../Reward/RewardTableRegistry.h"
 #include "../Combat/Combatant.h"
 #include "../Combat/MeleeCombatFeedback.h"
+#include "../Combat/IntroductoryCombatAuthorization.h"
+#include "../Tutorial/IntroductoryMosslingPlacement.h"
 #include "../Requirement/RequirementEvaluator.h"
 #include "../StatusEffect/StatusEffectValidation.h"
 #include <array>
@@ -1057,6 +1059,9 @@ bool World::QueueMeleeEngagementRequest(
 
         return false;
     }
+
+    if (!AllowsIntroductoryCombat(attackerEntity, defenderEntity))
+        return false;
 
     // Decline a voluntary lesson fight before cancelling any session or
     // movement. Retaliation and the eventual reward commit remain independent.
@@ -2101,9 +2106,9 @@ void World::Update()
     ProcessMeleeEngagementSystem();
     ProcessEntityDeathRewards();
     ScheduleMonsterRespawnsFromDeathEvents();
-    PublishActionLifecycleEvents();
     TickPlayerStatusEffects();
     ProcessTutorialProgress();
+    PublishActionLifecycleEvents();
 
     publishedCommandProcessingResults =
         std::move(pendingCommandProcessingResults);
@@ -2117,10 +2122,15 @@ void World::Update()
 
 void World::ProcessTutorialProgress()
 {
+    Player *soloPlayer = nullptr;
+    std::size_t playerCount = 0;
     for (const auto &owner : entityManager.GetEntities())
     {
         Player *player = dynamic_cast<Player *>(owner.get());
-        if (player == nullptr || player->GetTutorialState().IsCompleted()) continue;
+        if (player == nullptr) continue;
+        ++playerCount;
+        soloPlayer = player;
+        if (player->GetTutorialState().IsCompleted()) continue;
         const TutorialStep step = player->GetTutorialState().GetStep();
         bool complete = false;
         switch (step)
@@ -2165,6 +2175,59 @@ void World::ProcessTutorialProgress()
         }
         if (complete) player->GetTutorialState().Advance();
     }
+
+    // The normal death reward pass has already run. Keep the private target
+    // registered through that pass and checkpoint advancement, then retire
+    // it before the tick returns. Also retire stale/abandoned owner bindings
+    // (death, skip or completion via an ordinary kill) without resetting HP.
+    std::vector<int> retiredPracticeTargets;
+    for (const auto &entity : entityManager.GetEntities())
+    {
+        const auto *monster = dynamic_cast<const Monster *>(entity.get());
+        if (!monster || !monster->GetIntroductoryOwnerID()) continue;
+        const auto *owner = entityManager.GetEntityByID(*monster->GetIntroductoryOwnerID());
+        // The current raw entity collection has no viewer-specific filtering.
+        // Keep the first playable candidate solo-only until that exists.
+        if (playerCount != 1 || !AllowsIntroductoryCombat(owner, monster))
+            retiredPracticeTargets.push_back(monster->GetID());
+    }
+    for (int targetID : retiredPracticeTargets)
+        RemoveEntity(targetID);
+
+    // Spawn only after all entity iteration and retirement have finished.
+    // Stay in the authored passive Mossling area, not beside a bank, furnace
+    // or arbitrary player location. Imported maps supply their own anchor.
+    if (playerCount != 1 || !soloPlayer || !soloPlayer->IsAlive() ||
+        soloPlayer->GetTutorialState().GetStep() != TutorialStep::SAFE_COMBAT)
+        return;
+    const int ownerID = soloPlayer->GetID();
+    for (const auto &entity : entityManager.GetEntities())
+    {
+        const auto *monster = dynamic_cast<const Monster *>(entity.get());
+        if (monster && monster->GetIntroductoryOwnerID() == ownerID)
+            return;
+    }
+
+    const auto *spawn = TryGetStarterSpawn(NpcSpawnId::PASSIVE_DEVELOPMENT_SPAWN);
+    if (!spawn || spawn->npcType != NpcType::PASSIVE_DEVELOPMENT_MONSTER)
+        return;
+    using IntroductoryMosslingPlacement::Tile;
+    const Tile ownerTile{soloPlayer->GetPosition().GetX(), soloPlayer->GetPosition().GetY()};
+    const Tile anchor{spawn->spawnPosition.GetX(), spawn->spawnPosition.GetY()};
+    const auto tile = IntroductoryMosslingPlacement::Find(ownerTile, anchor,
+        [&](Tile candidate) {
+            return map.IsValidPosition(candidate.first, candidate.second);
+        },
+        [&](Tile candidate) {
+            if (map.GetBuildingAt(candidate.first, candidate.second)) return false;
+            return std::none_of(entityManager.GetEntities().begin(), entityManager.GetEntities().end(),
+                [&](const auto &entity) {
+                    return entity->GetPosition().GetX() == candidate.first &&
+                        entity->GetPosition().GetY() == candidate.second;
+                });
+        });
+    if (tile)
+        entityManager.CreateIntroductoryMossling(ownerID, tile->first, tile->second);
 }
 
 void World::ProcessGroundItemPickups()
@@ -3968,6 +4031,12 @@ ActionValidationResult World::ValidateMeleeAttackAction(
             "Defender is not alive"};
     }
 
+    if (!AllowsIntroductoryCombat(attackerEntity, defenderEntity))
+    {
+        return {false, ActionCancelReason::REQUIREMENTS_FAILED,
+                "That practice encounter is not available to you"};
+    }
+
     int distanceX = std::abs(
         attackerEntity->GetPosition().GetX() -
         defenderEntity->GetPosition().GetX());
@@ -4111,7 +4180,18 @@ void World::ProcessCompletedActions(
                 continue;
             }
 
-            RecordActionCompletedEvent(action);
+            // Only the owner attacking their private target receives the
+            // introductory rule; retaliation and shared fights stay standard.
+            auto *practiceTarget = dynamic_cast<Monster *>(defenderEntity);
+            Player *practiceOwner = nullptr;
+            if (practiceTarget && practiceTarget->GetIntroductoryOwnerID())
+            {
+                auto *attackerEntity = entityManager.GetEntityByID(action.GetOwnerID());
+                if (!AllowsIntroductoryCombat(attackerEntity, practiceTarget))
+                    continue;
+                practiceOwner = dynamic_cast<Player *>(attackerEntity);
+                if (!practiceOwner) continue;
+            }
 
             const bool defenderWasAliveBeforeAttack =
                 defender->IsAlive();
@@ -4119,12 +4199,47 @@ void World::ProcessCompletedActions(
             MeleeAttackResult resolvedAttack =
                 combatService.EvaluateMeleeAttack(
                     meleeOutcome.attackerRatings,
-                    meleeOutcome.defenderRatings);
+                    meleeOutcome.defenderRatings,
+                    practiceOwner ? MeleeDamageRule::INTRODUCTORY_MINIMUM_ONE :
+                        MeleeDamageRule::STANDARD);
 
-            resolvedAttack.actualDamageApplied =
-                combatService.ApplyMeleeDamage(
-                    resolvedAttack.rolledDamage,
-                    *defender);
+            if (practiceOwner)
+            {
+                // Prepare the value-only budget before touching HP. Monster's
+                // HealthPool clamps damage to [0, current HP]. Publish the
+                // candidate only after observing that exact committed change.
+                auto &state = practiceOwner->GetIntroductoryEncounter();
+                auto candidate = state;
+                const int before = practiceTarget->GetCurrentHealth();
+                const int damage = std::clamp(resolvedAttack.rolledDamage, 0, before);
+                const int after = before - damage;
+                const auto commit = candidate.RecordCommittedDamage(
+                    practiceOwner->GetTutorialState().GetStep(),
+                    practiceOwner->GetID(), practiceTarget->GetID(),
+                    before, after, practiceTarget->GetMaximumHealth(), damage);
+                if (commit == IntroductoryEncounterState::DamageCommit::REJECTED)
+                    continue;
+
+                resolvedAttack.actualDamageApplied =
+                    combatService.ApplyMeleeDamage(resolvedAttack.rolledDamage, *defender);
+                if (resolvedAttack.actualDamageApplied != damage ||
+                    practiceTarget->GetCurrentHealth() != after)
+                {
+                    // Invariant failure: suppress XP/kill attribution. The
+                    // invalid target is retired after this tick without
+                    // refilling the last committed budget.
+                    Logger::Game("[COMBAT] Practice damage did not match prepared budget");
+                    continue;
+                }
+                state = candidate;
+            }
+            else
+            {
+                resolvedAttack.actualDamageApplied =
+                    combatService.ApplyMeleeDamage(resolvedAttack.rolledDamage, *defender);
+            }
+
+            RecordActionCompletedEvent(action);
 
             lastMeleeAttackResult =
                 resolvedAttack;
@@ -4999,6 +5114,9 @@ void World::TryStartMonsterRetaliation(
         return;
     }
 
+    if (!AllowsIntroductoryCombat(monster, player))
+        return;
+
     ClearPendingMovementForEntity(monsterEntityID);
 
     if (monster->HasAggressionDefinition())
@@ -5197,6 +5315,21 @@ void World::HandleCombatantDeath(
         combatant->IsAlive())
     {
         return;
+    }
+
+    // A private target is not a valid kill unless its owner's bound
+    // lifetime budget reached zero. The sanitized event drives both the
+    // existing loot pipeline and the tutorial checkpoint.
+    if (const auto *practice = dynamic_cast<const Monster *>(entity);
+        practice && practice->GetIntroductoryOwnerID())
+    {
+        const auto *killer = dynamic_cast<const Player *>(
+            entityManager.GetEntityByID(killerEntityID));
+        if (!killer || practice->GetIntroductoryOwnerID() != killerEntityID ||
+            !killer->GetIntroductoryEncounter().HasCommittedDefeat(
+                killer->GetTutorialState().GetStep(), killerEntityID, deadEntityID,
+                practice->GetCurrentHealth(), practice->GetMaximumHealth()))
+            killerEntityID = EntityDiedEvent::InvalidKillerEntityID;
     }
 
     const bool firstProcessedDeath =
@@ -5721,6 +5854,46 @@ bool World::ScheduleMonsterRespawn(
 
 bool World::RemoveEntity(int entityID)
 {
+    // Retire a departing player's private targets before removing the owner.
+    // Collect IDs first: recursive removal invalidates the entity vector's
+    // iterators, and the manager needs the live owner to release its binding.
+    if (dynamic_cast<const Player *>(entityManager.GetEntityByID(entityID)))
+    {
+        std::vector<int> ownedTargets;
+        for (const auto &entity : entityManager.GetEntities())
+        {
+            const auto *monster = dynamic_cast<const Monster *>(entity.get());
+            if (monster && monster->GetIntroductoryOwnerID() == entityID)
+                ownedTargets.push_back(monster->GetID());
+        }
+        for (int targetID : ownedTargets)
+            if (!RemoveEntity(targetID))
+                return false;
+    }
+
+    // All practice retirement paths share cancellation and presentation
+    // cleanup, including explicit removal before the next tutorial tick.
+    if (const auto *monster = dynamic_cast<const Monster *>(
+            entityManager.GetEntityByID(entityID));
+        monster && monster->GetIntroductoryOwnerID())
+    {
+        const int ownerID = *monster->GetIntroductoryOwnerID();
+        if (GetMeleeTargetEntityID(ownerID) == entityID)
+            ClearPendingMovementForEntity(ownerID);
+        CancelActionsForEntity(entityID, ActionCancelReason::TARGET_MISSING);
+        CancelMeleeActionsTargetingEntity(entityID, ActionCancelReason::TARGET_MISSING);
+        for (auto presentation = meleeAttackPresentations.begin();
+             presentation != meleeAttackPresentations.end();)
+        {
+            if (presentation->second.attackerEntityID == entityID ||
+                presentation->second.defenderEntityID == entityID)
+                presentation = meleeAttackPresentations.erase(presentation);
+            else
+                ++presentation;
+        }
+        // Preserve committed combat and death event receipts for this tick.
+    }
+
     for (const auto &entity : entityManager.GetEntities())
     {
         const auto pending = interactionSystem.GetInteraction(entity->GetID());

@@ -67,7 +67,9 @@ int Monster::ApplyDamage(int amount)
 
 void Monster::RestoreHealthToFull()
 {
-    healthPool.RestoreToFull();
+    // The character's committed lesson budget cannot be refilled.
+    if (!introductoryOwnerID)
+        healthPool.RestoreToFull();
 }
 
 RewardTableType Monster::GetRewardTableType() const
@@ -107,7 +109,8 @@ int Monster::GetAggressionTargetEntityID() const
 
 void Monster::SetAggressionTargetEntityID(int targetEntityID)
 {
-    aggressionTargetEntityID = targetEntityID;
+    if (AllowsCombatWith(targetEntityID))
+        aggressionTargetEntityID = targetEntityID;
 }
 
 void Monster::ClearAggressionTargetEntityID()

@@ -52,6 +52,8 @@ public:
 private:
     int GetNextEntityIDCandidate() const;
     int RegisterPreparedPlayer(std::unique_ptr<Player> player);
+    // World selects a reachable free tile. Not a command-facing creation path.
+    int CreateIntroductoryMossling(int ownerID, int x, int y);
     Entity *RegisterEntity(std::unique_ptr<Entity> entity);
     bool RemoveEntity(int id);
     bool RollbackLastCreatedEntity(int id);

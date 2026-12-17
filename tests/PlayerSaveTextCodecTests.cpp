@@ -137,6 +137,10 @@ int main()
     for (int i = 2; i < 28; ++i) golden += "inventory." + std::to_string(i) + "=NONE,0\n";
     golden += "bank_count=0\nskill_count=5\nskill.ATTACK=0\nskill.DEFENCE=0\nskill.WOODCUTTING=1200\nskill.MINING=500\nskill.SMITHING=300\n";
     golden += "equipment_count=5\nequipment.HEAD=NONE\nequipment.BODY=NONE\nequipment.LEGS=NONE\nequipment.WEAPON=BRONZE_SWORD\nequipment.SHIELD=WOODEN_SHIELD\nquest_count=6\nquest.GATHERING_BASICS=AVAILABLE,0\nquest.MINING_BASICS=AVAILABLE,0\nquest.TRACKS_IN_THE_ASH=AVAILABLE,0\nquest.SHIELD_OR_SHELTER=UNAVAILABLE,0\nquest.FANGS_AT_THE_GATE=UNAVAILABLE,0\nquest.HEART_OF_THE_ASH=UNAVAILABLE,0\nEND_GAMEENGINE_PLAYER_SAVE\n";
+    const std::string historicalV13 = golden; // Retain the prior wire fixture.
+    golden = Replace(golden, "version=13", "version=14");
+    golden = Replace(golden, "tutorial_skipped=0\n",
+        "tutorial_skipped=0\nintroductory_encounter_health=10\n");
     test.ExpectEqual(canonical, golden, "complete canonical golden output");
     test.Expect(!canonical.empty() && canonical.back() == '\n', "canonical output has final LF");
     test.Expect(canonical.find('\r') == std::string::npos, "canonical output uses LF only");
@@ -212,7 +216,7 @@ int main()
                 ItemType::COAL &&
             decodedRecovery.GetSaveData()->recoveryPile.items[0].quantity == 7,
         "protected recovery pile survives canonical save round-trip");
-    std::string legacy = Replace(canonical, "version=13", "version=1");
+    std::string legacy = Replace(historicalV13, "version=13", "version=1");
     legacy = Replace(legacy, "recipe_mask=4722\n", "");
     legacy = Replace(legacy, "tutorial_step=0\n", "");
     legacy = Replace(legacy, "tutorial_skipped=0\n", "");
@@ -233,7 +237,7 @@ int main()
                     migratedLegacy.GetSaveData()->quests.front().state == QuestState::AVAILABLE &&
                     migratedLegacy.GetSaveData()->quests.front().progress == 0,
                 "genuine version-1 text migrates to canonical in-memory quest defaults");
-    std::string historicalTwoQuest = Replace(canonical, "quest_count=6", "quest_count=2");
+    std::string historicalTwoQuest = Replace(historicalV13, "quest_count=6", "quest_count=2");
     historicalTwoQuest = Replace(historicalTwoQuest,
         "quest.TRACKS_IN_THE_ASH=AVAILABLE,0\n", "");
     historicalTwoQuest = Replace(historicalTwoQuest,
@@ -286,7 +290,7 @@ int main()
                 QuestState::AVAILABLE,
         "version 9 saves gain the investigation without losing prior progress");
     std::string historicalThreeQuest = Replace(
-        canonical, "quest_count=6", "quest_count=3");
+        historicalV13, "quest_count=6", "quest_count=3");
     historicalThreeQuest = Replace(historicalThreeQuest,
         "quest.SHIELD_OR_SHELTER=UNAVAILABLE,0\n", "");
     historicalThreeQuest = Replace(historicalThreeQuest,
@@ -303,7 +307,7 @@ int main()
                 QuestId::SHIELD_OR_SHELTER,
         "version 10 saves gain the crafting dilemma");
     std::string historicalFourQuest = Replace(
-        canonical, "quest_count=6", "quest_count=4");
+        historicalV13, "quest_count=6", "quest_count=4");
     historicalFourQuest = Replace(historicalFourQuest,
         "quest.FANGS_AT_THE_GATE=UNAVAILABLE,0\n", "");
     historicalFourQuest = Replace(historicalFourQuest,
@@ -318,7 +322,7 @@ int main()
                 QuestId::FANGS_AT_THE_GATE,
         "version 11 saves gain the combat escalation");
     std::string historicalFiveQuest = Replace(
-        canonical, "quest_count=6", "quest_count=5");
+        historicalV13, "quest_count=6", "quest_count=5");
     historicalFiveQuest = Replace(historicalFiveQuest,
         "quest.HEART_OF_THE_ASH=UNAVAILABLE,0\n", "");
     historicalFiveQuest = Replace(
@@ -409,10 +413,10 @@ int main()
 
     Rejects(test, Replace(canonical,"position_x=3","position_x"), PlayerSaveTextIssueCode::MALFORMED_RECORD, "missing equals");
     Rejects(test, Replace(canonical,"position_x=3","position_x==3"), PlayerSaveTextIssueCode::MALFORMED_RECORD, "extra equals");
-    Rejects(test, Replace(canonical,"version=13","version==13"), PlayerSaveTextIssueCode::MALFORMED_RECORD, "malformed version extra equals");
-    Rejects(test, Replace(canonical,"version=13","version=13=14"), PlayerSaveTextIssueCode::MALFORMED_RECORD, "malformed version value separator");
-    Rejects(test, Replace(canonical,"version=13","version="), PlayerSaveTextIssueCode::MALFORMED_RECORD, "empty version value");
-    Rejects(test, Replace(canonical,"version=13","=13"), PlayerSaveTextIssueCode::MISSING_FIELD, "empty version key");
+    Rejects(test, Replace(canonical,"version=14","version==14"), PlayerSaveTextIssueCode::MALFORMED_RECORD, "malformed version extra equals");
+    Rejects(test, Replace(canonical,"version=14","version=14=15"), PlayerSaveTextIssueCode::MALFORMED_RECORD, "malformed version value separator");
+    Rejects(test, Replace(canonical,"version=14","version="), PlayerSaveTextIssueCode::MALFORMED_RECORD, "empty version value");
+    Rejects(test, Replace(canonical,"version=14","=14"), PlayerSaveTextIssueCode::MISSING_FIELD, "empty version key");
     Rejects(test, Replace(canonical,"position_x=3"," position_x=3"), PlayerSaveTextIssueCode::MALFORMED_RECORD, "leading space");
     Rejects(test, Replace(canonical,"position_x=3","position_x=3 "), PlayerSaveTextIssueCode::MALFORMED_RECORD, "trailing space");
     Rejects(test, Replace(canonical,"position_x=3","mystery=3"), PlayerSaveTextIssueCode::UNKNOWN_FIELD, "unknown field");
@@ -431,10 +435,10 @@ int main()
     Rejects(test, Replace(canonical,"position_x=3","position_x=2147483648"), PlayerSaveTextIssueCode::INTEGER_OUT_OF_RANGE, "integer overflow");
     test.Expect(PlayerSaveTextCodec::Decode(Replace(canonical,"position_x=3","position_x=-2147483648")).IsSuccess(), "INT_MIN position decodes");
     test.Expect(PlayerSaveTextCodec::Decode(Replace(canonical,"position_x=3","position_x=2147483647")).IsSuccess(), "INT_MAX position decodes");
-    Rejects(test, Replace(canonical,"version=13","version=14"), PlayerSaveTextIssueCode::UNSUPPORTED_VERSION, "unsupported version");
-    Rejects(test, Replace(canonical,"version=13","version=0"), PlayerSaveTextIssueCode::UNSUPPORTED_VERSION, "zero version");
-    Rejects(test, Replace(canonical,"version=13","version=-1"), PlayerSaveTextIssueCode::UNSUPPORTED_VERSION, "negative version");
-    Rejects(test, Replace(canonical,"version=13","version=2147483647"), PlayerSaveTextIssueCode::UNSUPPORTED_VERSION, "future INT_MAX version");
+    Rejects(test, Replace(canonical,"version=14","version=15"), PlayerSaveTextIssueCode::UNSUPPORTED_VERSION, "unsupported version");
+    Rejects(test, Replace(canonical,"version=14","version=0"), PlayerSaveTextIssueCode::UNSUPPORTED_VERSION, "zero version");
+    Rejects(test, Replace(canonical,"version=14","version=-1"), PlayerSaveTextIssueCode::UNSUPPORTED_VERSION, "negative version");
+    Rejects(test, Replace(canonical,"version=14","version=2147483647"), PlayerSaveTextIssueCode::UNSUPPORTED_VERSION, "future INT_MAX version");
     Rejects(test, Replace(canonical,"inventory_count=28","inventory_count=999999999"), PlayerSaveTextIssueCode::INVALID_COUNT, "attacker count");
     Rejects(test, Replace(canonical,"skill_count=5","skill_count=05"), PlayerSaveTextIssueCode::NON_CANONICAL_INTEGER, "noncanonical count");
     Rejects(test, Replace(canonical,"equipment_count=5\n",""), PlayerSaveTextIssueCode::MISSING_FIELD, "missing count");
@@ -524,6 +528,65 @@ int main()
                 "reconstruction normalizes temporary over-maximum health");
     test.Expect(normalizedPlayer && Encode(PlayerSaveState::Capture(*normalizedPlayer)) != boostedText,
                 "temporary-health normalization intentionally changes reconstructed encoding");
+
+    const auto v13 = PlayerSaveTextCodec::Decode(historicalV13);
+    test.Expect(v13.IsSuccess() && v13.GetSaveData()->introductoryEncounterHealth == 10 &&
+        Encode(*v13.GetSaveData()) == canonical, "frozen v13 migrates to v14");
+    const auto v13Safe = PlayerSaveTextCodec::Decode(Replace(historicalV13,
+        "tutorial_step=0", "tutorial_step=7"));
+    test.Expect(v13Safe.IsSuccess() && v13Safe.GetSaveData()->introductoryEncounterHealth == 10,
+        "legacy combat checkpoint starts with full practice health");
+    Rejects(test, Replace(canonical, "version=14", "version=13"),
+        PlayerSaveTextIssueCode::UNKNOWN_FIELD, "v13 rejects v14-only field");
+    Rejects(test, Replace(canonical, "introductory_encounter_health=10\n", ""),
+        PlayerSaveTextIssueCode::MISSING_FIELD, "v14 requires encounter health");
+    Rejects(test, Replace(canonical, "introductory_encounter_health=10\n",
+        "introductory_encounter_health=10\nintroductory_encounter_health=10\n"),
+        PlayerSaveTextIssueCode::DUPLICATE_FIELD, "duplicate encounter health");
+    for (const auto *invalidHealth : {"0", "-1", "11", "2147483647"})
+        Rejects(test, Replace(canonical, "introductory_encounter_health=10",
+            std::string("introductory_encounter_health=") + invalidHealth),
+            PlayerSaveTextIssueCode::SAVE_DATA_VALIDATION_FAILED, "out of range encounter health");
+    Rejects(test, Replace(canonical, "introductory_encounter_health=10",
+        "introductory_encounter_health=01"), PlayerSaveTextIssueCode::NON_CANONICAL_INTEGER,
+        "noncanonical encounter integer");
+    Rejects(test, Replace(canonical, "introductory_encounter_health=10",
+        "introductory_encounter_health=9"), PlayerSaveTextIssueCode::SAVE_DATA_VALIDATION_FAILED,
+        "partial encounter before safe combat");
+    for (int hp = 1; hp <= 10; ++hp)
+    {
+        PlayerSaveData encounterSave = ValidSave();
+        encounterSave.tutorialStep = TutorialStep::SAFE_COMBAT;
+        encounterSave.introductoryEncounterHealth = hp;
+        const auto bytes = Encode(encounterSave);
+        const auto decodedEncounter = PlayerSaveTextCodec::Decode(bytes);
+        test.Expect(decodedEncounter.IsSuccess(), "safe combat accepts canonical remaining health");
+        if (!decodedEncounter.IsSuccess()) continue;
+        PlayerSaveValidationReport encounterReport;
+        auto character = PlayerSaveState::TryCreatePlayer(700, *decodedEncounter.GetSaveData(),
+            encounterReport);
+        test.Expect(character && character->GetIntroductoryEncounter().GetRemainingHealth() == hp,
+            "reload restores exact damage budget");
+        if (!character) continue;
+        test.Expect(Encode(PlayerSaveState::Capture(*character)) == bytes,
+            "encounter recapture is byte-identical");
+        auto &encounter = character->GetIntroductoryEncounter();
+        test.Expect(!encounter.CanAttack(TutorialStep::SAFE_COMBAT, 700, 701, hp, 10),
+            "save does not restore transient binding");
+        test.Expect(encounter.TryBind(TutorialStep::SAFE_COMBAT, 700, 701, hp, 10),
+            "restored encounter binds fresh target");
+        test.Expect(encounter.RecordCommittedDamage(TutorialStep::SAFE_COMBAT,
+            700, 701, hp, 0, 10, hp) == IntroductoryEncounterState::DamageCommit::DEFEATED,
+            "restored budget can be exhausted once");
+        EncodeRejectsUnchanged(test, PlayerSaveState::Capture(*character),
+            "half-committed defeat");
+        test.Expect(encounter.TryUnbind(700, 701) && character->GetTutorialState().Advance(),
+            "defeat retirement and tutorial advancement");
+        const auto completed = PlayerSaveTextCodec::Decode(Encode(PlayerSaveState::Capture(*character)));
+        test.Expect(completed.IsSuccess() && completed.GetSaveData()->introductoryEncounterHealth == 10 &&
+            completed.GetSaveData()->tutorialStep == TutorialStep::LOOT_AND_BANK,
+            "committed defeat saves canonical next checkpoint");
+    }
 
     return test.Finish();
 }

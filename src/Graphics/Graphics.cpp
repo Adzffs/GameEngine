@@ -46,6 +46,13 @@ namespace
         return wrapped;
     }
 
+    std::string MonsterDisplayName(const Monster &monster, const char *fallback)
+    {
+        if (monster.GetIntroductoryOwnerID()) return "Practice Mossling";
+        const auto *definition = NpcDefinitionDatabase::TryGet(monster.GetNpcType());
+        return definition == nullptr ? fallback : definition->name;
+    }
+
     std::string TutorialDestination(
         const StarterJourney::Guidance &guidance, const Player &player,
         const std::vector<std::unique_ptr<Entity>> &entities,
@@ -64,15 +71,16 @@ namespace
                 TutorialDestination(alternate, player, entities, resources, stations, true);
         }
         if (destination == Destination::NONE) return "H: material plan and starter choices";
-        struct Target { int x, y, distance; std::string name; bool available; };
+        struct Target { int x, y, distance; std::string name; bool available; int priority; };
         std::optional<Target> closest;
         const int px = player.GetPosition().GetX(), py = player.GetPosition().GetY();
-        const auto consider = [&](int x, int y, const std::string &name, bool available = true)
+        const auto consider = [&](int x, int y, const std::string &name, bool available = true, int priority = 0)
         {
             const int distance = std::abs(px - x) + std::abs(py - y);
             if (!closest || (available && !closest->available) ||
-                (available == closest->available && distance < closest->distance))
-                closest = Target{x, y, distance, name, available};
+                (available == closest->available && (priority > closest->priority ||
+                    (priority == closest->priority && distance < closest->distance))))
+                closest = Target{x, y, distance, name, available, priority};
         };
         for (const auto &resource : resources)
         {
@@ -105,9 +113,11 @@ namespace
                 monster->GetNpcType() == NpcType::PASSIVE_DEVELOPMENT_MONSTER) ||
                 (destination == Destination::QUEST_NPC && monster->GetNpcType() == guidance.npcTarget)))
             {
-                const auto *definition = NpcDefinitionDatabase::TryGet(monster->GetNpcType());
+                const auto owner = monster->GetIntroductoryOwnerID();
+                if (owner && *owner != player.GetID()) continue;
+                const int priority = destination == Destination::MOSSLING && owner ? 1 : 0;
                 consider(monster->GetPosition().GetX(), monster->GetPosition().GetY(),
-                    definition == nullptr ? "Creature" : definition->name, monster->IsAlive());
+                    MonsterDisplayName(*monster, "Creature"), monster->IsAlive(), priority);
             }
         }
         if (!closest) return "Target unavailable here. H: starter plan";
@@ -3677,10 +3687,8 @@ Graphics::WorldHoverTarget Graphics::ResolveWorldHoverTarget(
         const SDL_FRect bounds = GetMonsterScreenRectangle(*monster);
         if (IsPointInsideRectangle(screenX, screenY, bounds))
         {
-            const NpcDefinition *definition =
-                NpcDefinitionDatabase::TryGet(monster->GetNpcType());
             return {WorldHoverTargetType::MONSTER, monster->GetID(), bounds,
-                definition == nullptr ? "Enemy" : definition->name, "Attack"};
+                MonsterDisplayName(*monster, "Enemy"), "Attack"};
         }
     }
 
@@ -4081,6 +4089,16 @@ void Graphics::DrawMonster(const Monster &value, int selectedCombatTargetID, int
                 monsterRectangle.w * 0.30f, 5.0f};
             SDL_RenderFillRect(renderer, &core);
         }
+        if (monster->GetIntroductoryOwnerID() == localPlayerID)
+        {
+            // Distinct letter as well as contrast; does not change the hitbox.
+            const SDL_FRect marker{monsterRectangle.x + (monsterRectangle.w - 12.0f) * 0.5f,
+                monsterRectangle.y + monsterRectangle.h - 12.0f, 12.0f, 12.0f};
+            SDL_SetRenderDrawColor(renderer, 20, 24, 28, 255);
+            SDL_RenderFillRect(renderer, &marker);
+            SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+            SDL_RenderDebugText(renderer, marker.x + 2.0f, marker.y + 2.0f, "P");
+        }
         if (attackingPlayer)
         {
             SDL_SetRenderDrawColor(renderer, 255, 95, 75, 255);
@@ -4158,8 +4176,6 @@ void Graphics::DrawCombatTargetPanel(
     const Monster *displayed = selected != nullptr ? selected : attacker;
     if (displayed == nullptr) return;
 
-    const NpcDefinition *definition =
-        NpcDefinitionDatabase::TryGet(displayed->GetNpcType());
     const CombatRatings ratings = displayed->GetCombatRatings();
     const int level = std::max(1,
         (ratings.attackAccuracy + ratings.meleeStrength + ratings.defence) / 3);
@@ -4175,9 +4191,9 @@ void Graphics::DrawCombatTargetPanel(
         incoming ? 65 : 75,
         255);
     SDL_RenderRect(renderer, &panel);
-    const std::string name = definition == nullptr ? "Enemy" : definition->name;
+    const std::string name = MonsterDisplayName(*displayed, "Enemy");
     const std::string heading = name + "  Lv " + std::to_string(level) +
-        "  " + (aggressive ? "AGGRESSIVE" : "PASSIVE");
+        (displayed->GetIntroductoryOwnerID() ? "" : (aggressive ? "  AGGRESSIVE" : "  PASSIVE"));
     SDL_RenderDebugText(renderer, panel.x + 12.0f, panel.y + 12.0f,
         heading.c_str());
     const SDL_FRect healthBackground{

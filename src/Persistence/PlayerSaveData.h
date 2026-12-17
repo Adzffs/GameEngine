@@ -6,14 +6,14 @@
 #include "../Skills/SkillType.h"
 #include "../Quest/QuestState.h"
 #include "../Quest/QuestId.h"
-#include "../Tutorial/TutorialState.h"
+#include "../Tutorial/IntroductoryEncounterState.h"
 #include "../Combat/CombatStyle.h"
 #include "../Recipe/RecipeType.h"
 
 #include <array>
 #include <vector>
 
-inline constexpr int CURRENT_PLAYER_SAVE_VERSION = 13;
+inline constexpr int CURRENT_PLAYER_SAVE_VERSION = 14;
 
 struct SavedInventorySlot
 {
@@ -71,4 +71,5 @@ struct PlayerSaveData
     CombatStyle combatStyle = CombatStyle::ACCURATE;
     std::vector<RecipeType> knownRecipes;
     SavedRecoveryPile recoveryPile;
+    int introductoryEncounterHealth = IntroductoryEncounterState::MaximumHealth;
 };

@@ -61,8 +61,10 @@ class StarterJourneyReplayCliTests(unittest.TestCase):
         self.assertFalse(journey["injected_damage_stats_items_or_xp"])
         self.assertFalse(journey["human_pacing_measured"])
         self.assertFalse(journey["visible_playthrough_performed"])
-        self.assertGreater(journey["first_combat_damage_dealt"], 0)
-        self.assertGreater(journey["first_combat_damage_taken"], 0)
+        self.assertEqual(journey["first_combat_target"], "owner_scoped_practice_mossling")
+        self.assertEqual(journey["first_combat_damage_dealt"], 10)
+        # A quicker practice kill can legitimately finish before retaliation.
+        self.assertGreaterEqual(journey["first_combat_damage_taken"], 0)
         self.assertGreater(journey["first_combat_minimum_health"], 0)
         self.assertGreater(journey["food_consumed"], 0)
         self.assertGreater(journey["actual_health_restored"], 0)

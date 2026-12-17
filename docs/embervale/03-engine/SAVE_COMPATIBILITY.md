@@ -11,6 +11,8 @@
 
 ## 1. Current persistence boundary
 
+**C1 draft on PR #56 (15 December):** Version 14 is a source candidate, not a released format. It requires one integer, `introductory_encounter_health`, in the range 1–10 at SAFE_COMBAT and exactly 10 at other checkpoints. Versions 1–13 remain readable and default to 10 without inventing progress; old executables cannot decode v14. No runtime entity IDs are serialized. A half-committed defeat is rejected rather than saved as full health. The description below is the shipped v13 baseline. Native compilation and real save migration are pending; use disposable saves.
+
 The current source declares `CURRENT_PLAYER_SAVE_VERSION = 13`. Saved data includes position, health, inventory slots, skill XP, equipment, quest records, bank entries, tutorial state, combat style, known recipes and an optional recovery pile. The recovery pile stores coordinates, remaining ticks and items. This list describes the current data structure, not a promise that every historical version has been independently tested during this documentation work. [Source: PlayerSaveData.h](https://github.com/Adzffs/GameEngine/blob/e9d32932e8f9b27e96283313cca320058792a81f/src/Persistence/PlayerSaveData.h).
 
 The [persistence guide](../../DevelopmentPlayerPersistence.md) describes opt-in sessions, normal locations, 60-second checkpoints and shutdown retries. Runtime IDs are assigned afresh. Loading a valid primary does not automatically migrate it on disk. Startup can modify recovery files during reconciliation. Use disposable copies for all recovery and migration tests.

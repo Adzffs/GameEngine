@@ -41,6 +41,14 @@ public:
     int ApplyDamage(int amount) override;
     void RestoreHealthToFull();
 
+    // Private lesson targets have a session-local owner. World must check
+    // both endpoints at admission and completion before resolving combat.
+    std::optional<int> GetIntroductoryOwnerID() const { return introductoryOwnerID; }
+    bool AllowsCombatWith(int peerID) const
+    {
+        return !introductoryOwnerID || *introductoryOwnerID == peerID;
+    }
+
     RewardTableType GetRewardTableType() const;
     bool HasRespawnDefinition() const;
     std::optional<MonsterRespawnDefinition> GetRespawnDefinition() const;
@@ -61,6 +69,9 @@ public:
     int GetWanderIntervalTicks() const;
 
 private:
+    friend class EntityManager;
+    // Set exactly once by the private factory before registration.
+    std::optional<int> introductoryOwnerID;
     CombatRatings combatRatings;
     HealthPool healthPool;
     RewardTableType rewardTableType;
