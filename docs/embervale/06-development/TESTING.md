@@ -707,3 +707,44 @@ The runner now drops PYTHONOPTIMIZE from its child environment while preserving 
 Evidence: reconstructed the full prior runner verbatim (Git blob `939e5e6124e6fcb08127214d61a6934c5085e537`) and the corrected runner (tested blob `256ae5f1d70f6f351eda2383245358089aa6763e`). Executed the two new test methods with the existing disposable Git/CMake fixture setup copied into a standalone harness, using Linux, Git 2.47.3, CMake/CTest 3.31.6, Python 3.13.5. Under PYTHONOPTIMIZE=2, the old runner incorrectly reports commands_passed for a deliberately failing Python CTest assertion and a deliberately failing unittest assertion; it also fails a valid fixture whose documentation checks for optimization. Both new tests pass with the correction: the failing fixture fails both test steps while retaining the successful documentation result; the valid fixture passes. Parent environment unchanged. The old negative control was rerun separately after a command timeout and reproduced commands_passed. Reproduce in the integration-tool checkout with `python -m unittest discover -s tests -p 'test_run_headless_review.py' -v`. The two new methods were executed in isolation, not the entire published runner suite.
 
 Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 14 open PRs, two issues and all 12 non-base sibling changed-path lists; no overlap with the runner/test/documentation paths. Burger's #51 `edb6d83` remains untouched. Both native Git checkout and the pinned codeload archive attempt failed DNS resolution; [archive documentation](https://docs.github.com/en/repositories/working-with-files/using-files/downloading-source-code-archives) describes the alternative. Combined runtime pin and roadmap status unchanged; no actual game compilation, production persistence, Windows package or gameplay evidence. Next: execute the full pinned headless suite and Windows checks on a machine that can fetch the repository, and consider explicit non-assert checks for direct Python test invocation separately.
+
+
+### 17 December — native Linux slot ownership component verification
+
+Roadmap order 1 / QA-002 / REL-002, #52. Native checkout retried: Git could not resolve github.com. The current combined pin remains `ae61c2b6df9fcb9a89be0d604a9eaf0a7d558583` (tree `04f0b5da98065e8260687932621318eff4eac60c`). Reconstructed the exact full `src/Persistence/PlayerSaveSlot.cpp` and header from that pin, verified with `git hash-object`: implementation `292fec53db367e5c1b9f75b2a7ac7425804a1c72`, header `b879e45122697776eea7f83488c7572835e8e601`. Compiled the actual ownership code without World dependencies: keep the implementation prefix before `bool PlayerSaveSlot::RecoverCopy(`, removing only the three includes for PlayerSaveFileStore, World and CharacterAppearance. No changes to the retained function bodies or header. Linux GCC 14.2.0, C++20, -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all.
+
+31 native subprocess checks passed using real temporary directories, POSIX filesystem objects and OS process termination. Two real holder processes (one clean exit, one killed) each blocked four contenders: absolute, relative, parent traversal, and symlinked-parent aliases. Independent slot acquisition and subsequent reacquisition after exit/kill succeeded; stable lock file remained. Six reserved sidecar name variants rejected (including uppercase .BAK); seven existing save/appearance/recovery paths were reported occupied without altering their bytes. Five invalid lock objects rejected: nonempty file (bytes preserved), symlink (link preserved), hardlink, directory, FIFO; final empty-slot acquisition passed. No UBSan report.
+
+Reproduction: copy the verified header and implementation to a scratch directory, extract as above, and compile with this small probe (the published game's World and lifecycle are intentionally not linked):
+
+```cpp
+#include "PlayerSaveSlot.h"
+#include <iostream>
+#include <string_view>
+int main(int argc, char **argv) {
+    if (argc != 3) return 9;
+    PlayerSaveSlot owner;
+    auto c = owner.Acquire(argv[2]);
+    using C = PlayerSaveSlot::Claim;
+    std::string_view cmd = argv[1];
+    if (cmd == "busy") return c == C::BUSY ? 0 : 1;
+    if (cmd == "unavailable") return c == C::UNAVAILABLE ? 0 : 2;
+    if (c != C::ACQUIRED) return 3;
+    if (cmd == "unused") return owner.IsUnused() ? 0 : 4;
+    if (cmd == "occupied") return !owner.IsUnused() ? 0 : 5;
+    if (cmd == "hold") {
+        std::cout << "reserved" << std::endl;
+        return std::cin.get() == 'q' ? 0 : 6;
+    }
+    if (cmd == "acquired") return 0;
+    return 7;
+}
+```
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all PlayerSaveSlot.cpp probe.cpp -o probe
+```
+
+Use a disposable directory; start `probe hold <slot>`, wait for "reserved", then run `probe busy` for each alias and `probe unused` for a different slot. Send q or kill the holder and require `probe unused <slot>` to succeed while its .lock remains. Exercise the sidecars and malformed lock objects above only in that disposable directory; each probe must exit zero. This is genuine native component evidence, not the production PlayerSaveOwnershipTests Python/C++ pair: actual World registration, checkpoint bytes, crash recovery, RecoverCopy, malicious concurrent lock-path replacement, Windows locking, full CMake/CTest and gameplay remain unverified.
+
+The previously published direct Python assertion correction branch `test/persistence-process-checks-under-optimization` at `fc1b9f74e8fded4ab441778f7f58693f05b441df` now has [draft PR #66](https://github.com/Adzffs/GameEngine/pull/66), based on #50; three test-script changes only. Do not count that PR as new runtime behavior or silently incorporate it into the pinned snapshot. Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 14 previously open PRs and issues #52/#53. Burger's #51 remains proposed/excluded. No runtime, CI, spending or milestone changes. Next: native full build and production persistence suites; review #66 before repinning the combined test inventory.
