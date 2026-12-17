@@ -4,12 +4,16 @@
 #include "../src/Player/Player.h"
 #include "../src/Quest/QuestSystem.h"
 #include "../src/Quest/QuestPresentationState.h"
+#include "../src/World/World.h"
 
+#include <algorithm>
 #include <iostream>
+#include <memory>
 
 struct GraphicsTestAccess
 {
     static SDL_Renderer* Renderer(Graphics& graphics) { return graphics.renderer; }
+    static SDL_Window* Window(Graphics& graphics) { return graphics.window; }
     static void DrawQuest(Graphics& graphics, const Player& player)
     {
         graphics.DrawQuestPanel(player);
@@ -99,10 +103,134 @@ int CountPixelsDifferentFrom(
     return changed;
 }
 
+bool SameColor(const Pixel &a, const Pixel &b)
+{
+    return a.red == b.red && a.green == b.green && a.blue == b.blue;
+}
+
+// Generate the expected glyph mask with SDL itself, then compare against
+// pixels already captured from the full game renderer.
+bool HasFullText(SDL_Renderer *renderer, SDL_Surface *frame, SDL_FPoint origin,
+    const std::string &text, const Pixel &ink)
+{
+    if (!frame) return false;
+    constexpr int glyphSize = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
+    const int width = static_cast<int>(text.size()) * glyphSize;
+    const int x0 = static_cast<int>(origin.x);
+    const int y0 = static_cast<int>(origin.y);
+    if (x0 < 0 || y0 < 0 || x0 + width > frame->w || y0 + glyphSize > frame->h)
+        return false;
+
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    SDL_SetRenderDrawColor(renderer, ink.red, ink.green, ink.blue, 255);
+    if (!SDL_RenderDebugText(renderer, 0, 0, text.c_str())) return false;
+    const SDL_Rect area{0, 0, width, glyphSize};
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> reference(
+        SDL_RenderReadPixels(renderer, &area), SDL_DestroySurface);
+    if (!reference) return false;
+    bool painted = false;
+    for (int y = 0; y < glyphSize; ++y)
+        for (int x = 0; x < width; ++x)
+            if (SameColor(ReadPixel(reference.get(), x, y), ink))
+            {
+                if (!SameColor(ReadPixel(frame, x0 + x, y0 + y), ink)) return false;
+                painted = true;
+            }
+    return painted;
+}
+
 void SelectTab(Graphics &graphics, std::size_t index)
 {
     const SDL_FRect tab = graphics.GetSidePanelLayout().tabBounds.at(index);
     graphics.HandleSidePanelClick(tab.x + tab.w / 2.0f, tab.y + tab.h / 2.0f);
+}
+
+void CheckQuestFullRender(TestContext &test, Graphics &graphics)
+{
+    auto *renderer = GraphicsTestAccess::Renderer(graphics);
+    World world(79U);
+    const int playerID = world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+    auto *player = dynamic_cast<Player *>(world.GetEntityByID(playerID));
+    test.Expect(player != nullptr, "Full Quest render has a real World player");
+    if (!player) return;
+    if (graphics.IsSidePanelOpen()) SelectTab(graphics, 1);
+    test.Expect(!graphics.IsSidePanelOpen(), "Full render starts from a collapsed Quest tab");
+
+    const auto tab = graphics.GetSidePanelLayout().tabBounds.at(1);
+    SDL_Event click{};
+    click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    click.button.button = SDL_BUTTON_LEFT;
+    click.button.windowID = SDL_GetWindowID(GraphicsTestAccess::Window(graphics));
+    click.button.clicks = 1;
+    const bool positioned = SDL_RenderCoordinatesToWindow(renderer,
+        tab.x + tab.w / 2.0f, tab.y + tab.h / 2.0f, &click.button.x, &click.button.y);
+    test.Expect(positioned && SDL_PushEvent(&click), "Queue a real Quest tab click");
+    bool running = true;
+    graphics.ProcessEvents(running, &world);
+    test.Expect(graphics.BuildQuestPanelView(*player).visible, "Client dispatch opens the Quests tab");
+
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> target(
+        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
+            SDL_TEXTUREACCESS_TARGET, 1280, 720), SDL_DestroyTexture);
+    test.Expect(target && SDL_SetRenderTarget(renderer, target.get()), "Create a full-frame SDL target");
+    if (!target || SDL_GetRenderTarget(renderer) != target.get()) return;
+
+    const auto draw = [&]
+    {
+        graphics.Render(world.GetMap(), world.GetEntities(), world.GetResources(), world.GetStations(),
+            world.GetGroundItems(), world.GetMeleeCombatFeedbacks(), player->GetPosition().GetX(),
+            player->GetPosition().GetY(), player->GetInventory(), player->GetEquipment(), *player, nullptr);
+        return std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>(
+            SDL_RenderReadPixels(renderer, nullptr), SDL_DestroySurface);
+    };
+    const auto stage = [&](QuestState state, int progress)
+    {
+        return QuestSystem::TryRestore(player->GetQuestJournal(), {
+            {QuestId::GATHERING_BASICS, state, progress},
+            {QuestId::MINING_BASICS, QuestState::AVAILABLE, 0},
+            {QuestId::TRACKS_IN_THE_ASH, QuestState::AVAILABLE, 0},
+            {QuestId::SHIELD_OR_SHELTER, QuestState::AVAILABLE, 0},
+            {QuestId::FANGS_AT_THE_GATE, QuestState::AVAILABLE, 0},
+            {QuestId::HEART_OF_THE_ASH, QuestState::AVAILABLE, 0}});
+    };
+    constexpr Pixel white{255, 255, 255};
+    test.Expect(stage(QuestState::ACTIVE, 6), "Stage active Gathering Basics");
+    const auto active = draw();
+    test.Expect(HasFullText(renderer, active.get(), graphics.BuildQuestPanelView(*player).progressPosition,
+        "Gather normal Logs: 6 / 10", white), "Full render keeps the active progress counter");
+
+    test.Expect(stage(QuestState::READY_TO_COMPLETE, 10), "Stage ready Gathering Basics");
+    const auto ready = draw();
+    const auto view = graphics.BuildQuestPanelView(*player);
+    test.Expect(HasFullText(renderer, ready.get(), view.statePosition,
+        "READY | TUTORIAL | 10 Coins", white), "Full render shows all of the ready quest's reward");
+    test.Expect(HasFullText(renderer, ready.get(), view.progressPosition,
+        "Return to Mara Vale", white), "Ready quest still explains where to claim the reward");
+    QuestPresentationState journal;
+    journal.Synchronize(player->GetQuestJournal());
+    const auto rows = graphics.BuildQuestRowLayout(journal.GetQuests());
+    const auto fangs = std::find_if(rows.begin(), rows.end(), [](const auto &row)
+    {
+        return row.quest.id == QuestId::FANGS_AT_THE_GATE;
+    });
+    test.Expect(fangs != rows.end() && HasFullText(renderer, ready.get(), fangs->statePosition,
+        "AVAILABLE | MAIN | 5 Cooked meat", white), "Full render includes the full Fangs reward name");
+
+    test.Expect(stage(QuestState::COMPLETED, 10), "Stage completed Gathering Basics");
+    const auto completed = draw();
+    constexpr Pixel noticeInk{115, 205, 130};
+    // 32 eight-pixel cells and 12px on each side of the right-aligned box.
+    test.Expect(HasFullText(renderer, completed.get(), {672.0f, 34.0f},
+        "Quest complete: Gathering Basics", noticeInk), "Completion notice paints every glyph inside its panel");
+    bool overflow = false;
+    if (completed)
+        for (int y = 34; y < 42; ++y)
+            for (int x = 940; x < 956; ++x)
+                overflow |= SameColor(ReadPixel(completed.get(), x, y), noticeInk);
+    test.Expect(completed && SameColor(ReadPixel(completed.get(), 939, 22), noticeInk) && !overflow,
+        "Completion notice keeps its right edge and never paints notice text beyond it");
+    SDL_SetRenderTarget(renderer, nullptr);
 }
 }
 
@@ -375,6 +503,7 @@ int main()
                     "Skills, Inventory and Quests render the same runtime panel body");
         if (skillPixels != nullptr) SDL_DestroySurface(skillPixels);
         if (inventoryPixels != nullptr) SDL_DestroySurface(inventoryPixels);
+        CheckQuestFullRender(test, nativeGraphics);
     }
     else
     {
