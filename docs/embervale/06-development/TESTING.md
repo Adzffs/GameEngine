@@ -748,3 +748,51 @@ g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=
 Use a disposable directory; start `probe hold <slot>`, wait for "reserved", then run `probe busy` for each alias and `probe unused` for a different slot. Send q or kill the holder and require `probe unused <slot>` to succeed while its .lock remains. Exercise the sidecars and malformed lock objects above only in that disposable directory; each probe must exit zero. This is genuine native component evidence, not the production PlayerSaveOwnershipTests Python/C++ pair: actual World registration, checkpoint bytes, crash recovery, RecoverCopy, malicious concurrent lock-path replacement, Windows locking, full CMake/CTest and gameplay remain unverified.
 
 The previously published direct Python assertion correction branch `test/persistence-process-checks-under-optimization` at `fc1b9f74e8fded4ab441778f7f58693f05b441df` now has [draft PR #66](https://github.com/Adzffs/GameEngine/pull/66), based on #50; three test-script changes only. Do not count that PR as new runtime behavior or silently incorporate it into the pinned snapshot. Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 14 previously open PRs and issues #52/#53. Burger's #51 remains proposed/excluded. No runtime, CI, spending or milestone changes. Next: native full build and production persistence suites; review #66 before repinning the combined test inventory.
+
+
+### Current combined checkpoint — quest readability and unconditional persistence checks, 17 December 2026 (supersedes earlier build pins)
+
+Roadmap order 1 (QA-002 / REL-002) and order 3 (U1/U2); #52 and #53 remain open. Reconciled the latest existing sibling work, not a new feature implementation. The [synthetic review snapshot](https://github.com/Adzffs/GameEngine/commit/b6178b0cf3dd614e2e95939a50c42fde6fb09d17) has tree `43664280fca4af59f7b528c87757c969309dff3e`, parent `ae61c2b6df9fcb9a89be0d604a9eaf0a7d558583`. Do not merge this synthetic branch.
+
+- #54 advanced from `0e679c00bdd6959c72eadf18905e3fec20800aed` to `1f6e1b57f43fb0a48cb9fe2e52d6cf86261afb56`: two files, seven unified-diff hunks (four Graphics.cpp, three QuestGraphicsTests.cpp). Each hunk had exactly one matching old context, reproduced the full fetched new sibling text when applied to the old sibling, then matched exactly once in the previous combined candidate. The combined Graphics.cpp preserves the already-reconciled #56 changes; the test file equals the #54 head. The changes aim to keep quest reward labels and completion notices readable, with a full-frame SDL test for the actual Quest tab dispatch and glyph rendering.
+- #66 at `fc1b9f74e8fded4ab441778f7f58693f05b441df`: three independent process test scripts; the previous combined blob and mode matched the #50 base for each, so replaced exactly with #66's blobs. No runtime persistence change. Previous stand-in process evidence is not new execution.
+
+The non-truncated recursive tree comparison found exactly five changed leaves and 1,212 unchanged leaves (1,217 total). Published branch ref and tree read back; GitHub compare confirms 207 additions and 32 deletions across these five paths.
+
+| Path | New combined Git blob |
+|---|---|
+| `src/Graphics/Graphics.cpp` | `43c9e94b87d860aa1633bae1c503c9b8ac9d2c77` |
+| `tests/QuestGraphicsTests.cpp` | `07f2b596c1ecd7857af23ffa1794c93089b321b8` |
+| `tests/PlayerAutosaveInterruptionTests.py` | `9fa20a46a6c8335735ac56b87a96bf26d8042cfb` |
+| `tests/PlayerSaveCrashTests.py` | `73d5dddf481d64fa086df0700b84a8e8f9677a39` |
+| `tests/PlayerSaveOwnershipTests.py` | `4fe7c46ab84728dd1e9e17e395da61aead2f415d` |
+
+Single-checkout route (from parent of integration-tool checkout, then run the last command from the tool checkout):
+```sh
+git clone --branch review/river-crossing-combined-2026-12-14 https://github.com/Adzffs/GameEngine.git embervale-review-quest-persistence
+git -C embervale-review-quest-persistence checkout --detach b6178b0cf3dd614e2e95939a50c42fde6fb09d17
+python tools/run_headless_review.py ../embervale-review-quest-persistence ../embervale-headless-evidence-quest-persistence b6178b0cf3dd614e2e95939a50c42fde6fb09d17 43664280fca4af59f7b528c87757c969309dff3e --jobs 2
+```
+
+For the genuine Git merge route, from the integration-tool checkout:
+```sh
+git fetch origin refs/pull/50/head refs/pull/58/head refs/pull/57/head refs/pull/55/head refs/pull/59/head refs/pull/60/head refs/pull/54/head refs/pull/65/head refs/pull/62/head refs/pull/63/head refs/pull/64/head refs/pull/66/head
+python tools/prepare_integration.py . ../embervale-combined-review-quest-persistence \
+  aad4cfaa9417199308292e3c44545c8e47769544 \
+  fb6a6e04d6634719c954af90756c137438b482fd \
+  fb19d1c1ca68fc306ff929cdb4b914f42a22f63f \
+  0c2c0c2fc54b76dc69acfe414c3c1c8401b672fd \
+  f7b75248c14c0abefc29a3504746df63f41598a5 \
+  8aa821fb0f926c5097052205ea2aa1384a531e92 \
+  1f6e1b57f43fb0a48cb9fe2e52d6cf86261afb56 \
+  33bc0f2186734ca2b4d03d1aad0fa9f19717adea \
+  51f8df44050d099aa1b8158bccc3d1d7fa25d33d \
+  e79b8065438286c3ca76d96b2c5f5ebc241ac17c \
+  a406722b30aabcb839447fce3f51280beffef91c \
+  fc1b9f74e8fded4ab441778f7f58693f05b441df \
+  --expected-tree 43664280fca4af59f7b528c87757c969309dff3e
+```
+
+#65 descends from #56; the latter is not a separate pin. Do not override a native conflict or mismatch. Native `git ls-remote` retried and failed DNS resolution (Git 2.47.3, CMake 3.31.6 available). No new native C++ compilation or production regression execution; SDL full-render behavior, actual save recovery, Windows and both starter routes remain unverified. Run the complete headless gate, then QuestGraphicsTests in an SDL build, the full client/graphics inventory and a fresh Windows package. Verify text clipping and overlapping notices at real display scale; a successful headless runner does not cover that. Prior component results remain historical.
+
+Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 15 open PRs, two open issues and the current sibling recursive trees. Burger's #51 `edb6d83` is unchanged, excluded and remains proposed lore. No new feature work, no roadmap status closure, no CI change, no spending or deployment. Master and source sibling branches untouched. Next: full native integrated acceptance rather than another source-only expansion.
