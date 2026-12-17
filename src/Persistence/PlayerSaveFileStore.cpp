@@ -570,7 +570,20 @@ bool PlayerSaveFileStore::FinishLoad(const std::filesystem::path &target, Player
     if (!selected.IsSuccess()) return false;
     const auto backup = Sidecar(target, ".bak");
     const auto temporary = Sidecar(target, ".tmp");
-    if (!selected.FromBackup() && Missing(backup) && Missing(temporary)) return true;
+    // World stages reconstruction between Select and FinishLoad. Recheck the
+    // selected bytes even when no transaction sidecars exist. A changed backup
+    // must not be promoted merely because it was valid during selection.
+    if (selected.FromBackup())
+    {
+        const auto check = Inspect(backup);
+        if (!check.IsSuccess() || check.SourceBytes() != selected.SourceBytes())
+        {
+            selected.SetFailure();
+            selected.AddIssue(PlayerSaveFileIssueSeverity::ERROR, PlayerSaveFileIssueCode::SAVE_CONFLICT,
+                              backup, {}, "Selected backup changed before recovery. All candidates retained.");
+            return false;
+        }
+    }
     std::error_code error;
     if (selected.FromBackup() &&
         !std::filesystem::copy_file(backup, target, std::filesystem::copy_options::none, error))
@@ -584,7 +597,9 @@ bool PlayerSaveFileStore::FinishLoad(const std::filesystem::path &target, Player
     if (!check.IsSuccess() || check.SourceBytes() != selected.SourceBytes())
     {
         selected.SetFailure();
-        selected.AddIssue(PlayerSaveFileIssueSeverity::ERROR, PlayerSaveFileIssueCode::RECOVERY_BACKUP_RESTORE_FAILED,
+        selected.AddIssue(PlayerSaveFileIssueSeverity::ERROR,
+                          selected.FromBackup() ? PlayerSaveFileIssueCode::RECOVERY_BACKUP_RESTORE_FAILED
+                                                : PlayerSaveFileIssueCode::SAVE_CONFLICT,
                           target, {}, "Primary verification failed. All recovery candidates retained.");
         return false;
     }
