@@ -522,3 +522,39 @@ Negative controls: from #50 base `aad4cfaa9417199308292e3c44545c8e47769544`, rec
 Scope: two existing regression binaries compiled and executed independently, not CMake/CTest registration, not a full engine link, not the starter journey, not multiplayer or Windows acceptance. Do not count these as a successful headless acceptance receipt. The remaining required suites and native integration are still outstanding. Prioritize further dependency-closed native checks while checkout is blocked; retain the full pinned build as the acceptance gate.
 
 Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, thirteen open PRs and issues #52/#53. No sibling head changed since the latest combined checkpoint; #51 remains proposed lore and is excluded. QA-002, REL-002, GAME-004/005 and the combined acceptance gate remain open. This is verification evidence for existing #62 work, not new gameplay implementation. No CI changes.
+
+### 17 December — isolated native stat and status-effect verification
+
+Continued QA-002 / ENG-005 against the unchanged [combined runtime pin 601e460](https://github.com/Adzffs/GameEngine/commit/601e460de3139b3d9a678e2089771608c1d3ee72) (tree `518f4f128e0fda4091c2bdded779fa48b976f16f`). Native `git ls-remote` again failed DNS. Reconstructed the existing #62 production test and its dependency closure in a disposable Linux directory; all twelve source blobs matched the pinned repository before execution.
+
+| File | Verified Git blob |
+|---|---|
+| `src/Stats/StatBlock.cpp` | `8d9ccb96a576e8972cce87d7048709e1506daf61` |
+| `src/Stats/StatBlock.h` | `455ffc397a3b85a9c836d32ddabb40883c879da3` |
+| `src/Stats/StatType.h` | `5540cdae51257dc4a26b9486db38c58dea7c0f78` |
+| `src/StatusEffect/ActiveStatusEffect.h` | `45e661bf1f73c974cb56fb701fc9aced7e6f322d` |
+| `src/StatusEffect/StatusEffectDefinition.h` | `e5cbcb08908f172b13126353cf4e59a58f843a45` |
+| `src/StatusEffect/StatusEffectModifiers.h` | `ea24d98aea5a8f9b6f5a13a216a7becf1368383b` |
+| `src/StatusEffect/StatusEffectType.h` | `f9f66db74c66f82c88c5a022baed27b44d15ee4f` |
+| `src/StatusEffect/StatusEffectManager.cpp` | `91ad92c518d5ec0f57e6014764e661b12d313545` |
+| `src/StatusEffect/StatusEffectManager.h` | `fec50c9c1f5371e927b0865c8664538b7b10ee7d` |
+| `src/StatusEffect/StatusEffectValidation.cpp` | `6315cc8ea6bac7ebdcbc9dbd43c5e651445e95d4` |
+| `src/StatusEffect/StatusEffectValidation.h` | `4ffd1ac8abc9c7fedb28240aa4b2851828309be2` |
+| `tests/StatIntegerLimitsTests.cpp` | `6b5804f12fadbdc7fcf5473b95f6b6323dcc892e` |
+
+GCC 14.2.0, C++20, warnings as errors, fatal UBSan ([GCC instrumentation reference](https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html)). From the disposable source root:
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc tests/StatIntegerLimitsTests.cpp src/Stats/StatBlock.cpp src/StatusEffect/StatusEffectManager.cpp src/StatusEffect/StatusEffectValidation.cpp -o /tmp/embervale-stat-checks
+/tmp/embervale-stat-checks stats
+/tmp/embervale-stat-checks effects
+/tmp/embervale-stat-checks
+```
+
+All three executions exited zero: **149 stat assertions**, **6,750 effect assertions**, and **6,899 assertions in the combined invocation** (same checks, not additional coverage). Effect tests cover 125 value triples × six insertion orders, with wide sums, final saturation, refresh without duplication and expiry. No game implementations were substituted in the positive runs.
+
+Negative controls against #50 `aad4cfaa9417199308292e3c44545c8e47769544`:
+- Substitute the exact old StatBlock.cpp (verified blob `f0a6ccfea77ef8a727d62cc613f3ab266defe814`) in the same build and run stats only: fatal signed overflow at INT_MIN + INT_MIN, exit 1.
+- Reconstruct the old manager source/header (verified blobs `2583494817e13576b21b24d1fefa69237f169e5b` and `6bdd020c6424fa84f74b4103d4f0f86e23ea5684`). A separate disposable common-API probe applies three different valid effect types with accuracy values INT_MAX, INT_MAX, -INT_MAX, in orders (a,b,c) and (a,c,b), and checks both combined accuracy results equal INT_MAX. The old manager returns 0 and INT_MAX (exit 1); the current manager returns INT_MAX and INT_MAX (exit 0). The probe is not a new committed test; the existing production fixture already tests all six orders. The old API lacks the wide getter, so the full current effect fixture was not run against the old manager.
+
+Reviewed current master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions (section 16), all 13 open PRs and #52/#53. Sibling heads unchanged, including Burger's proposed lore #51 (`edb6d83`); excluded from runtime. This increment records actual component execution for #62 without changing its implementation or duplicating its fixtures. It does not prove Player-derived stats, world combat, equipment aggregation, inventory, persistence, full CMake/CTest registration or Windows acceptance. QA-002, REL-002, C1 and GAME-004/005 remain open. Next: dependency-closed equipment or inventory verification, then the full pinned acceptance run; no CI, canon, runtime, or roadmap gate changes.
