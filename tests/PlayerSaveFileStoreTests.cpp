@@ -544,5 +544,44 @@ int main()
     test.Expect(reopened.IsSuccess() && reopened.GetSaveData() &&
                 SameSave(*reopened.GetSaveData(), progress), "second reopen does not reset recovered progress");
 
+    // World reconstructs a staged player between Select and FinishLoad.
+    // Sequential external changes must not publish a stale character or
+    // promote different backup bytes, even with no transaction sidecars.
+    for (int scenario = 0; scenario < 7; ++scenario)
+    {
+        const auto stagedTarget = root / ("staged-" + std::to_string(scenario) + ".save");
+        const auto stagedBackup = std::filesystem::path(stagedTarget.string() + ".bak");
+        const auto stagedTemp = std::filesystem::path(stagedTarget.string() + ".tmp");
+        const bool fromBackup = scenario >= 4;
+        WriteBytes(fromBackup ? stagedBackup : stagedTarget, canonical);
+        auto selected = PlayerSaveFileStore::Select(stagedTarget);
+        test.Expect(selected.IsSuccess() && selected.FromBackup() == fromBackup,
+                    "staged selection succeeds from expected candidate");
+        if (!selected.IsSuccess()) continue;
+        if (scenario == 1 || scenario == 3) WriteBytes(stagedTarget, replacementText);
+        if (scenario == 2) std::filesystem::remove(stagedTarget);
+        if (scenario == 3) WriteBytes(stagedTemp, "pending external evidence");
+        if (scenario == 5) WriteBytes(stagedBackup, replacementText);
+        if (scenario == 6) std::filesystem::remove(stagedBackup);
+
+        const bool expectSuccess = scenario == 0 || scenario == 4;
+        test.Expect(PlayerSaveFileStore::FinishLoad(stagedTarget, selected) == expectSuccess,
+                    "staged finish accepts only unchanged candidate");
+        test.Expect(selected.IsSuccess() == expectSuccess, "staged result matches finish status");
+        if (!expectSuccess)
+            test.Expect(selected.Contains(PlayerSaveFileIssueCode::SAVE_CONFLICT),
+                        "stale staged candidate reports save conflict");
+        if (scenario == 1 || scenario == 3)
+            test.ExpectEqual(ReadBytes(stagedTarget), replacementText, "external primary remains unchanged");
+        if (scenario == 2 || scenario == 5 || scenario == 6)
+            test.Expect(!std::filesystem::exists(stagedTarget), "stale candidate does not create a primary");
+        if (scenario == 3)
+            test.ExpectEqual(ReadBytes(stagedTemp), std::string("pending external evidence"), "pending evidence retained");
+        if (scenario == 5)
+            test.ExpectEqual(ReadBytes(stagedBackup), replacementText, "external backup remains unchanged");
+        if (expectSuccess)
+            test.ExpectEqual(ReadBytes(stagedTarget), canonical, "unchanged candidate retains committed bytes");
+    }
+
     return test.Finish();
 }
