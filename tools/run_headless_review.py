@@ -15,6 +15,8 @@ REQUIRED_TESTS = {
     'StarterTutorialCheckpointTests',
     'PlayerSaveFileStoreTests', 'WorldPlayerPersistenceTests',
     'WorldPlayerPersistenceLifecycleTests', 'PlayerAutosaveTests',
+    'PlayerSaveStateTests', 'PlayerSaveCrashTests',
+    'PlayerSaveOwnershipTests', 'PlayerAutosaveInterruptionTests',
     'StarterJourneyReplayCliTests', 'StarterWorldVisualBridgeIntegration',
     'ProgressionIntegerLimitsTests', 'StatIntegerLimitsTests',
     'EquipmentIntegerLimitsTests', 'CombatStyleIntegerLimitsTests',
