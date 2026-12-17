@@ -656,3 +656,30 @@ python tools/run_headless_review.py ../embervale-review-v14 ../embervale-headles
 For the native merge route use the 16 December sibling-test compatibility command with #56 `fde8741879932933284a9403d1c35cf40c836c40`, a fresh destination and `--expected-tree 7fa409de96b4b9ad90e0c608c5e23967b1ed2ead`; other pins unchanged. Do not merge the synthetic review branch. After building, run `ctest --test-dir <build> -R '^PlayerSaveFileStoreTests$' --output-on-failure` and the full acceptance runner. The standalone helper result is not a substitute.
 
 Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, thirteen open PRs and two open issues. Checked all eleven sibling changed-path lists for overlap with this test and the save-store implementation; none touched the test beyond the #50 baseline. Burger's #51 remains separate and untouched. No milestone, save schema, runtime, CI, lore, spending or deployment change. Next: compile and execute the production persistence suites, then the full starter routes and Windows package.
+
+
+### Current combined checkpoint — staged-save revalidation, 17 December 2026 (supersedes earlier build pins)
+
+Roadmap order 1 (QA-002 / REL-002, S1–S3). Include the unmerged [#65 draft](https://github.com/Adzffs/GameEngine/pull/65) in the **synthetic review candidate only** so the next native run exercises the proposed save revalidation together with the v14 comparator and starter encounter. #65 remains stacked on #56; neither PR is merged or approved by this action. The current review snapshot is [ae61c2b](https://github.com/Adzffs/GameEngine/commit/ae61c2b6df9fcb9a89be0d604a9eaf0a7d558583), tree `04f0b5da98065e8260687932621318eff4eac60c`, parent `da740f14d41131b7ebf6eb1a47a371062427d674`.
+
+Compared the complete non-truncated recursive trees of #56 `fde8741879932933284a9403d1c35cf40c836c40`, #65 `33bc0f2186734ca2b4d03d1aad0fa9f19717adea`, and the previous combined checkpoint. Each of the three changed paths had an identical base blob and mode in #56 and the previous combined tree. Replaced only those entries, then fetched the new recursive tree and verified exactly 3 changed entries and 1,214 unchanged entries (1,217 total non-tree entries). No manual conflict resolution or unrelated file replacement.
+
+| Path | #65 and new candidate blob |
+|---|---|
+| `src/Persistence/PlayerSaveFileStore.cpp` | `c82eaf42662cc6c93effa90e32ee43321582f530` |
+| `tests/PlayerSaveFileStoreTests.cpp` | `a943b09af19f0e8a63755a186458f7b4b2473913` |
+| `docs/embervale/06-development/PLAYER_SAVE_SAFETY_2026-12-11.md` | `b3818b38c3ed5ad4b488214305873a8fb87d3d56` |
+
+Source review of the #65 patch confirms that a selected backup is checked before copying and that the primary is inspected even without transaction sidecars. The seven new production scenarios are preserved verbatim. The earlier isolated 23/23 result is inherited evidence, not a new execution. Native `git ls-remote https://github.com/Adzffs/GameEngine.git HEAD` failed DNS again on this run (GCC 14.2.0 available); no full compilation or production tests executed. This tree substitution is not an actual Git three-way merge or a concurrency/durability guarantee. A genuine clean merge must match the expected tree; see [Git merge-tree documentation](https://git-scm.com/docs/git-merge-tree/2.38.0).
+
+From the integration-tool checkout, use fresh sibling directories:
+
+```sh
+git clone --branch review/river-crossing-combined-2026-12-14 https://github.com/Adzffs/GameEngine.git embervale-review-staged-save
+git -C embervale-review-staged-save checkout --detach ae61c2b6df9fcb9a89be0d604a9eaf0a7d558583
+python tools/run_headless_review.py ../embervale-review-staged-save ../embervale-headless-evidence-staged-save ae61c2b6df9fcb9a89be0d604a9eaf0a7d558583 04f0b5da98065e8260687932621318eff4eac60c --jobs 2
+```
+
+Run the clone and checkout commands from the parent of the integration-tool checkout (or adjust paths); run the Python command from the tool checkout. For the native merge route, use the prior 16 December sibling-test compatibility command, additionally fetch refs/pull/65/head, replace the #56 pin with its descendant #65 `33bc0f2186734ca2b4d03d1aad0fa9f19717adea`, and use a fresh destination plus `--expected-tree 04f0b5da98065e8260687932621318eff4eac60c`. All other pins stay unchanged. Do not merge the synthetic branch.
+
+Acceptance: execute PlayerSaveFileStoreTests, WorldPlayerPersistenceTests, WorldPlayerPersistenceLifecycleTests and PlayerAutosaveTests, then the complete headless suite and both starter routes. Verify the Windows clean package separately. Review #65 into #56 only after evidence is available; refresh pins if either branch moves. No roadmap status advanced. Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, fourteen open PRs and two issues (#52/#53). Burger's #51 `edb6d83` remains proposed and excluded. No changes to master, sibling branches, CI, schema, lore or spending.
