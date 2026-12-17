@@ -81,11 +81,14 @@ def review(source, output, commit, tree, jobs):
 
     def run(name, command):
         log = output / (name + '.log')
+        # Python process-level regressions use assert; never inherit optimization.
+        env = {**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}
+        env.pop('PYTHONOPTIMIZE', None)
         with log.open('wb') as stream:
             try:
                 code = subprocess.run(command, cwd=source, stdout=stream,
                                       stderr=subprocess.STDOUT, check=False,
-                                      env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}).returncode
+                                      env=env).returncode
             except OSError as exc:
                 stream.write(str(exc).encode('utf-8', errors='replace'))
                 code = 127
