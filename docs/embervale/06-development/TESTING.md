@@ -599,3 +599,40 @@ Negative control: independently reconstruct the exact #50 implementation of Inve
 Reference: [std::span](https://en.cppreference.com/cpp/container/span) describes contiguous storage; the existing overlap guard compares actual slot addresses instead of using relational comparisons on unrelated arrays. The component checks establish item conservation for the exercised transaction paths, not all world/trade/network actions.
 
 Reviewed default master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap work orders, all 13 open PRs and #52/#53. Runtime sibling heads match the current pins; Burger's #51 remains proposed lore and excluded. Recorded evidence on the existing dedicated #61 integration branch rather than duplicating #63. No full CMake/CTest registration, World/Player inventory integration, persistence, equipment aggregate, multiplayer, Windows or gameplay acceptance is established. QA-002, REL-002 and #52/#53 remain open. Next: isolated equipment aggregation or persistence where feasible; full pinned acceptance still required. No runtime, CI, canon or roadmap gate changes.
+
+### 17 December — isolated native equipment aggregation verification
+
+Continued roadmap order 1 / QA-002 and [#62](https://github.com/Adzffs/GameEngine/pull/62). The combined runtime branch still points to [601e460](https://github.com/Adzffs/GameEngine/commit/601e460de3139b3d9a678e2089771608c1d3ee72), tree `518f4f128e0fda4091c2bdded779fa48b976f16f`. Native GitHub checkout and direct API DNS failed again. Reconstructed the existing production EquipmentIntegerLimitsTests and its dependency closure through GitHub file reads in a disposable Linux directory; independently checked every Git blob hash before compilation.
+
+| File | Verified Git blob |
+|---|---|
+| `src/Equipment/Equipment.cpp` | `ed9f8f651ecbe7c0b0806d1708193ea684bce2d3` |
+| `src/Equipment/Equipment.h` | `65c6464e6e1ea51da6b71d40d8ecac5c69d83ae6` |
+| `src/Equipment/EquipmentSlotType.h` | `eac0bc61f11ecb3faa32f0a88c9bfa521b729006` |
+| `src/Inventory/ItemType.h` | `c8d31a7aa86a7eef3168d9983cd945209af9239c` |
+| `src/Item/FoodDefinition.h` | `7846247f133a70e532c5bdfce71384cea9a0f801` |
+| `src/Item/ItemDatabase.h` | `662c349638e551f6910b5df50a22a67e8fd62bdf` |
+| `src/Item/ItemDefinition.cpp` | `7f30f7e4986c7f011c89c28690b27acb085f71d4` |
+| `src/Item/ItemDefinition.h` | `55162bb928305e91431ffe2ffd089842722be9d6` |
+| `src/Item/ToolType.h` | `9d26c26825ec8caf845f655a20940ffbc40d0f07` |
+| `src/Requirement/Requirement.h` | `37aeef140be4ede9a18cf8b526fb89077aab6db2` |
+| `src/Skills/SkillType.h` | `70e2e2c3f19673cd3773097c7db41ad10e719ab5` |
+| `src/Stats/StatBlock.cpp` | `8d9ccb96a576e8972cce87d7048709e1506daf61` |
+| `src/Stats/StatBlock.h` | `455ffc397a3b85a9c836d32ddabb40883c879da3` |
+| `src/Stats/StatType.h` | `5540cdae51257dc4a26b9486db38c58dea7c0f78` |
+| `tests/EquipmentIntegerLimitsTests.cpp` | `c550637e9650ad32f0c86e4c948cda025545dbdc` |
+
+GCC 14.2.0, C++20, warnings as errors, fatal UBSan ([instrumentation reference](https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html)). From the isolated source root:
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=undefined -fno-sanitize-recover=all -g -Isrc tests/EquipmentIntegerLimitsTests.cpp src/Equipment/Equipment.cpp src/Stats/StatBlock.cpp src/Item/ItemDefinition.cpp -o /tmp/embervale-equipment-check
+/tmp/embervale-equipment-check
+```
+
+Exit 0: `7776 equipment configurations passed`. Exhausts six choices (empty or one of five synthetic items) for each of five slots; all four stat categories checked against wide reference sums and final clamped values. Production Equipment, StatBlock and ItemDefinition are linked; the original fixture intentionally substitutes only ItemDatabase::Get for extreme values, so this does not validate the authored item catalogue or Player equipment eligibility.
+
+Negative control: reconstruct exact #50 Equipment.cpp and Equipment.h (baseline `aad4cfaa9417199308292e3c44545c8e47769544`, blobs `ee1b689d1ded81f8525f04fb780a8f0573b225b3` and `9be66bda3901d9025351138c28f8fae5e4bfebd7`). Keep current StatBlock and other dependencies to isolate aggregation rather than earlier addition overflow. Make a disposable copy of the fixture omitting only the line `Check(equipment.GetWideStatBonuses() == expected);` because the old header lacks this API. Compile using the same flags against current and historical equipment sources/headers (use matching include root). Current passes all 7,776 configurations; historical exits 1 with `Equipment aggregation mismatch`.
+
+Separate common-API probe using the fixture's synthetic catalogue: equip three items into slots 0–2, using order (WOODEN_SHIELD, WOODEN_SHIELD, BRONZE_AXE) then (WOODEN_SHIELD, BRONZE_AXE, WOODEN_SHIELD), on fresh Equipment instances. Their synthetic accuracy bonuses are INT_MAX, INT_MAX and INT_MIN. Print GetTotalStatBonuses().Get(StatType::ATTACK_ACCURACY). Current returns 2147483646 in both orders; old returns -1 and 2147483646 despite current saturating StatBlock. This demonstrates premature intermediate clamping, not actual gameplay stat values or an additional runtime defect. The existing fixture covers this boundary; no duplicate fixture or change to production behavior needed.
+
+Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 13 open PRs and two open issues (#52/#53). Runtime sibling heads and combined pin unchanged, Burger's #51 `edb6d83` remains excluded and non-canon. Evidence recorded on existing #61 dedicated integration branch. No full CMake/CTest, Player derived-stat composition, equipment eligibility/unequip, save/reload, gameplay, Windows or multiplayer acceptance established. QA-002, REL-002 and #52/#53 remain open. Next: isolated native save codec/store verification where possible, then full pinned acceptance. No runtime, CI, canon or roadmap gate changes.
