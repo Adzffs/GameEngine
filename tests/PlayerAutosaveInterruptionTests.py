@@ -29,10 +29,13 @@ with tempfile.TemporaryDirectory(prefix="embervale-autosave-interruption-") as t
             raise AssertionError("Child did not publish the periodic checkpoint: " + "".join(lines))
         child.kill()
         child.wait(timeout=10)
-        assert child.returncode != 0, "Child must terminate without controlled shutdown"
+        if not (child.returncode != 0):
+            raise AssertionError("Child must terminate without controlled shutdown")
         subprocess.run([executable, "--verify-checkpoint", str(save)], check=True, timeout=10)
-        assert not pathlib.Path(str(save) + ".tmp").exists(), "Checkpoint left a temp sidecar"
-        assert not pathlib.Path(str(save) + ".bak").exists(), "Checkpoint left a backup sidecar"
+        if not (not pathlib.Path(str(save) + ".tmp").exists()):
+            raise AssertionError("Checkpoint left a temp sidecar")
+        if not (not pathlib.Path(str(save) + ".bak").exists()):
+            raise AssertionError("Checkpoint left a backup sidecar")
     finally:
         if child.poll() is None:
             child.kill()

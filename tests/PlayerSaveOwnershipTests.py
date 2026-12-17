@@ -19,8 +19,10 @@ with tempfile.TemporaryDirectory(prefix="embervale owner ") as folder:
         owner = subprocess.Popen([probe, "hold", str(slot)], stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, text=True, cwd=root)
         try:
-            assert owner.stdout.readline().strip() == "reserved"
-            assert not slot.exists()
+            if not (owner.stdout.readline().strip() == "reserved"):
+                raise AssertionError("owner.stdout.readline().strip() == \"reserved\"")
+            if not (not slot.exists()):
+                raise AssertionError("not slot.exists()")
             run("busy", slot.relative_to(root), root)
             run("busy", slot.parent / ".." / slot.parent.name / slot.name, root)
             if os.name == "nt":
@@ -33,20 +35,24 @@ with tempfile.TemporaryDirectory(prefix="embervale owner ") as folder:
             else:
                 owner.stdin.write("s")
                 owner.stdin.flush()
-                assert owner.stdout.readline().strip() == "checkpoint"
+                if not (owner.stdout.readline().strip() == "checkpoint"):
+                    raise AssertionError("owner.stdout.readline().strip() == \"checkpoint\"")
                 before = slot.read_bytes()
                 sibling = Path(str(slot) + ".tmp")
                 sibling.write_bytes(b"evidence")
                 run("busy", slot, root)
-                assert sibling.read_bytes() == b"evidence" and slot.read_bytes() == before
+                if not (sibling.read_bytes() == b"evidence" and slot.read_bytes() == before):
+                    raise AssertionError("sibling.read_bytes() == b\"evidence\" and slot.read_bytes() == before")
                 sibling.unlink()
                 if mode == "kill":
                     owner.kill()
                 else:
                     owner.stdin.write("q")
                     owner.stdin.flush()
-                assert (owner.wait(timeout=8) == 0) == (mode == "clean")
-                assert slot.read_bytes() == before
+                if not ((owner.wait(timeout=8) == 0) == (mode == "clean")):
+                    raise AssertionError("(owner.wait(timeout=8) == 0) == (mode == \"clean\")")
+                if not (slot.read_bytes() == before):
+                    raise AssertionError("slot.read_bytes() == before")
             run("verify", slot, root)
             run("verify", slot, root)
         finally:

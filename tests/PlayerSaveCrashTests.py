@@ -7,7 +7,8 @@ import tempfile
 
 def run(action, slot, expected=0):
     result = subprocess.run([sys.argv[1], action, str(slot)], timeout=8)
-    assert result.returncode == expected, (action, slot, result.returncode, expected)
+    if not (result.returncode == expected):
+        raise AssertionError((action, slot, result.returncode, expected))
 
 
 with tempfile.TemporaryDirectory(prefix="embervale interruption ") as folder:
@@ -17,7 +18,8 @@ with tempfile.TemporaryDirectory(prefix="embervale interruption ") as folder:
     one = seed.read_bytes()
     run("save", seed)
     two = seed.read_bytes()
-    assert one != two
+    if not (one != two):
+        raise AssertionError("one != two")
     for existing in (False, True):
         for phase in ("partial", "closed", "backup", "promoted", "cleanup"):
             if phase == "backup" and not existing:
@@ -33,22 +35,30 @@ with tempfile.TemporaryDirectory(prefix="embervale interruption ") as folder:
             interrupted = temp.read_bytes() if temp.exists() else None
             if phase == "partial":
                 candidate = two if existing else one
-                assert interrupted == candidate[:len(candidate) // 2]
+                if not (interrupted == candidate[:len(candidate) // 2]):
+                    raise AssertionError("interrupted == candidate[:len(candidate) // 2]")
             if phase in ("closed", "backup"):
-                assert interrupted == (two if existing else one)
+                if not (interrupted == (two if existing else one)):
+                    raise AssertionError("interrupted == (two if existing else one)")
             if phase == "backup":
-                assert backup.read_bytes() == one and not slot.exists()
+                if not (backup.read_bytes() == one and not slot.exists()):
+                    raise AssertionError("backup.read_bytes() == one and not slot.exists()")
             if committed and existing:
-                assert backup.read_bytes() == one and slot.read_bytes() == two
+                if not (backup.read_bytes() == one and slot.read_bytes() == two):
+                    raise AssertionError("backup.read_bytes() == one and slot.read_bytes() == two")
             for _ in range(2):
                 if expected is None:
                     run("blocked", slot)
-                    assert not slot.exists() and temp.read_bytes() == interrupted
+                    if not (not slot.exists() and temp.read_bytes() == interrupted):
+                        raise AssertionError("not slot.exists() and temp.read_bytes() == interrupted")
                 else:
                     run("two" if expected == two else "one", slot)
-                    assert slot.read_bytes() == expected
+                    if not (slot.read_bytes() == expected):
+                        raise AssertionError("slot.read_bytes() == expected")
                     if interrupted:
-                        assert Path(str(temp) + ".retained").read_bytes() == interrupted
+                        if not (Path(str(temp) + ".retained").read_bytes() == interrupted):
+                            raise AssertionError("Path(str(temp) + \".retained\").read_bytes() == interrupted")
                     if committed and existing:
-                        assert Path(str(backup) + ".retained").read_bytes() == one
+                        if not (Path(str(backup) + ".retained").read_bytes() == one):
+                            raise AssertionError("Path(str(backup) + \".retained\").read_bytes() == one")
 print("PASS: nine abrupt exits, two independent reopens each, byte-exact committed and retained files")
