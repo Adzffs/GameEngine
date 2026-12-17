@@ -558,3 +558,44 @@ Negative controls against #50 `aad4cfaa9417199308292e3c44545c8e47769544`:
 - Reconstruct the old manager source/header (verified blobs `2583494817e13576b21b24d1fefa69237f169e5b` and `6bdd020c6424fa84f74b4103d4f0f86e23ea5684`). A separate disposable common-API probe applies three different valid effect types with accuracy values INT_MAX, INT_MAX, -INT_MAX, in orders (a,b,c) and (a,c,b), and checks both combined accuracy results equal INT_MAX. The old manager returns 0 and INT_MAX (exit 1); the current manager returns INT_MAX and INT_MAX (exit 0). The probe is not a new committed test; the existing production fixture already tests all six orders. The old API lacks the wide getter, so the full current effect fixture was not run against the old manager.
 
 Reviewed current master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions (section 16), all 13 open PRs and #52/#53. Sibling heads unchanged, including Burger's proposed lore #51 (`edb6d83`); excluded from runtime. This increment records actual component execution for #62 without changing its implementation or duplicating its fixtures. It does not prove Player-derived stats, world combat, equipment aggregation, inventory, persistence, full CMake/CTest registration or Windows acceptance. QA-002, REL-002, C1 and GAME-004/005 remain open. Next: dependency-closed equipment or inventory verification, then the full pinned acceptance run; no CI, canon, runtime, or roadmap gate changes.
+
+### 17 December — isolated native inventory transaction verification
+
+Continued roadmap order 1 / QA-002 and [#63](https://github.com/Adzffs/GameEngine/pull/63) using the unchanged combined runtime commit [601e460](https://github.com/Adzffs/GameEngine/commit/601e460de3139b3d9a678e2089771608c1d3ee72), tree `518f4f128e0fda4091c2bdded779fa48b976f16f`. Native GitHub checkout still failed DNS. Reconstructed the production InventoryStackOperationsTests dependency closure through the repository contents API in a disposable directory, then independently computed the Git SHA-1 blob identity of every file. All 19 matched the pinned source. No catalogue or gameplay implementations were substituted.
+
+| File | Verified Git blob |
+|---|---|
+| `tests/InventoryStackOperationsTests.cpp` | `3385b89632c3d06b5eefe45ec3604bcb84da534a` |
+| `tests/TestSupport.h` | `88deb89ef6d93620021578877653793f7b5aca9e` |
+| `src/Inventory/InventoryStackOperations.cpp` | `b9daf546944cccd6731ca6152f3978cd49cf8a4b` |
+| `src/Inventory/InventoryStackOperations.h` | `3c11a3eeaf9239ce0184378242d7a4beae65fff9` |
+| `src/Inventory/InventorySlot.cpp` | `730679d5f0c56bd1825afd5440cf01aa5c589dc4` |
+| `src/Inventory/InventorySlot.h` | `8aeb0a30f22ab032d909d2ca1d4d20eaa179e63b` |
+| `src/Inventory/ItemType.h` | `c8d31a7aa86a7eef3168d9983cd945209af9239c` |
+| `src/Item/ItemDatabase.cpp` | `f03cae0ccdb15ef90491f509aea0f09d2c9ee0ca` |
+| `src/Item/ItemDatabase.h` | `662c349638e551f6910b5df50a22a67e8fd62bdf` |
+| `src/Item/ItemDefinition.cpp` | `7f30f7e4986c7f011c89c28690b27acb085f71d4` |
+| `src/Item/ItemDefinition.h` | `55162bb928305e91431ffe2ffd089842722be9d6` |
+| `src/Item/ToolType.h` | `9d26c26825ec8caf845f655a20940ffbc40d0f07` |
+| `src/Item/FoodDefinition.h` | `7846247f133a70e532c5bdfce71384cea9a0f801` |
+| `src/Equipment/EquipmentSlotType.h` | `eac0bc61f11ecb3faa32f0a88c9bfa521b729006` |
+| `src/Skills/SkillType.h` | `70e2e2c3f19673cd3773097c7db41ad10e719ab5` |
+| `src/Stats/StatBlock.h` | `455ffc397a3b85a9c836d32ddabb40883c879da3` |
+| `src/Stats/StatType.h` | `5540cdae51257dc4a26b9486db38c58dea7c0f78` |
+| `src/Stats/StatBlock.cpp` | `8d9ccb96a576e8972cce87d7048709e1506daf61` |
+| `src/Requirement/Requirement.h` | `37aeef140be4ede9a18cf8b526fb89077aab6db2` |
+
+Linux GCC 14.2.0, C++20, warnings as errors, fatal UBSan. From the disposable source root:
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc tests/InventoryStackOperationsTests.cpp src/Inventory/InventoryStackOperations.cpp src/Inventory/InventorySlot.cpp src/Item/ItemDatabase.cpp src/Item/ItemDefinition.cpp src/Stats/StatBlock.cpp -o /tmp/embervale-inventory-check
+/tmp/embervale-inventory-check
+```
+
+Result: exit 0, `[PASS] 2078 assertions`. Includes 1,000 seeded randomized cursor transactions (2,000 assertions: canonical state and conservation per operation), saturation, transfers, overlapping source/destination rejection, cursor alias rejection and valid adjacent subspans. This uses the actual catalogue, not the earlier isolated alias guard model.
+
+Negative control: independently reconstruct the exact #50 implementation of InventoryStackOperations.cpp (baseline commit `aad4cfaa9417199308292e3c44545c8e47769544`, verified blob `492473a574a0e172d91b258c5cf11bf5b4841325`), substitute only that translation unit with `-Isrc/Inventory` added for its header, and repeat the current fixture. Exit 1, 21 of 2,078 assertions failed; some are cascading failures in shared fixture state, not 21 distinct defects. A fresh isolated probe with six empty slots, seven coins in slot 1 and `TryTransfer(all.first(3), 1, all.subspan(1, 3))` independently reproduced the defect: old implementation accepted the transaction and left 14 coins (exit 1); current implementation rejected it and preserved seven coins (exit 0). This directly verifies a duplication regression on real production operations. The existing production fixture already covers the same boundary, so no duplicate fixture or runtime change was introduced.
+
+Reference: [std::span](https://en.cppreference.com/cpp/container/span) describes contiguous storage; the existing overlap guard compares actual slot addresses instead of using relational comparisons on unrelated arrays. The component checks establish item conservation for the exercised transaction paths, not all world/trade/network actions.
+
+Reviewed default master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap work orders, all 13 open PRs and #52/#53. Runtime sibling heads match the current pins; Burger's #51 remains proposed lore and excluded. Recorded evidence on the existing dedicated #61 integration branch rather than duplicating #63. No full CMake/CTest registration, World/Player inventory integration, persistence, equipment aggregate, multiplayer, Windows or gameplay acceptance is established. QA-002, REL-002 and #52/#53 remain open. Next: isolated equipment aggregation or persistence where feasible; full pinned acceptance still required. No runtime, CI, canon or roadmap gate changes.
