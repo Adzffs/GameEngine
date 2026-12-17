@@ -1,11 +1,13 @@
 """Exercise the acceptance runner against disposable Git/CMake repositories."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SPEC = importlib.util.spec_from_file_location('runner', Path(__file__).resolve().parents[1]
@@ -187,6 +189,40 @@ class ReviewTests(unittest.TestCase):
                                self.git('rev-parse', 'HEAD^{tree}'), 1)
         self.assertEqual(result['status'], 'failed')
         self.assertIn('Untracked or ignored', result['error'])
+
+    def test_inherited_optimization_cannot_hide_assertion_failures(self):
+        self.fixture()
+        with (self.source / 'CMakeLists.txt').open('a') as cmake:
+            cmake.write('add_test(NAME PythonAssertionProbe COMMAND "${Python3_EXECUTABLE}" '
+                        '-c "assert False")\n'
+                        'set_tests_properties(PythonAssertionProbe PROPERTIES LABELS headless)\n')
+        (self.source / 'tests/test_fixture.py').write_text(
+            'import unittest\nclass Test(unittest.TestCase):\n def test_assertion(self): assert False\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'Failing Python assertions')
+        with patch.dict(os.environ, {'PYTHONOPTIMIZE': '2'}):
+            result = runner.review(self.source, self.output, self.git('rev-parse', 'HEAD'),
+                                   self.git('rev-parse', 'HEAD^{tree}'), 1)
+            self.assertEqual(os.environ['PYTHONOPTIMIZE'], '2')
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['ctest_nonpassing'], ['PythonAssertionProbe'])
+        codes = {step['name']: step['exit_code'] for step in result['steps']}
+        self.assertNotEqual(codes['ctest'], 0)
+        self.assertNotEqual(codes['python-tests'], 0)
+        self.assertEqual(codes['documentation'], 0)
+
+    def test_full_gate_with_optimization_in_parent(self):
+        self.fixture()
+        (self.source / 'tools/check_documentation.py').write_text(
+            'import sys\nif sys.flags.optimize: raise RuntimeError("optimized")\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'Check interpreter flags')
+        with patch.dict(os.environ, {'PYTHONOPTIMIZE': '2'}):
+            result = runner.review(self.source, self.output, self.git('rev-parse', 'HEAD'),
+                                   self.git('rev-parse', 'HEAD^{tree}'), 1)
+        self.assertEqual(result['status'], 'commands_passed')
+        self.assertEqual(result['ctest_nonpassing'], [])
+
 
     def test_existing_output_refused(self):
         commit, tree = self.fixture()
