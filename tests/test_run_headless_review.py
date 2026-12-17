@@ -41,6 +41,8 @@ class ReviewTests(unittest.TestCase):
         for name in sorted((runner.REQUIRED_TESTS | {
                 'PlayerSaveFileStoreTests', 'WorldPlayerPersistenceTests',
                 'WorldPlayerPersistenceLifecycleTests', 'PlayerAutosaveTests',
+                'PlayerSaveStateTests', 'PlayerSaveCrashTests',
+                'PlayerSaveOwnershipTests', 'PlayerAutosaveInterruptionTests',
         }) - {missing}):
             cmd = 'false' if name in (failing, skipped) else 'true'
             cmake += [f'add_test(NAME {name} COMMAND ${{CMAKE_COMMAND}} -E {cmd})',
@@ -159,6 +161,18 @@ class ReviewTests(unittest.TestCase):
 
     def test_missing_autosave_refused(self):
         self.assert_missing_persistence_test('PlayerAutosaveTests')
+
+    def test_missing_save_state_refused(self):
+        self.assert_missing_persistence_test('PlayerSaveStateTests')
+
+    def test_missing_save_crash_refused(self):
+        self.assert_missing_persistence_test('PlayerSaveCrashTests')
+
+    def test_missing_save_ownership_refused(self):
+        self.assert_missing_persistence_test('PlayerSaveOwnershipTests')
+
+    def test_missing_autosave_interruption_refused(self):
+        self.assert_missing_persistence_test('PlayerAutosaveInterruptionTests')
 
     def test_ignored_file_created_during_review_refused(self):
         self.fixture()
