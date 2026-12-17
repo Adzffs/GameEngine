@@ -76,6 +76,15 @@ namespace
 
 void AppearancePanel::Open(const CharacterFitPreview &actor)
 {
+    if (suspended && draft && baseline == actor.Appearance())
+    {
+        suspended = false;
+        previous = 0;
+        error = "Interrupted draft resumed. Apply to save or Esc to discard.";
+        return;
+    }
+    Cancel();
+    baseline = actor.Appearance();
     draft.emplace(actor,3.0f);
     field = direction = animation = 0;
     previous = 0;
@@ -106,7 +115,7 @@ void AppearancePanel::Apply(CharacterFitPreview &actor)
 
 void AppearancePanel::Input(const SDL_Event &event, CharacterFitPreview &actor)
 {
-    if (!draft) return;
+    if (!IsOpen()) return;
     try
     {
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
@@ -152,7 +161,7 @@ void AppearancePanel::Input(const SDL_Event &event, CharacterFitPreview &actor)
 void AppearancePanel::Draw(SDL_Renderer *r, Uint64 tick, float mouseX, float mouseY,
     ItemType equipped, ItemType shield)
 {
-    if (!draft) return;
+    if (!IsOpen()) return;
     SDL_BlendMode old;
     SDL_GetRenderDrawBlendMode(r,&old);
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
@@ -211,7 +220,7 @@ void AppearancePanel::Draw(SDL_Renderer *r, Uint64 tick, float mouseX, float mou
     centre({282,467,200,43},compass[direction],field==6?gold:ivory,2.0f);
     button(RotateL,"<",field==6); button(RotateR,">",field==6);
     char caption[40];
-    SDL_snprintf(caption,sizeof(caption),"Preview  %s  >",modes[animation]);
+    SDL_snprintf(caption,sizeof(caption),animation >= 2 ? "Sample %s  >" : "Preview %s  >",modes[animation]);
     button(Mode,caption,field==7);
     for (int i=0; i<Look::Count; ++i)
     {
