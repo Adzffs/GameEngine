@@ -489,3 +489,36 @@ python tools/run_headless_review.py ../embervale-review-sibling-tests ../emberva
 For the genuine local merge, use the earlier loaner command with #56 `dcf2847c5c17b40b6e4e5e54597425a635018914`, #60 `8aa821fb0f926c5097052205ea2aa1384a531e92`, #54 `0e679c00bdd6959c72eadf18905e3fec20800aed`, a fresh destination and `--expected-tree 518f4f128e0fda4091c2bdded779fa48b976f16f`. All other sibling heads and #50 match that command. Do not merge the synthetic review branch.
 
 Reviewed master 756d207d, both roadmap versions, all 13 open PRs, #52 and #53. #51 remains separate proposed lore. Native GitHub checkout retried and failed DNS; no native merge, game compilation, production regression execution or Windows/gameplay acceptance. The corrections are existing sibling work, not new feature implementations. QA-002, REL-002, C1 and W1/W2 remain open. Prioritize actual integrated compilation and both starter routes; avoid expanding the unverified runtime backlog. No CI changes.
+
+
+### 17 December — isolated native progression verification
+
+The current combined review pin remains [601e460](https://github.com/Adzffs/GameEngine/commit/601e460de3139b3d9a678e2089771608c1d3ee72), tree `518f4f128e0fda4091c2bdded779fa48b976f16f`. Native GitHub checkout again failed host resolution, but the repository API supplied the eight files necessary for two existing production regression fixtures. Reconstructed them in a disposable directory and checked every Git blob identity before the final successful executions. No game content, runtime code, test source or build configuration was modified on GitHub.
+
+| File | Expected Git blob |
+|---|---|
+| `src/Combat/CombatStyle.h` | `52ac3fc8f63935dfb29089d0bbaaa579238f75f9` |
+| `src/Stats/CombatRatings.h` | `59bd37f0e91d6a800b7cf0ded347a7c1d64993e2` |
+| `src/Skills/Skill.cpp` | `e3719eb3305125efef260ea487b2ea2d61abca36` |
+| `src/Skills/Skill.h` | `41756cc01d9e0d6443153ab0b7b30aac024d4bf2` |
+| `src/Stats/HealthPool.cpp` | `30b4e9f748af1d3744564e02eb82127c1418c5ea` |
+| `src/Stats/HealthPool.h` | `031f752577041e59be94c5492c833524734a1f10` |
+| `tests/CombatStyleIntegerLimitsTests.cpp` | `1a8b2e3944688fa67c612e99b63fe2fd0d86dda3` |
+| `tests/ProgressionIntegerLimitsTests.cpp` | `2ea0b96abbfec6eaf08590de589af9d06736362f` |
+
+Linux, GCC 14.2.0, C++20, warnings as errors and fatal UndefinedBehaviorSanitizer. From the disposable source root (outputs outside it):
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc tests/CombatStyleIntegerLimitsTests.cpp -o /tmp/embervale-style
+/tmp/embervale-style
+g++ -std=c++20 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc tests/ProgressionIntegerLimitsTests.cpp src/Skills/Skill.cpp src/Stats/HealthPool.cpp -o /tmp/embervale-progression
+/tmp/embervale-progression
+```
+
+Results: both executables exited 0, reporting **8,788 style scenarios** and **20 progression checks**. This exercises the real combined source for style saturation, unchanged maximum health, skill XP saturation, level boundaries, and health healing/damage limits without substituting gameplay implementations.
+
+Negative controls: from #50 base `aad4cfaa9417199308292e3c44545c8e47769544`, reconstructed `Skill.cpp` (blob `1e0419d2f3262cd042a2371060483d7630cc5227`) and `HealthPool.cpp` (blob `65e88cd6d602196dc95649e7965e1fd15471ca40`), verified both hashes, and substituted each one independently in the progression compile (with `-Isrc/Skills` or `-Isrc/Stats` for the external file). The old XP implementation failed with signed integer overflow at 1 + INT_MAX; the old healing implementation failed at INT_MAX + 16. Both exited 1 under UBSan. These controls validate the regression's ability to detect the original defects, not the full old game.
+
+Scope: two existing regression binaries compiled and executed independently, not CMake/CTest registration, not a full engine link, not the starter journey, not multiplayer or Windows acceptance. Do not count these as a successful headless acceptance receipt. The remaining required suites and native integration are still outstanding. Prioritize further dependency-closed native checks while checkout is blocked; retain the full pinned build as the acceptance gate.
+
+Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, thirteen open PRs and issues #52/#53. No sibling head changed since the latest combined checkpoint; #51 remains proposed lore and is excluded. QA-002, REL-002, GAME-004/005 and the combined acceptance gate remain open. This is verification evidence for existing #62 work, not new gameplay implementation. No CI changes.
