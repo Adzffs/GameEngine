@@ -940,3 +940,27 @@ Use a fresh client build and retain the complete CTest sweep plus the three name
 Review scope: default master 756d207d, both roadmap section 16 versions, 17 open PRs and their changed-path lists, issues #52/#53, #61/#67 discussions. #56 is the replay-path ancestor; #51 (Burger's five-path proposed worldbuilding) is unchanged and excluded. #67 currently reports mergeable=false; reason unverified (GitHub's flag alone is not proof of a conflict). The review ref was advanced with an expected-old-head check and read back. Native git ls-remote failed DNS here, so no independent production build/test execution or new player observations this run.
 
 Decision: publish the exact tested tree rather than add another runtime change or duplicate the contributor's correction. QA-002/REL-002, J1/J2/J3, C1/#53, ART-007 and the vertical slice remain open. Next obtain clean exact-pin full headless/client sweeps, retain both reports, then exercise stranded-player recovery and the full story chain; Windows packaging, hardware sound/visual and owner acceptance remain separate. No master, CI, canon, asset, spending or deployment changes.
+
+
+### 18 December — include stranded-character recovery acceptance fixture
+
+Current review-only source: [22aafd3](https://github.com/Adzffs/GameEngine/commit/22aafd3c859f9a7ba69a7fd5a82ce41461e53bb8), tree `d43303e27193a33665a1fee57a55eda8155d2c4a`. This supersedes 29bb5b2 for new integrated builds, not for historical native evidence. It includes #60 at `498e5ce1611941ece92527fc1af0db87502ebd5e`, two commits ahead of the previous #60 pin 8aa821fb. Before replacement both old blob identities matched exactly; after publishing, both new blobs match #60 and the review ref was read back. Compare confirms exactly two modified paths (+142/-0):
+
+| Path | New blob |
+|---|---|
+| tests/DialogueChoiceTests.cpp | `51268bd71e259237bacafa115ae395855f9d4c79` |
+| docs/embervale/06-development/STARTER_COMBAT_RECOVERY_2026-11-20.md | `1a8f82eb33782c5d4795d957188a7bf238829c1b` |
+
+No runtime or CMake registration changes. The new test uses real World save/load and authoritative commands but a deliberately stranded private save on the default development map. It checks grant, reload, rejected sales/drops, equipped gathering, XP and a second reload. These are expectations, not executed results. See [#60 evidence](https://github.com/Adzffs/GameEngine/pull/60#issuecomment-7839807758). Existing tested runtime remains the baseline for both starter routes; do not call the new tree fully verified.
+
+From a fresh clone of the review branch, detach at the new SHA, then use the runner from this PR:
+
+```sh
+git clone --branch review/river-crossing-combined-2026-12-14 https://github.com/Adzffs/GameEngine.git embervale-review-loaners
+git -C embervale-review-loaners checkout --detach 22aafd3c859f9a7ba69a7fd5a82ce41461e53bb8
+python tools/run_headless_review.py ../embervale-review-loaners ../embervale-headless-evidence-loaners 22aafd3c859f9a7ba69a7fd5a82ce41461e53bb8 d43303e27193a33665a1fee57a55eda8155d2c4a --jobs 2
+```
+
+On a configured/built headless directory, isolate recovery with `ctest --test-dir build-headless -N -R '^DialogueChoiceTests$'` (require exactly one test), then `ctest --test-dir build-headless -R '^DialogueChoiceTests$' --output-on-failure`. On CTest 3.26+ add `--no-tests=error` to execution; repository minimum CMake 3.20 predates this option, so inventory checking is required on older supported tooling. [CTest reference](https://cmake.org/cmake/help/v3.27/manual/ctest.1.html#cmdoption-ctest-no-tests). Retain focused and full-sweep receipts separately. For native merge verification replace #60 pin with 498e5ce, retain #67 correction a95b1d2 and all other prior pins, and require the new tree; stop on conflicts/mismatch. Synthetic review branch is not for merge.
+
+Review: master 756d207d, both roadmap section 16 versions, 17 open PRs and all changed-path lists, two open issues and latest #60/#61 evidence. #51 proposed worldbuilding remains separate and unchanged. Native Git DNS failed again; no new production tests executed. J2/J3, C1, QA-002/REL-002 and the vertical slice remain open. Next verify the focused fixture and fresh full sweeps, then authored-map recovery with exhausted rewards, bag capacity and death/reissue, followed by complete story chain and Windows acceptance. Decision: reconcile already-written regression before expanding it, avoiding overlapping runtime edits. No CI, master, canon, paid art or deployment changes.
