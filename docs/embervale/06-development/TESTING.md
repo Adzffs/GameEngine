@@ -902,3 +902,41 @@ Require exactly the three named tests `CharacterFitPreviewTests.cardinal`, `Char
 For genuine Git merge verification use the preceding 17 December pin order, append #67 `1d0f98f6b633c9a0a47ca64d45a9cc8f9652361f` and #68 `9a4f96a30ea3a6b6057cef4eb79b476b7818f914` after fetching refs/pull/67/head and refs/pull/68/head, and replace the expected tree with the new tree above. Do not bypass a conflict or a tree mismatch. The review snapshot must not be merged.
 
 Review: master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 17 open PRs and two issues; checked all 17 changed-path lists. #62 is the only non-base sibling modifying these paths and is #68's ancestor; #51 remains separate non-canon proposal. Native git ls-remote retried and failed DNS. The source identity and registration text were verified but neither the new native build nor production tests ran here. QA-002/REL-002, ART-007/ENG-007/QA-005, J1 and C1 remain open. Next obtain exact-pin Linux headless and client receipts, both route JSON reports, then Windows release and actual first-player acceptance. No CI, runtime artwork, canon, spending, deployment or master changes.
+
+
+### 18 December — publish the Linux-tested short journey correction
+
+Current review-only runtime: [29bb5b2](https://github.com/Adzffs/GameEngine/commit/29bb5b2a838d56d6ccf05678dacccfba306cdfb3), tree `e632b9da1d41eecf7d1517f28c81de133575e220`. Replaces db214373 for new builds; do not merge this synthetic snapshot. The [#67 correction](https://github.com/Adzffs/GameEngine/pull/67#issuecomment-7835402807) at `a95b1d227cbc2ee6d6147bf7aa522235de8a92b8` includes the actual post-bank reload continuation and the fix for expecting tutorial completion too early. The correct World rule is to advance after claiming Gathering Basics, not merely opening Mara's dialogue.
+
+Both db214373 preimage blobs matched the previous #67 pin 1d0f98f before replacement. GitHub comparison from db214373 to the new commit reports exactly two modified paths (+97/-46), and the computed tree matches the contributor's independently tested tree exactly:
+
+| Path | Previous blob | New blob |
+|---|---|---|
+| src/Tools/StarterJourneyReplay.cpp | `23e1a003932004ca56652f95764d1dab291183db` | `86e966616fd970970165937ea52998291b806b0e` |
+| tests/StarterJourneyReplayCliTests.py | `a5012ceb84964eb441f9b936467608cf2cffe9d0` | `3cbbcef549aa0a99e8033885431e4e3bc13edf32` |
+
+**Reported native Linux evidence (separate contributor, not executed in this run):** [full sweeps and correction](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7835461833). On db214373, 108/109 headless and 140/141 SDL CTests passed, with the short journey CLI suite the sole non-pass in each. Python 92/92, 159 Markdown pages / 2,315 links. All 24 mandatory suites present, zero skips. Three actual SDL 3.4.20 dummy-driver rendering groups passed in 106.63 s (cardinal), 96.85 s (diagonal), 39.99 s (actions). After rebuilding the corrected replay translation unit against the pinned production core, the contributor reported 7/7 CLI cases passing in 40.0 s, within the 90 s limit. The resulting tested tree equals the new published tree; the previous full-sweep failures remain historical results, not retrospectively green sweeps.
+
+| First encounter observation | Short | Prepared |
+|---|---:|---:|
+| First kill simulation tick (cumulative) | 312 | 537 |
+| Damage dealt | 10 | 10 |
+| Damage taken | 1 | 1 |
+| Attack XP | 40 | 40 |
+
+The short route banked two loot items, earned 20 quest coins on both continuations (uninterrupted and after an actual reload), retained equal owned-item totals and banked loot, and passed another save round trip. Prepared JSON was byte-identical before/after correction. The cumulative first kill difference is 225 ticks; at the nominal 600 ms tick this represents 135 seconds of simulation time, not combat duration or measured human pacing. One deterministic encounter per route does not establish all-style balance, shield usefulness, human difficulty or repeat-reward behavior.
+
+For the next fresh integrated run, replace both prior runtime/tree arguments, keeping the existing runner and rendering selectors:
+
+```sh
+git clone --branch review/river-crossing-combined-2026-12-14 https://github.com/Adzffs/GameEngine.git embervale-review-reload
+git -C embervale-review-reload checkout --detach 29bb5b2a838d56d6ccf05678dacccfba306cdfb3
+# From the integration-tool checkout:
+python tools/run_headless_review.py ../embervale-review-reload ../embervale-headless-evidence-reload 29bb5b2a838d56d6ccf05678dacccfba306cdfb3 e632b9da1d41eecf7d1517f28c81de133575e220 --jobs 2
+```
+
+Use a fresh client build and retain the complete CTest sweep plus the three named rendering results. For genuine native merge verification, replace the preceding #67 pin with a95b1d227cbc2ee6d6147bf7aa522235de8a92b8, retain #68 and the other pins/order, and require the new tree. Do not bypass merge conflicts. Keep both actual route JSONs and receipts. Do not change runtime balance, graphics or timeout settings merely to obtain a green report.
+
+Review scope: default master 756d207d, both roadmap section 16 versions, 17 open PRs and their changed-path lists, issues #52/#53, #61/#67 discussions. #56 is the replay-path ancestor; #51 (Burger's five-path proposed worldbuilding) is unchanged and excluded. #67 currently reports mergeable=false; reason unverified (GitHub's flag alone is not proof of a conflict). The review ref was advanced with an expected-old-head check and read back. Native git ls-remote failed DNS here, so no independent production build/test execution or new player observations this run.
+
+Decision: publish the exact tested tree rather than add another runtime change or duplicate the contributor's correction. QA-002/REL-002, J1/J2/J3, C1/#53, ART-007 and the vertical slice remain open. Next obtain clean exact-pin full headless/client sweeps, retain both reports, then exercise stranded-player recovery and the full story chain; Windows packaging, hardware sound/visual and owner acceptance remain separate. No master, CI, canon, asset, spending or deployment changes.
