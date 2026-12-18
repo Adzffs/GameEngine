@@ -418,12 +418,16 @@ if(BUILD_TESTING)
         set_tests_properties(CharacterHeldItemTests PROPERTIES LABELS "graphics;art")
     endif()
     if(TARGET EmbervaleRenderPreview AND Python3_Interpreter_FOUND)
-        add_test(NAME CharacterFitPreviewTests COMMAND "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/tests/CharacterFitPreviewTests.py"
-            "$<TARGET_FILE:EmbervaleRenderPreview>" "${CMAKE_CURRENT_SOURCE_DIR}")
-        # Full SDL scene capture writes over 900 frames. Isolate it from
-        # competing builds and keep the per-process 30-second guard in Python.
-        set_tests_properties(CharacterFitPreviewTests PROPERTIES LABELS "graphics;art" RUN_SERIAL TRUE TIMEOUT 150)
+        # Keep dependent image comparisons together, but give each independent
+        # capture group its own existing timeout and isolated temporary directory.
+        foreach(group IN ITEMS cardinal diagonal actions)
+            set(test_name "CharacterFitPreviewTests.${group}")
+            add_test(NAME "${test_name}" COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/CharacterFitPreviewTests.py"
+                "$<TARGET_FILE:EmbervaleRenderPreview>" "${CMAKE_CURRENT_SOURCE_DIR}"
+                --group "${group}")
+            set_tests_properties("${test_name}" PROPERTIES LABELS "graphics;art" RUN_SERIAL TRUE TIMEOUT 150)
+        endforeach()
     endif()
     if(GAMEENGINE_BUILD_CLIENT)
         add_test(
