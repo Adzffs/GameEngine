@@ -835,3 +835,34 @@ ctest --test-dir /path/to/client-build -R '^CharacterFitPreviewTests$' --output-
 The direct replay uses its private scratch saves; do not supply an existing player save. The short mode described above is proposed, not implemented; do not run a guessed flag or treat the existing upgrade command as equivalent. Record per-route ticks, committed damage, XP, loot, food, bank and quest state; simulation ticks are not human elapsed time. Retain original first-sweep failure information and time the graphics test under comparable load; do not change its timeout just to make a report green.
 
 Decision: shift work from repeated isolated verification toward the missing short route and clean-platform acceptance now that integrated Linux evidence exists. No new C++ or tooling changes, no source repin, no roadmap/backlog checkbox closure, no CI or deployment changes. The full #52 milestone and #53 remain open.
+
+
+### 18 December — short journey source and comparable first-fight metrics
+
+The previous section describes a proposed mode; [#67](https://github.com/Adzffs/GameEngine/pull/67) now implements it. The current review-only combined runtime is `df93eac3f7a5c1a80a3c1a4b747787545ed9669b`, tree `b2b98a5a581b897ba2a7fadf96ec2f98a03dc88b`. This is the previous combined pin `b6178b0cf3dd614e2e95939a50c42fde6fb09d17` with the four #67 blobs from `1d0f98f6b633c9a0a47ca64d45a9cc8f9652361f`. All four preimages matched #65's base `33bc0f2186734ca2b4d03d1aad0fa9f19717adea`; GitHub compare reports exactly these four modified paths, 228 additions and 48 deletions, and all four resulting blob IDs match #67. No other paths changed. The combined branch is a synthetic review snapshot, not a merge candidate.
+
+Both reports now expose the same first-fight boundaries:
+
+| JSON journey field | Meaning |
+|---|---|
+| first_attack_command_start_tick | Cumulative simulation tick immediately before submitting the first attack; excludes walking to the practice target's habitat before submission |
+| first_combat_ticks | First kill tick minus that start tick; includes approach caused by the attack command, combat and any in-fight food actions |
+| first_combat_attack_xp / first_combat_defence_xp | XP differences across the first practice encounter, not the later recovery exercise; not a full all-style XP audit |
+| first_combat_food_consumed | Food committed after the attack-command boundary and through the first kill; excludes pre-fight equipment healing, post-fight healing and deliberate-death exercise |
+| tutorial_return_tick | Cumulative tick after closing the live Mara return dialogue; short route includes its deferred basic reward claims, prepared route excludes subsequent deliberate death/recovery |
+
+Retain the older report fields. Do not compare the entire `total_simulation_ticks` or `food_consumed` across routes as though the endpoints were identical: the prepared continuation includes deliberate death, respawn and recovery; the short one does not. Shared assertions check the attack/kill/return tick ordering, difference arithmetic and nonnegative XP/food. Prepared assertions additionally reconcile the first-fight food count and return tick against its event/stage records; short assertions require zero first-fight food and return at its final tick.
+
+On the build host, select this new pin (not the earlier b6178b0 evidence pin). Use a fresh disposable build directory, then:
+
+```sh
+cmake -S . -B build-headless -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DGAMEENGINE_BUILD_CLIENT=OFF -DGAMEENGINE_BUILD_GRAPHICS_TESTS=OFF
+cmake --build build-headless --parallel
+ctest --test-dir build-headless -R '^StarterJourneyReplayCliTests$' --output-on-failure
+./build-headless/EmbervaleEconomyReport --replay-starter-journey --world "$PWD/content/worlds/river-crossing.blockout.json" > /path/to/evidence/prepared-journey.json
+./build-headless/EmbervaleEconomyReport --replay-starter-short-journey --world "$PWD/content/worlds/river-crossing.blockout.json" > /path/to/evidence/short-journey.json
+```
+
+Use an existing external evidence directory, fresh working directory if needed and no real player save. Retain the exact source/build receipt, both JSONs and test logs; assess actual suite duration before any timeout change. Compare first fight and tutorial return separately; do not infer player elapsed time from simulated ticks.
+
+Review basis: master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 16 open PRs, two open issues (#52/#53), all 15 other PR changed-path lists and the latest #61/#67 discussions. Only ancestor #56 touches these replay/test paths. Burger's #51 remains separate proposed lore. Native GitHub checkout and API DNS failed again on this host; the new code and test assertions are source-reviewed only, not compiled or executed. The previously reported 109/109 headless result applies to b6178b0, not this pin. QA-002, J1/GAME-004/005/007 and C1/#53 remain open; Windows, real player acceptance, short recovery and story-chain coverage remain outstanding. No runtime balance, save schema, CI, master, spending, deployment or canon changes.
