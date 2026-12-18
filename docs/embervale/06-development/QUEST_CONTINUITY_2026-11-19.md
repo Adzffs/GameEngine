@@ -163,3 +163,24 @@ DNS; the new production codec tests remain uncompiled/unexecuted. Run
 after rebuilding the integrated candidate. Verify a disposable historical
 profile can accept the unlocked quest, save, reload and claim its reward once.
 No roadmap gates closed, no CI changes.
+
+
+## 18 December — authored-map opening story acceptance probe
+
+Roadmap section 16 order 2 (GAME-007 / GAME-005, #52). The separate [clean Linux report](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7843975300) verifies the earlier combined candidate 22aafd3, including initial tutorial and recovery, not the full story chain. The newer combined head [d9f8f035](https://github.com/Adzffs/GameEngine/commit/d9f8f035abbfc7d86f23676461c7adb4965d597d) already incorporates the latest loaner expiry regression; do not duplicate that integration.
+
+The new [opt-in StoryOpeningReplayProbe](../../../tests/StoryOpeningReplayProbe.cpp) is a bounded production-core acceptance candidate, not another synthetic QuestSystem friend test. It uses a fresh character on the explicitly selected River Crossing snapshot and the existing AuthoritativeReplay command/tick driver. It exercises Tracks in the Ash with a pre-acceptance Sera visit, acceptance at Mara, a second Sera visit, 15-coin reward and repeat-claim rejection. It checks that Nessa cannot accept Shield or Shelter, accepts with Torren, gathers normal logs and crafts a shield through the actual table and recipes. It saves a READY_TO_COMPLETE checkpoint, then opens independent Worlds from that same private save to claim either Torren's 25 Coins or Nessa's 3 Cooked meat. Both branches save and reload again, reject a duplicate reward at the other contact, keep the shield, and accept Fangs at the Gate with zero kill credit. No direct quest, item, XP or health mutation.
+
+Expected branch outcomes (not observations): 40 coins / zero meat for Torren; 15 coins / three meat for Nessa; one shield retained; Shield or Shelter completed; Fangs accepted at zero. Every command must have a result and the shared driver bounds execution. The fresh character has not completed the introductory tutorial; this is a story-opening control rather than a full tutorial-to-story acceptance. It stops before killing Ashfangs, and does not test full-bag retries or Heart of the Ash in the authored world yet. Existing catalogue-level tests cover the four reward combinations separately.
+
+Reproduce on Linux after building the exact combined production core (use an external working directory and the probe from commit `6775cfc25b9e69fd61ae07999635499beac361de`):
+
+```sh
+c++ -std=c++20 -I"$SOURCE/src" "$PROBE" "$BUILD/libGameEngineCore.a" -lz -o story-opening-probe
+evidence=$(mktemp -d)
+./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/saves" > "$evidence/story.log" 2>&1
+```
+
+`SOURCE` and `BUILD` point to the matching source and built headless core; `PROBE` is the absolute path of the exact new test source. The save directory must not already exist. Preserve the exit code, source and build identities, output and disposable saves. Check both branch labels and final checks_passed output; no zero-test success. No real character files or CI settings are touched. This probe is intentionally not yet registered with CTest, so a green normal sweep does not imply it passed. Register it only after real execution and timing checks.
+
+Review evidence: master 756d207d, both roadmap section 16 versions, all 17 open PRs and changed path inventories, #52/#53 and the latest #60/#61 discussions. Burger's #51 remains untouched. The new test path is not in another open PR. Inspected current World quest authorization, NPC talk credit, quest definitions, shared replay and existing crafting/save commands. Exact published source read back (blob 9c21f6864b19846de04d7200ca7a9e161d6d4b51); native git ls-remote again fails DNS, so the new probe has not been compiled or run. No gameplay rules, quest rewards, lore, assets, CMake/CI, master or gate changes. Next run this probe and the loaner expiry fixture against the current candidate; fix failures rather than weakening assertions, then extend the same story route through actual Ashfang and Cinder Warden encounters, both final reward contacts and reload. Windows and real player acceptance remain outstanding.
