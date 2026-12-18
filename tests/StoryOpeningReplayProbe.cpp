@@ -1,6 +1,8 @@
 // Opt-in authored-map acceptance probe. Link against the pinned production core.
 #include "Content/Import/StarterWorldRuntimeInput.h"
 #include "NPC/NPC.h"
+#include "Entity/Monster/Monster.h"
+#include "Tutorial/StarterJourney.h"
 #include "Quest/QuestJournal.h"
 #include "Tools/AuthoritativeReplay.h"
 #include <array>
@@ -164,8 +166,169 @@ void Claim(const StarterWorldExport::Snapshot &snapshot,
     std::cout << "claim_ticks=" << run.ticks << '\n';
 }
 
+
+int Station(World &world, StationType type)
+{
+    for (const auto &station : world.GetStations())
+        if (station.GetStationType() == type) return station.GetID();
+    throw std::runtime_error("missing combat preparation station");
+}
+
+// Story-only control: explicitly skip the tutorial via its public command.
+// Do not inject any gear, money, XP, healing or objective credit.
+void PrepareCombat(AuthoritativeReplay &run)
+{
+    auto &actor = run.player;
+    const int id = actor.GetID();
+    run.Submit(SkipTutorialCommand{id});
+    Need(actor.GetTutorialState().IsCompleted(), "tutorial skip did not apply");
+    const auto plan = StarterJourney::GetMaterialPlan(false);
+    run.Equip(ItemType::WOODEN_SHIELD);
+    run.Equip(ItemType::BRONZE_PICKAXE);
+    run.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, plan.copperOre);
+    run.Gather(ResourceType::TIN_ROCK, ItemType::TIN_ORE, plan.tinOre);
+    run.OpenStation(Station(run.world, StationType::FURNACE), StationType::FURNACE);
+    run.Submit(StartRecipeCommand{id, RecipeType::BRONZE_BAR});
+    run.FinishAction();
+    Need(Amount(actor, ItemType::BRONZE_BAR) >= plan.bronzeBars, "missing sword bars");
+    run.Submit(StartRecipeCommand{id, RecipeType::BRONZE_SWORD});
+    run.FinishAction();
+    run.Submit(CloseStationCommand{id});
+
+    // Fund four stackable tonics from existing quest rewards and earned ore.
+    const int guide = Npc(run.world, NpcType::DEVELOPMENT_GUIDE);
+    constexpr int tonicBudget = 80;
+    for (int batch = 0; Amount(actor, ItemType::COINS) < tonicBudget; ++batch)
+    {
+        Need(batch < 8, "bounded food funding failed");
+        run.Equip(ItemType::BRONZE_PICKAXE);
+        run.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, 10);
+        const int before = Amount(actor, ItemType::COINS);
+        auto shop = run.OpenShop(guide);
+        run.Submit(ShopSellCommand{id, shop, ItemType::COPPER_ORE, 10});
+        run.Submit(ShopCloseCommand{id, shop});
+        Need(Amount(actor, ItemType::COINS) == before + 20, "ore sale value changed");
+    }
+    auto shop = run.OpenShop(guide);
+    const int before = Amount(actor, ItemType::COINS);
+    run.Submit(ShopBuyCommand{id, shop, ItemType::HEALING_TONIC, 4});
+    run.Submit(ShopCloseCommand{id, shop});
+    Need(Amount(actor, ItemType::HEALING_TONIC) == 4 &&
+        Amount(actor, ItemType::COINS) == before - tonicBudget, "food purchase mismatch");
+    run.Equip(ItemType::BRONZE_SWORD);
+    Need(actor.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD), "shield lost during preparation");
+    std::cout << "combat_preparation_ticks=" << run.ticks << '\n';
+}
+
+int LivingAshfang(AuthoritativeReplay &run)
+{
+    for (int bound = 0; bound < 2000; ++bound)
+    {
+        for (const auto &entity : run.world.GetEntities())
+            if (const auto *monster = dynamic_cast<const Monster *>(entity.get());
+                monster && monster->IsAlive() &&
+                monster->GetNpcType() == NpcType::AGGRESSIVE_DEVELOPMENT_MONSTER)
+                return monster->GetID();
+        run.Step();
+    }
+    throw std::runtime_error("Ashfang did not respawn within the replay bound");
+}
+
+void FightAshfangs(AuthoritativeReplay &run)
+{
+    auto &actor = run.player;
+    const int id = actor.GetID();
+    int foodUsed = 0, damageTaken = 0, minimumHealth = actor.GetCurrentHealth();
+    const int start = run.ticks;
+    const auto observe = [&](int target)
+    {
+        minimumHealth = std::min(minimumHealth, actor.GetCurrentHealth());
+        for (const auto &event : run.world.GetMeleeCombatEvents())
+            if (event.defenderEntityID == id) damageTaken += event.actualDamageApplied;
+        for (const auto &event : run.world.GetEntityDiedEvents())
+            if (event.deadEntityID == target && event.killerEntityID == id) return true;
+        return false;
+    };
+    for (int kills = 1; kills <= 3; ++kills)
+    {
+        const int target = LivingAshfang(run);
+        run.Submit(AttackCommand{id, target});
+        bool defeated = observe(target);
+        for (int bound = 0; !defeated; ++bound)
+        {
+            Need(bound < 2000, "Ashfang fight exceeded its bound");
+            ItemType food = ItemType::NONE;
+            const int missing = actor.GetMaximumHealth() - actor.GetCurrentHealth();
+            if (missing >= 12 && Amount(actor, ItemType::HEALING_TONIC) > 0)
+                food = ItemType::HEALING_TONIC;
+            else if (missing >= 5 && Amount(actor, ItemType::COOKED_MEAT) > 0)
+                food = ItemType::COOKED_MEAT;
+            if (food != ItemType::NONE)
+            {
+                const int before = Amount(actor, food);
+                run.Submit(UseInventoryItemCommand{id, run.Slot(food)});
+                Need(Amount(actor, food) == before - 1, "food use did not consume one item");
+                ++foodUsed;
+            }
+            else run.Step();
+            defeated = observe(target);
+        }
+        State(actor, QuestId::FANGS_AT_THE_GATE,
+            kills == 3 ? QuestState::READY_TO_COMPLETE : QuestState::ACTIVE, kills);
+    }
+    State(actor, QuestId::HEART_OF_THE_ASH, QuestState::UNAVAILABLE, 0);
+    std::cout << "fangs_kills=3\nfangs_fight_phase_ticks=" << run.ticks - start
+        << "\nfangs_damage_taken=" << damageTaken << "\nfangs_minimum_health=" << minimumHealth
+        << "\nfangs_food_used=" << foodUsed << '\n';
+}
+
+void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
+    const std::filesystem::path &ready, const std::filesystem::path &claimed)
+{
+    World world(snapshot, 1337U, 7331U, 9001U);
+    const auto load = world.LoadOrCreatePlayerFromFile(ready);
+    Need(load.IsSuccess() && load.WasLoadedFromFile() && !load.UsedSpawnFallback(),
+        "Fangs READY checkpoint did not reload");
+    auto &actor = Actor(world, load.GetPlayerEntityID());
+    AuthoritativeReplay run{world, actor};
+    const int id = actor.GetID();
+    State(actor, QuestId::FANGS_AT_THE_GATE, QuestState::READY_TO_COMPLETE, 3);
+    State(actor, QuestId::HEART_OF_THE_ASH, QuestState::UNAVAILABLE, 0);
+    const int sera = Npc(world, NpcType::SERA_FLINT);
+    const int meat = Amount(actor, ItemType::COOKED_MEAT);
+    const auto session = run.Talk(sera);
+    run.Submit(QuestCompleteCommand{id, sera, session, QuestId::FANGS_AT_THE_GATE});
+    State(actor, QuestId::FANGS_AT_THE_GATE, QuestState::COMPLETED, 3);
+    State(actor, QuestId::HEART_OF_THE_ASH, QuestState::AVAILABLE, 0);
+    Need(Amount(actor, ItemType::COOKED_MEAT) == meat + 5, "Fangs reward mismatch");
+    run.Submit(DialogueCloseCommand{id, session});
+    Need(world.SavePlayerToFile(id, claimed).IsSuccess(), "Fangs claimed save failed");
+
+    World restored(snapshot, 1337U, 7331U, 9001U);
+    const auto reload = restored.LoadOrCreatePlayerFromFile(claimed);
+    Need(reload.IsSuccess() && reload.WasLoadedFromFile() && !reload.UsedSpawnFallback(),
+        "Fangs claimed checkpoint did not reload");
+    auto &saved = Actor(restored, reload.GetPlayerEntityID());
+    AuthoritativeReplay next{restored, saved};
+    State(saved, QuestId::FANGS_AT_THE_GATE, QuestState::COMPLETED, 3);
+    State(saved, QuestId::HEART_OF_THE_ASH, QuestState::AVAILABLE, 0);
+    Need(saved.GetEquipment().IsEquipped(ItemType::BRONZE_SWORD) &&
+        saved.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD), "combat gear lost on reload");
+    const int savedSera = Npc(restored, NpcType::SERA_FLINT);
+    const auto savedSession = next.Talk(savedSera);
+    Reject(next, QuestCompleteCommand{saved.GetID(), savedSera, savedSession, QuestId::FANGS_AT_THE_GATE});
+    Need(Amount(saved, ItemType::COOKED_MEAT) == meat + 5, "Fangs reward lost or duplicated");
+    next.Submit(DialogueCloseCommand{saved.GetID(), savedSession});
+    const int mara = Npc(restored, NpcType::DEVELOPMENT_GUIDE);
+    const auto maraSession = next.Talk(mara);
+    next.Submit(QuestAcceptCommand{saved.GetID(), mara, maraSession, QuestId::HEART_OF_THE_ASH});
+    State(saved, QuestId::HEART_OF_THE_ASH, QuestState::ACTIVE, 0);
+    next.Submit(DialogueCloseCommand{saved.GetID(), maraSession});
+    std::cout << "heart_accepted_at_zero=1\n";
+}
+
 void Continue(const StarterWorldExport::Snapshot &snapshot,
-    const std::filesystem::path &completed, bool alternate)
+    const std::filesystem::path &completed, bool alternate, bool fangs)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(completed);
@@ -192,12 +355,24 @@ void Continue(const StarterWorldExport::Snapshot &snapshot,
     State(actor, QuestId::FANGS_AT_THE_GATE, QuestState::ACTIVE, 0);
     run.Submit(DialogueCloseCommand{id, session});
     std::cout << "continue_ticks=" << run.ticks << '\n';
+    if (fangs)
+    {
+        PrepareCombat(run);
+        FightAshfangs(run);
+        const auto prefix = alternate ? "nessa" : "torren";
+        const auto ready = completed.parent_path() / (std::string(prefix) + "-fangs-ready.save");
+        const auto claimed = completed.parent_path() / (std::string(prefix) + "-fangs-claimed.save");
+        Need(world.SavePlayerToFile(id, ready).IsSuccess(), "Fangs ready save failed");
+        VerifyFangsReward(snapshot, ready, claimed);
+    }
 }
 }
 
 int main(int argc, char **argv) try
 {
-    if (argc != 3) throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY");
+    const bool fangs = argc == 4 && std::string(argv[3]) == "--fangs";
+    if (argc != 3 && !fangs)
+        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs]");
     const auto snapshot = StarterWorldImport::LoadFile(argv[1]);
     const std::filesystem::path dir = argv[2];
     if (!std::filesystem::create_directory(dir))
@@ -209,7 +384,7 @@ int main(int argc, char **argv) try
         std::cout << "reward_contact=" << (alternate ? "Nessa" : "Torren") << '\n';
         const auto completed = dir / (alternate ? "nessa.save" : "torren.save");
         Claim(snapshot, ready, completed, alternate);
-        Continue(snapshot, completed, alternate);
+        Continue(snapshot, completed, alternate, fangs);
     }
     std::cout << "checks_passed=" << checks << '\n';
     return 0;
