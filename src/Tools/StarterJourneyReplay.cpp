@@ -4,6 +4,7 @@
 #include "Item/ItemDatabase.h"
 #include "NPC/NPC.h"
 #include "NPC/NpcDefinitionDatabase.h"
+#include "Quest/QuestDefinitionDatabase.h"
 #include "Persistence/PlayerSaveTextCodec.h"
 #include "Tutorial/IntroductoryEncounterState.h"
 
@@ -237,7 +238,7 @@ namespace
 }
 
 StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &player,
-    const StarterWorldExport::Snapshot &snapshot, int preparedTicks)
+    const StarterWorldExport::Snapshot &snapshot, int preparedTicks, bool shortRoute)
 {
     PrivateSaves saves;
     AuthoritativeReplay replay{world, player, preparedTicks};
@@ -248,6 +249,24 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         stages.push_back({name, session.ticks, session.world.GetCurrentTick(), index,
             session.player.GetCurrentHealth(), static_cast<int>(session.player.GetTutorialState().GetStep())});
     };
+    const auto questProgress = [](Player &actor, QuestId id, QuestState expected)
+    {
+        const auto *record = actor.GetQuestJournal().TryGet(id);
+        Require(record && record->state == expected, "unexpected basic quest state");
+        return record->progress;
+    };
+    int gatheringBefore = 0, miningBefore = 0;
+    if (shortRoute)
+    {
+        gatheringBefore = questProgress(player, QuestId::GATHERING_BASICS, QuestState::ACTIVE);
+        miningBefore = questProgress(player, QuestId::MINING_BASICS, QuestState::ACTIVE);
+        Require(gatheringBefore == 1 && miningBefore == 3 &&
+            player.GetInventory().GetItemAmount(ItemType::COINS) == 0 &&
+            player.GetInventory().GetItemAmount(ItemType::COOKED_MEAT) == 0 &&
+            !player.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD) &&
+            player.GetInventory().GetItemAmount(ItemType::WOODEN_SHIELD) == 0,
+            "short route must enter combat with sword only and unpaid partial quests");
+    }
     checkpoint("prepared", replay);
     RoundTrip(replay, "prepared", snapshot, saves, saveChecks);
     int foodUsed = 0, healthRestored = 0;
@@ -277,14 +296,17 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
 
     const int preparedHealth = player.GetCurrentHealth();
     const int equippedMaximumHealth = player.GetMaximumHealth();
-    if (preparedHealth < equippedMaximumHealth) eat(replay);
-    Require(player.GetCurrentHealth() == player.GetMaximumHealth(), "equipment health gap was not healed");
-    const int fullFood = player.GetInventory().GetItemAmount(ItemType::COOKED_MEAT);
-    Require(Command(replay, UseInventoryItemCommand{player.GetID(), replay.Slot(ItemType::COOKED_MEAT)}) ==
-        CommandResultCode::GAMEPLAY_REJECTED &&
-        player.GetInventory().GetItemAmount(ItemType::COOKED_MEAT) == fullFood,
-        "full-health food use must reject without consuming food");
-    checkpoint("check_food_before_combat", replay);
+    if (!shortRoute)
+    {
+        if (preparedHealth < equippedMaximumHealth) eat(replay);
+        Require(player.GetCurrentHealth() == player.GetMaximumHealth(), "equipment health gap was not healed");
+        const int fullFood = player.GetInventory().GetItemAmount(ItemType::COOKED_MEAT);
+        Require(Command(replay, UseInventoryItemCommand{player.GetID(), replay.Slot(ItemType::COOKED_MEAT)}) ==
+            CommandResultCode::GAMEPLAY_REJECTED &&
+            player.GetInventory().GetItemAmount(ItemType::COOKED_MEAT) == fullFood,
+            "full-health food use must reject without consuming food");
+        checkpoint("check_food_before_combat", replay);
+    }
     foodStage = "first_combat";
 
     std::map<ItemType, int> inventoryBeforeCombat;
@@ -292,7 +314,11 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         inventoryBeforeCombat[item] = player.GetInventory().GetItemAmount(item);
     Require(player.GetTutorialState().GetStep() == TutorialStep::SAFE_COMBAT,
         "practice fight must begin at SAFE_COMBAT");
+    const auto attackXPBefore = player.GetSkills().GetSkill(SkillType::ATTACK).GetXP();
+    const auto defenceXPBefore = player.GetSkills().GetSkill(SkillType::DEFENCE).GetXP();
     const int target = PracticeMossling(replay);
+    const int firstAttackCommandStartTick = replay.ticks;
+    const int foodBeforeFirstFight = foodUsed;
     int damageTaken = 0, damageDealt = 0, firstKillTick = -1, minimumHealth = player.GetCurrentHealth();
     const auto observeCombat = [&]
     {
@@ -326,6 +352,10 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
     Require(player.GetTutorialState().GetStep() == TutorialStep::LOOT_AND_BANK,
         "practice kill did not advance to the banking checkpoint");
     Require(world.GetEntityByID(target) == nullptr, "defeated practice target was not retired");
+    const int attackXPGained = player.GetSkills().GetSkill(SkillType::ATTACK).GetXP() - attackXPBefore;
+    const int defenceXPGained = player.GetSkills().GetSkill(SkillType::DEFENCE).GetXP() - defenceXPBefore;
+    const int firstFightFoodUsed = foodUsed - foodBeforeFirstFight;
+    const int firstFightTicks = firstKillTick - firstAttackCommandStartTick;
     checkpoint("defeat_mossling", replay);
     RoundTrip(replay, "awaiting-bank", snapshot, saves, saveChecks);
     std::vector<ItemAmount> loot;
@@ -387,6 +417,117 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         Require(player.GetBank().GetItemAmount(item.itemType) == bankBefore[item.itemType] + item.quantity,
             "bank did not receive the complete earned loot quantity");
     checkpoint("bank_combat_loot", replay);
+    if (shortRoute)
+    {
+        // Keep the uninterrupted route as the pacing baseline. Independently
+        // finish from the saved bank checkpoint using a newly loaded World.
+        auto awaitingMara = RoundTrip(replay, "awaiting-mara", snapshot, saves, saveChecks);
+        const int resumeStartTick = replay.ticks + 1; // RoundTrip exercised one restored idle tick.
+        const auto finishShort = [&](AuthoritativeReplay &session, bool primary)
+        {
+            auto &actor = session.player;
+            const auto finishGathering = [&](QuestId id, ResourceType resource, ItemType item, ItemType tool)
+            {
+                const auto *definition = QuestDefinitionDatabase::TryGet(id);
+                Require(definition && definition->objectiveItem == item, "basic quest material binding changed");
+                const int progress = questProgress(actor, id, QuestState::ACTIVE);
+                Require(progress < definition->requiredAmount, "short quest unexpectedly finished early");
+                session.Equip(tool);
+                session.Gather(resource, item, actor.GetInventory().GetItemAmount(item) +
+                    definition->requiredAmount - progress);
+                Require(questProgress(actor, id, QuestState::READY_TO_COMPLETE) == definition->requiredAmount,
+                    "remaining gathering did not earn quest credit");
+            };
+            finishGathering(QuestId::GATHERING_BASICS, ResourceType::NORMAL_TREE, ItemType::LOG, ItemType::BRONZE_AXE);
+            finishGathering(QuestId::MINING_BASICS, ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, ItemType::BRONZE_PICKAXE);
+            session.Equip(ItemType::BRONZE_SWORD);
+            if (primary) checkpoint("finish_unpaid_basic_quests", session);
+            Require(actor.GetTutorialState().GetStep() == TutorialStep::RETURN_AND_CHOOSE,
+                "short route advanced before returning to Mara");
+            const int guide = Npc(session.world, NpcType::DEVELOPMENT_GUIDE);
+            const auto dialogue = session.Talk(guide);
+            // The short route has not yet claimed Gathering Basics. Talking
+            // opens Mara's reward dialogue, but the accepted claim is what
+            // completes RETURN_AND_CHOOSE while that dialogue is active.
+            Require(actor.GetTutorialState().GetStep() == TutorialStep::RETURN_AND_CHOOSE,
+                "Mara dialogue alone completed an unpaid tutorial");
+            const int before = actor.GetInventory().GetItemAmount(ItemType::COINS);
+            int expectedCoins = 0;
+            for (const auto id : {QuestId::GATHERING_BASICS, QuestId::MINING_BASICS})
+            {
+                const auto *definition = QuestDefinitionDatabase::TryGet(id);
+                Require(definition && definition->rewardItem == ItemType::COINS, "basic reward binding changed");
+                expectedCoins += definition->rewardAmount;
+                session.Submit(QuestCompleteCommand{actor.GetID(), guide, dialogue, id});
+                questProgress(actor, id, QuestState::COMPLETED);
+                if (id == QuestId::GATHERING_BASICS)
+                    Require(actor.GetTutorialState().IsCompleted() && !actor.GetTutorialState().IsSkipped(),
+                        "claiming Gathering Basics from Mara did not complete the normal tutorial");
+            }
+            Require(actor.GetInventory().GetItemAmount(ItemType::COINS) - before == expectedCoins,
+                "short route reward coin delta does not match catalogue");
+            session.Submit(DialogueCloseCommand{actor.GetID(), dialogue});
+            Require(actor.IsAlive() && actor.GetTutorialState().IsCompleted() &&
+                actor.GetEquipment().IsEquipped(ItemType::BRONZE_SWORD) &&
+                !actor.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD),
+                "short route failed final live return or equipment gate");
+            if (primary) checkpoint("return_to_mara", session);
+            return expectedCoins;
+        };
+        Require(waitedForPostCombatBank, "short route advanced before banking loot");
+        const int expectedCoins = finishShort(replay, true);
+        const int tutorialReturnTick = replay.ticks;
+        RoundTrip(replay, "post-combat", snapshot, saves, saveChecks);
+
+        auto &loadedPlayer = Actor(*awaitingMara.world, awaitingMara.actorID);
+        AuthoritativeReplay resumed{*awaitingMara.world, loadedPlayer, resumeStartTick};
+        Require(loadedPlayer.GetTutorialState().GetStep() == TutorialStep::RETURN_AND_CHOOSE,
+            "restored short route lost the bank checkpoint");
+        const int resumedCoins = finishShort(resumed, false);
+        Require(resumedCoins == expectedCoins &&
+            Owned(world, player) == Owned(*awaitingMara.world, loadedPlayer) &&
+            loadedPlayer.GetInventory().GetItemAmount(ItemType::COINS) == player.GetInventory().GetItemAmount(ItemType::COINS),
+            "restored short route changed earned rewards or owned quantities");
+        for (const auto &item : loot)
+            Require(loadedPlayer.GetBank().GetItemAmount(item.itemType) == player.GetBank().GetItemAmount(item.itemType),
+                "restored short route lost banked combat loot");
+        std::vector<SaveCheck> resumedChecks;
+        RoundTrip(resumed, "resumed-post-combat", snapshot, saves, resumedChecks);
+        const bool passed = true;
+        std::ostringstream out;
+        out << "{\n  \"all_checks_passed\": true,\n  \"authoritative_commands_only\": true,"
+            << "\n  \"injected_damage_stats_items_or_xp\": false,"
+            << "\n  \"human_pacing_measured\": false,\n  \"visible_playthrough_performed\": false,"
+            << "\n  \"gathering_progress_before_combat\": " << gatheringBefore
+            << ",\n  \"mining_progress_before_combat\": " << miningBefore
+            << ",\n  \"first_combat_target\": \"owner_scoped_practice_mossling\","
+            << "\n  \"first_combat_damage_dealt\": " << damageDealt
+            << ",\n  \"first_combat_damage_taken\": " << damageTaken
+            << ",\n  \"first_combat_minimum_health\": " << minimumHealth
+            << ",\n  \"first_combat_attack_xp\": " << attackXPGained
+            << ",\n  \"first_combat_defence_xp\": " << defenceXPGained
+            << ",\n  \"first_kill_tick\": " << firstKillTick
+            << ",\n  \"first_attack_command_start_tick\": " << firstAttackCommandStartTick
+            << ",\n  \"first_combat_ticks\": " << firstFightTicks
+            << ",\n  \"first_combat_food_consumed\": " << firstFightFoodUsed
+            << ",\n  \"tutorial_return_tick\": " << tutorialReturnTick
+            << ",\n  \"food_consumed\": " << foodUsed
+            << ",\n  \"loot_quantity_banked\": " << lootQuantity
+            << ",\n  \"quest_coins_earned_after_combat\": " << expectedCoins
+            << ",\n  \"both_basic_quests_completed\": true,"
+            << "\n  \"waited_for_post_combat_bank\": true,\n  \"waited_for_return_to_mara\": true,"
+            << "\n  \"save_round_trip_count\": " << saveChecks.size()
+            << ",\n  \"resumed_after_bank\": true,"
+            << "\n  \"resumed_world_and_rng_restart\": true,"
+            << "\n  \"resumed_owned_items_equal\": true,"
+            << "\n  \"resumed_start_tick\": " << resumeStartTick
+            << ",\n  \"resumed_tutorial_return_tick\": " << resumed.ticks
+            << ",\n  \"resumed_quest_coins_earned_after_combat\": " << resumedCoins
+            << ",\n  \"resumed_save_round_trip_count\": " << resumedChecks.size()
+            << ",\n  \"death_recovery_exercised\": false,"
+            << "\n  \"total_simulation_ticks\": " << replay.ticks << "\n}\n";
+        return {out.str(), passed};
+    }
     RoundTrip(replay, "awaiting-mara", snapshot, saves, saveChecks);
     const bool waitedForReturn =
         player.GetTutorialState().GetStep() == TutorialStep::RETURN_AND_CHOOSE;
@@ -395,6 +536,7 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         "returning to Mara did not complete the normal tutorial");
     replay.Submit(DialogueCloseCommand{player.GetID(), dialogue});
     checkpoint("return_to_mara", replay);
+    const int tutorialReturnTick = replay.ticks;
     auto afterCombat = RoundTrip(replay, "post-combat", snapshot, saves, saveChecks);
 
     Totals expected = Owned(world, player);
@@ -484,6 +626,12 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         << "  \"first_combat_target\": \"owner_scoped_practice_mossling\",\n"
         << "  \"first_kill_tick\": " << firstKillTick << ",\n  \"first_combat_damage_dealt\": " << damageDealt
         << ",\n  \"first_combat_damage_taken\": " << damageTaken << ",\n  \"first_combat_minimum_health\": " << minimumHealth
+        << ",\n  \"first_combat_attack_xp\": " << attackXPGained
+        << ",\n  \"first_combat_defence_xp\": " << defenceXPGained
+        << ",\n  \"first_attack_command_start_tick\": " << firstAttackCommandStartTick
+        << ",\n  \"first_combat_ticks\": " << firstFightTicks
+        << ",\n  \"first_combat_food_consumed\": " << firstFightFoodUsed
+        << ",\n  \"tutorial_return_tick\": " << tutorialReturnTick
         << ",\n  \"food_consumed\": " << foodUsed << ",\n  \"actual_health_restored\": " << healthRestored
         << ",\n  \"full_health_food_rejected_without_consumption\": true,\n  \"loot_items_received_and_banked\": " << loot.size()
         << ",\n  \"loot_quantity\": " << lootQuantity << ",\n  \"waited_for_post_combat_bank\": "

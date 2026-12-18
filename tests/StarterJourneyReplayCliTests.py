@@ -42,6 +42,18 @@ class StarterJourneyReplayCliTests(unittest.TestCase):
             ["saves/development-player.save", "world with spaces.json"])
         self.assertEqual(list(self.scratch.iterdir()), [])
 
+    def assert_comparable_first_fight(self, preparation, journey):
+        self.assertGreaterEqual(journey["first_attack_command_start_tick"], preparation["simulation_ticks"])
+        self.assertGreater(journey["first_combat_ticks"], 0)
+        self.assertEqual(journey["first_combat_ticks"],
+                         journey["first_kill_tick"] - journey["first_attack_command_start_tick"])
+        self.assertGreater(journey["tutorial_return_tick"], journey["first_kill_tick"])
+        self.assertLessEqual(journey["tutorial_return_tick"], journey["total_simulation_ticks"])
+        for key in ("first_combat_attack_xp", "first_combat_defence_xp", "first_combat_food_consumed"):
+            self.assertGreaterEqual(journey[key], 0, key)
+        self.assertLessEqual(journey["first_combat_food_consumed"], journey["food_consumed"])
+        self.assertLessEqual(journey["first_combat_food_consumed"], preparation["cooked_meat_carried"])
+
     def test_full_journey_repeatable_and_isolated(self):
         first = self.run_tool("--replay-starter-journey", "--world", self.world)
         second = self.run_tool("--replay-starter-journey", "--world", self.world)
@@ -51,6 +63,7 @@ class StarterJourneyReplayCliTests(unittest.TestCase):
         result = json.loads(first.stdout)
         self.assertEqual(result["kind"], "authoritative-starter-journey-replay")
         preparation, journey = result["preparation"], result["journey"]
+        self.assert_comparable_first_fight(preparation, journey)
         self.assertEqual(preparation["profile"], "fresh")
         self.assertEqual(preparation["starting_coins"], 0)
         self.assertFalse(preparation["injected_materials_or_xp"])
@@ -92,9 +105,68 @@ class StarterJourneyReplayCliTests(unittest.TestCase):
         self.assertGreater(checks["pending-recovery"]["pile_remaining_ticks"], 0)
         self.assertFalse(checks["recovered"]["pending_recovery_pile"])
         stages = journey["stages"]
+        self.assertEqual(journey["tutorial_return_tick"],
+                         next(s["cumulative_ticks"] for s in stages if s["name"] == "return_to_mara"))
+        self.assertLess(journey["tutorial_return_tick"], journey["total_simulation_ticks"])
+        self.assertEqual(journey["first_combat_food_consumed"],
+                         sum(e["stage"] == "first_combat" for e in journey["food_events"]))
         ticks = [s["cumulative_ticks"] for s in stages]
         self.assertEqual(ticks, sorted(ticks))
         self.assertGreater(journey["total_simulation_ticks"], journey["first_kill_tick"])
+        self.assert_isolated()
+
+    def test_short_journey_repeatable_and_isolated(self):
+        first = self.run_tool("--replay-starter-short-journey", "--world", self.world)
+        second = self.run_tool("--replay-starter-short-journey", "--world", self.world)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(first.stdout, second.stdout)
+        result = json.loads(first.stdout)
+        self.assertEqual(result["kind"], "authoritative-starter-short-journey-replay")
+        preparation, journey = result["preparation"], result["journey"]
+        self.assert_comparable_first_fight(preparation, journey)
+        self.assertEqual(journey["first_combat_food_consumed"], 0)
+        self.assertEqual(journey["tutorial_return_tick"], journey["total_simulation_ticks"])
+        self.assertEqual(preparation["gathered"], {"normal_logs": 1, "copper_ore": 3, "tin_ore": 3})
+        self.assertEqual(preparation["first_shield_equipped_tick"], 0)
+        self.assertEqual(preparation["quest_coins_earned"], 0)
+        self.assertEqual(preparation["cooked_meat_carried"], 0)
+        self.assertEqual(journey["gathering_progress_before_combat"], 1)
+        self.assertEqual(journey["mining_progress_before_combat"], 3)
+        self.assertEqual(journey["first_combat_target"], "owner_scoped_practice_mossling")
+        self.assertEqual(journey["first_combat_damage_dealt"], 10)
+        self.assertGreater(journey["first_combat_minimum_health"], 0)
+        self.assertGreaterEqual(journey["first_combat_attack_xp"], 0)
+        self.assertGreaterEqual(journey["first_combat_defence_xp"], 0)
+        self.assertEqual(journey["food_consumed"], 0)
+        self.assertGreater(journey["loot_quantity_banked"], 0)
+        self.assertEqual(journey["quest_coins_earned_after_combat"], 20)
+        self.assertEqual(journey["save_round_trip_count"], 4)
+        for key in ("resumed_after_bank", "resumed_world_and_rng_restart", "resumed_owned_items_equal"):
+            self.assertTrue(journey[key], key)
+        self.assertEqual(journey["resumed_save_round_trip_count"], 1)
+        self.assertEqual(journey["resumed_quest_coins_earned_after_combat"],
+                         journey["quest_coins_earned_after_combat"])
+        self.assertGreater(journey["resumed_start_tick"], journey["first_kill_tick"])
+        self.assertLess(journey["resumed_start_tick"], journey["tutorial_return_tick"])
+        self.assertGreater(journey["resumed_tutorial_return_tick"], journey["resumed_start_tick"])
+        self.assertLess(journey["resumed_tutorial_return_tick"], 20000)
+        for key in ("all_checks_passed", "authoritative_commands_only", "both_basic_quests_completed",
+                    "waited_for_post_combat_bank", "waited_for_return_to_mara"):
+            self.assertTrue(journey[key], key)
+        for key in ("injected_damage_stats_items_or_xp", "human_pacing_measured",
+                    "visible_playthrough_performed", "death_recovery_exercised"):
+            self.assertFalse(journey[key], key)
+        self.assertGreater(journey["total_simulation_ticks"], journey["first_kill_tick"])
+        self.assertLess(journey["total_simulation_ticks"], 20000)
+        self.assert_isolated()
+
+    def test_short_journey_requires_world_and_rejects_save_argument(self):
+        for arguments in (("--replay-starter-short-journey",),
+                          ("--replay-starter-short-journey", "--save", self.sentinel)):
+            run = self.run_tool(*arguments)
+            self.assertEqual(run.returncode, 2, run.stderr)
+            self.assertEqual(run.stdout, "")
         self.assert_isolated()
 
     def test_upgrade_mode_keeps_existing_scope_and_creates_no_saves(self):
