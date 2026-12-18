@@ -142,6 +142,15 @@ class StarterJourneyReplayCliTests(unittest.TestCase):
         self.assertGreater(journey["loot_quantity_banked"], 0)
         self.assertEqual(journey["quest_coins_earned_after_combat"], 20)
         self.assertEqual(journey["save_round_trip_count"], 4)
+        for key in ("resumed_after_bank", "resumed_world_and_rng_restart", "resumed_owned_items_equal"):
+            self.assertTrue(journey[key], key)
+        self.assertEqual(journey["resumed_save_round_trip_count"], 1)
+        self.assertEqual(journey["resumed_quest_coins_earned_after_combat"],
+                         journey["quest_coins_earned_after_combat"])
+        self.assertGreater(journey["resumed_start_tick"], journey["first_kill_tick"])
+        self.assertLess(journey["resumed_start_tick"], journey["tutorial_return_tick"])
+        self.assertGreater(journey["resumed_tutorial_return_tick"], journey["resumed_start_tick"])
+        self.assertLess(journey["resumed_tutorial_return_tick"], 20000)
         for key in ("all_checks_passed", "authoritative_commands_only", "both_basic_quests_completed",
                     "waited_for_post_combat_bank", "waited_for_return_to_mara"):
             self.assertTrue(journey[key], key)
