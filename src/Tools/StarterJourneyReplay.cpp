@@ -446,8 +446,11 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
                 "short route advanced before returning to Mara");
             const int guide = Npc(session.world, NpcType::DEVELOPMENT_GUIDE);
             const auto dialogue = session.Talk(guide);
-            Require(actor.GetTutorialState().IsCompleted() && !actor.GetTutorialState().IsSkipped(),
-                "returning to Mara did not complete the normal tutorial");
+            // The short route has not yet claimed Gathering Basics. Talking
+            // opens Mara's reward dialogue, but the accepted claim is what
+            // completes RETURN_AND_CHOOSE while that dialogue is active.
+            Require(actor.GetTutorialState().GetStep() == TutorialStep::RETURN_AND_CHOOSE,
+                "Mara dialogue alone completed an unpaid tutorial");
             const int before = actor.GetInventory().GetItemAmount(ItemType::COINS);
             int expectedCoins = 0;
             for (const auto id : {QuestId::GATHERING_BASICS, QuestId::MINING_BASICS})
@@ -457,6 +460,9 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
                 expectedCoins += definition->rewardAmount;
                 session.Submit(QuestCompleteCommand{actor.GetID(), guide, dialogue, id});
                 questProgress(actor, id, QuestState::COMPLETED);
+                if (id == QuestId::GATHERING_BASICS)
+                    Require(actor.GetTutorialState().IsCompleted() && !actor.GetTutorialState().IsSkipped(),
+                        "claiming Gathering Basics from Mara did not complete the normal tutorial");
             }
             Require(actor.GetInventory().GetItemAmount(ItemType::COINS) - before == expectedCoins,
                 "short route reward coin delta does not match catalogue");
