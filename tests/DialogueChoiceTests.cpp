@@ -6,6 +6,7 @@
 
 #include "../src/Tools/AuthoritativeReplay.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <system_error>
@@ -165,12 +166,115 @@ namespace
         }
     }
 
+    // Position and lethal damage are fixture controls; every grant is a command.
+    void CheckLoanerReissueAfterExpiry(TestContext &test)
+    {
+        try
+        {
+            World world(71U, 72U, 73U);
+            const int id = world.CreatePlayer(PlayerInitializationMode::FRESH_START);
+            auto *player = dynamic_cast<Player *>(world.GetEntityByID(id));
+            if (!player) throw std::runtime_error("missing reissue fixture actor");
+            auto &bag = player->GetInventory();
+            bag = Inventory{};
+            player->GetTutorialState().Skip();
+            AuthoritativeReplay replay{world, *player};
+
+            const auto prompt = [&](bool expected)
+            {
+                player->GetPosition().SetPosition(2, 3);
+                const auto session = replay.Talk(1);
+                replay.Submit(DialogueContinueCommand{id, session});
+                replay.Submit(DialogueContinueCommand{id, session});
+                const auto &events = world.GetNpcTalkEvents();
+                if (events.empty() || events.back().sessionId != session ||
+                    events.back().nodeId != DialogueNodeId::DEVELOPMENT_GUIDE_TOPIC_PROMPT)
+                    throw std::runtime_error("missing emergency topic prompt");
+                const auto &choices = events.back().choices;
+                test.Expect(std::any_of(choices.begin(), choices.end(), [](const auto &choice)
+                    { return choice.id == DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS; })
+                    == expected, "Loaner option reflects current recovery ownership");
+                return session;
+            };
+            const auto request = [&](DialogueSessionId session)
+            {
+                world.EnqueueCommand(DialogueChooseCommand{id, session,
+                    DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS});
+                world.Update();
+            };
+            const auto expectBag = [&](int count)
+            {
+                test.ExpectEqual(bag.GetItemAmount(ItemType::LOANED_AXE), count,
+                    "Expected loaned axe quantity");
+                test.ExpectEqual(bag.GetItemAmount(ItemType::LOANED_PICKAXE), count,
+                    "Expected loaned pickaxe quantity");
+                test.ExpectEqual(bag.GetItemAmount(ItemType::COINS), 0,
+                    "Death and reissue do not create currency");
+            };
+
+            request(prompt(true));
+            expectBag(1);
+            for (int cycle = 0; cycle < 2; ++cycle)
+            {
+                // Both loaners remain bagged so ordinary post-tutorial loss applies.
+                player->GetPosition().SetPosition(10, 10);
+                player->ApplyDamage(100000);
+                world.Update();
+                expectBag(0);
+                test.Expect(!player->IsAlive(), "Lethal fixture reaches death state");
+                for (int tick = 0; tick < 4; ++tick) world.Update();
+                if (!player->IsAlive()) throw std::runtime_error("fixture did not respawn");
+                const auto *pile = world.GetPlayerRecoveryPile(id);
+                if (!pile) throw std::runtime_error("missing loaner recovery pile");
+                const int expiry = pile->expiryTick;
+                const auto expectPile = [&]()
+                {
+                    const auto *current = world.GetPlayerRecoveryPile(id);
+                    if (!current) throw std::runtime_error("loaner pile disappeared early");
+                    int axes = 0, picks = 0;
+                    for (const auto &entry : current->items)
+                    {
+                        if (entry.itemType == ItemType::LOANED_AXE) axes += entry.quantity;
+                        if (entry.itemType == ItemType::LOANED_PICKAXE) picks += entry.quantity;
+                    }
+                    test.ExpectEqual(axes, 1, "Live pile holds exactly one loaned axe");
+                    test.ExpectEqual(picks, 1, "Live pile holds exactly one loaned pickaxe");
+                    test.ExpectEqual(current->expiryTick, expiry, "Request does not extend pile expiry");
+                };
+                expectPile();
+
+                // Even a submitted choice ID while the topic is hidden cannot create a duplicate.
+                request(prompt(false));
+                expectBag(0);
+                expectPile();
+                if (world.GetCurrentTick() >= expiry)
+                    throw std::runtime_error("fixture reached expiry before live-pile check");
+                while (world.GetCurrentTick() < expiry) world.Update();
+                test.Expect(world.GetPlayerRecoveryPile(id) == nullptr,
+                    "Expired loaner pile is removed");
+                expectBag(0);
+
+                request(prompt(true));
+                expectBag(1);
+                request(prompt(false));
+                expectBag(1);
+                test.Expect(world.GetPlayerRecoveryPile(id) == nullptr,
+                    "Replacement does not recreate the expired pile");
+            }
+        }
+        catch (const std::exception &error)
+        {
+            test.Expect(false, std::string("Loaner expiry and reissue: ") + error.what());
+        }
+    }
+
 }
 
 int main()
 {
     TestContext test;
     CheckLoanerRecoveryAcrossReload(test);
+    CheckLoanerReissueAfterExpiry(test);
     const DialogueDefinition *authored = DialogueDefinitionDatabase::TryGet(
         DialogueId::DEVELOPMENT_GUIDE_INTRO);
     const DialogueNodeDefinition *prompt = DialogueDefinitionDatabase::TryGetNode(
