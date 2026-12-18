@@ -296,6 +296,7 @@ void PrepareWarden(AuthoritativeReplay &run)
     const int needed = std::max(0, targetTonics - Amount(actor, ItemType::HEALING_TONIC));
     const int budget = needed * 20;
     const int start = run.ticks;
+    std::cout << "warden_supply_target=" << targetTonics << std::endl;
     if (Amount(actor, ItemType::COINS) < budget)
     {
         run.Equip(ItemType::BRONZE_PICKAXE);
@@ -351,7 +352,8 @@ void FightWarden(AuthoritativeReplay &run)
         for (const auto &event : run.world.GetMeleeCombatEvents())
         {
             if (event.defenderEntityID == id) damageTaken += event.actualDamageApplied;
-            if (event.defenderEntityID == target) damageDealt += event.actualDamageApplied;
+            if (event.attackerEntityID == id && event.defenderEntityID == target)
+                damageDealt += event.actualDamageApplied;
         }
         for (const auto &event : run.world.GetEntityDiedEvents())
             if (event.deadEntityID == target && event.killerEntityID == id) return true;
@@ -395,6 +397,7 @@ void FightWarden(AuthoritativeReplay &run)
     catch (...)
     {
         // The last throwing tick may not have reached observe(); these are partial metrics.
+        minimumHealth = std::min(minimumHealth, actor.GetCurrentHealth());
         std::cout << "warden_attempt_failed=1\n";
         report();
         throw;
