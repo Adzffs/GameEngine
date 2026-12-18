@@ -181,7 +181,8 @@ void PrepareCombat(AuthoritativeReplay &run)
     auto &actor = run.player;
     const int id = actor.GetID();
     run.Submit(SkipTutorialCommand{id});
-    Need(actor.GetTutorialState().IsCompleted(), "tutorial skip did not apply");
+    Need(actor.GetTutorialState().IsCompleted() && actor.GetTutorialState().IsSkipped(),
+        "tutorial skip did not apply");
     const auto plan = StarterJourney::GetMaterialPlan(false);
     run.Equip(ItemType::WOODEN_SHIELD);
     run.Equip(ItemType::BRONZE_PICKAXE);
@@ -201,7 +202,7 @@ void PrepareCombat(AuthoritativeReplay &run)
     for (int batch = 0; Amount(actor, ItemType::COINS) < tonicBudget; ++batch)
     {
         Need(batch < 8, "bounded food funding failed");
-        run.Equip(ItemType::BRONZE_PICKAXE);
+        Need(actor.GetEquipment().IsEquipped(ItemType::BRONZE_PICKAXE), "funding tool not equipped");
         run.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, 10);
         const int before = Amount(actor, ItemType::COINS);
         auto shop = run.OpenShop(guide);
@@ -220,7 +221,8 @@ void PrepareCombat(AuthoritativeReplay &run)
     std::cout << "combat_preparation_ticks=" << run.ticks << '\n';
 }
 
-int LivingAshfang(AuthoritativeReplay &run)
+template<class Observe>
+int LivingAshfang(AuthoritativeReplay &run, Observe observe)
 {
     for (int bound = 0; bound < 2000; ++bound)
     {
@@ -230,6 +232,7 @@ int LivingAshfang(AuthoritativeReplay &run)
                 monster->GetNpcType() == NpcType::AGGRESSIVE_DEVELOPMENT_MONSTER)
                 return monster->GetID();
         run.Step();
+        observe(-1);
     }
     throw std::runtime_error("Ashfang did not respawn within the replay bound");
 }
@@ -251,7 +254,7 @@ void FightAshfangs(AuthoritativeReplay &run)
     };
     for (int kills = 1; kills <= 3; ++kills)
     {
-        const int target = LivingAshfang(run);
+        const int target = LivingAshfang(run, observe);
         run.Submit(AttackCommand{id, target});
         bool defeated = observe(target);
         for (int bound = 0; !defeated; ++bound)
@@ -359,6 +362,9 @@ void Continue(const StarterWorldExport::Snapshot &snapshot,
     {
         PrepareCombat(run);
         FightAshfangs(run);
+        // Save at the reward contact, not next to a resetting monster spawn.
+        Visit(run, sera);
+        State(actor, QuestId::FANGS_AT_THE_GATE, QuestState::READY_TO_COMPLETE, 3);
         const auto prefix = alternate ? "nessa" : "torren";
         const auto ready = completed.parent_path() / (std::string(prefix) + "-fangs-ready.save");
         const auto claimed = completed.parent_path() / (std::string(prefix) + "-fangs-claimed.save");
