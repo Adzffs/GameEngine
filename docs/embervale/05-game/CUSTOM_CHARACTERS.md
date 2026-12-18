@@ -229,3 +229,22 @@ Keep one canonical backlog and this owning design. The dated review owns observa
 When an improvement lands, update its finding, the parent backlog status/notes, current status, relevant guidance and verification in the same change. Record native renderer captures separately from an authoring GIF or browser preview. Mark owner visual acceptance only after actual feedback on that version.
 
 **Current comparison.** The owner approved both trouser lengths in the [eight-way movement preview](../06-development/CHARACTER_EIGHT_WAY_WALK_2026-11-26.md). The playable appearance renderer, equipment and action coverage are open.
+
+### 18 December 2026 — isolate the world-renderer acceptance groups
+
+ART-007 / ENG-007 / QA-005, River Crossing milestone [#52](https://github.com/Adzffs/GameEngine/issues/52). The [17 December exact-pin Linux report](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7820792638) recorded 138/139 client CTests: CharacterFitPreviewTests hit its 150-second timeout in the sweep, then passed alone in 122.1 seconds. This is an observed suite-level timing failure, not evidence of a broken garment.
+
+The existing renderer fixture now registers three independently bounded, serial CTests, with separate disposable output directories:
+
+| Group | Renderer invocations | Requested sequence frames | Coverage |
+|---|---:|---:|---|
+| cardinal | 20 | 555 | Still outfits and scale, shield, shared east prefixes, north/west turn and arrival, equipped walking |
+| diagonal | 14 | 552 | Four diagonal approaches, eight distinct standing comparisons, sword/shield locomotion |
+| actions | 14 | 225 | Chop, mine and melee in three outfits, five invalid-input captures |
+| Total | 48 | 1,332 | Same invocations and comparisons as the original script |
+
+Use `ctest --test-dir <client-build> -R '^CharacterFitPreviewTests\.' --output-on-failure` to run **all three** groups. The old anchored test name without the suffix is no longer valid; the Python script with its original two positional arguments still runs the entire fixture. For a targeted rerun, select one suffix or pass `--group cardinal|diagonal|actions` (one value) to the Python script. The 30-second per-render limit, 150-second per-CTest limit, graphics/art labels and RUN_SERIAL remain. The aggregate worst-case CTest budget is now 450 seconds, not 150; no claim of improved render speed is made.
+
+Evidence in this development environment: fetched original script blob `65d712f57d384bdbd40fa939e5e1c03de2007389` and reproduced its Git hash locally. Python 3.13.5 compiled the changed script (blob `b4f4e8e127bc5e72d200d5adf1bb7d04ec918971`). A stand-in renderer fixture compared the original, the new default all mode and the concatenated individual groups: the same 48 unique invocations, in order, including normalized arguments, focus, working directory, timeout and capture flags; 1,332 sequence frames. Injected duplicate shield appearance, duplicate diagonal stand, mining outfit reversion and partial output on invalid waypoint were each rejected; unknown groups reject via API and CLI. A disposable CMake 3.31.6 project configured the exact registration block and CTest JSON confirmed all three names, group arguments, labels, serial flags and timeouts. These are fixture and registration checks, **not production SDL renders**.
+
+Stacked on #62 because its CMake blob is identical to the current combined pin df93eac. No other sibling changes the preview Python script or this document. Native checkout failed DNS again. Next: integrate the three files into the next review pin, run the three production SDL groups, record individual elapsed times and execute a clean complete client sweep. If any group still times out, profile the renderer and image writes instead of removing comparisons. The prior 138/139 result remains historical; ART-007, ENG-007 and QA-005 acceptance, human visual quality, Windows and real-device performance remain open. No artwork, paid credits, runtime, CI settings, release or canon changes.
