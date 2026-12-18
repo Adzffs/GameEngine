@@ -4,7 +4,11 @@
 #include "../src/Player/Player.h"
 #include "../src/World/World.h"
 
+#include "../src/Tools/AuthoritativeReplay.h"
+
 #include <cstddef>
+#include <filesystem>
+#include <system_error>
 #include <type_traits>
 
 static_assert(std::is_same_v<decltype(DialogueChooseCommand::actorEntityID), int>);
@@ -33,11 +37,140 @@ namespace
         world.Update();
         return session;
     }
+    // Arrange a legacy stranded save once; all recovery and gathering afterwards
+    // uses the ordinary server command queue and real player save files.
+    void CheckLoanerRecoveryAcrossReload(TestContext &test)
+    {
+        std::filesystem::path directory;
+        for (int suffix = 0; suffix < 100; ++suffix)
+        {
+            const auto candidate = std::filesystem::temp_directory_path() /
+                ("embervale_loaner_recovery_" + std::to_string(suffix));
+            if (std::filesystem::create_directory(candidate))
+            {
+                directory = candidate;
+                break;
+            }
+        }
+        test.Expect(!directory.empty(), "Reserve disposable loaner save directory");
+        if (directory.empty()) return;
+        struct Cleanup
+        {
+            std::filesystem::path path;
+            ~Cleanup() { std::error_code error; std::filesystem::remove_all(path, error); }
+        } cleanup{directory};
+
+        try
+        {
+            const auto legacyPath = directory / "stranded.save";
+            const auto loanPath = directory / "loaned.save";
+            const auto gatheredPath = directory / "gathered.save";
+            {
+                World world(71U, 72U, 73U);
+                auto *player = dynamic_cast<Player *>(world.GetEntityByID(
+                    world.CreatePlayer(PlayerInitializationMode::FRESH_START)));
+                if (!player) throw std::runtime_error("missing legacy fixture actor");
+                player->GetPosition().SetPosition(2, 3);
+                player->GetInventory() = Inventory{};
+                if (!world.SavePlayerToFile(player->GetID(), legacyPath).IsSuccess())
+                    throw std::runtime_error("could not save stranded fixture");
+            }
+
+            {
+                World world(71U, 72U, 73U);
+                const auto load = world.LoadOrCreatePlayerFromFile(legacyPath);
+                auto *player = dynamic_cast<Player *>(world.GetEntityByID(load.GetPlayerEntityID()));
+                if (!load.IsSuccess() || !load.WasLoadedFromFile() || !player)
+                    throw std::runtime_error("could not load stranded fixture");
+                AuthoritativeReplay replay{world, *player};
+                const auto session = replay.Talk(1);
+                replay.Submit(DialogueContinueCommand{player->GetID(), session});
+                replay.Submit(DialogueContinueCommand{player->GetID(), session});
+                replay.Submit(DialogueChooseCommand{player->GetID(), session,
+                    DialogueChoiceId::DEVELOPMENT_GUIDE_EMERGENCY_TOOLS});
+                if (player->GetInventory().GetItemAmount(ItemType::LOANED_AXE) != 1 ||
+                    player->GetInventory().GetItemAmount(ItemType::LOANED_PICKAXE) != 1)
+                    throw std::runtime_error("stranded save did not receive exactly one of each loaner");
+                test.ExpectEqual(player->GetInventory().GetItemAmount(ItemType::COINS), 0,
+                    "Loan grant does not create currency");
+                if (!world.SavePlayerToFile(player->GetID(), loanPath).IsSuccess())
+                    throw std::runtime_error("could not save issued loaners");
+            }
+
+            {
+                World world(71U, 72U, 73U);
+                const auto load = world.LoadOrCreatePlayerFromFile(loanPath);
+                auto *player = dynamic_cast<Player *>(world.GetEntityByID(load.GetPlayerEntityID()));
+                if (!load.IsSuccess() || !load.WasLoadedFromFile() || !player)
+                    throw std::runtime_error("could not reload issued loaners");
+                AuthoritativeReplay replay{world, *player};
+                const auto groundCount = world.GetGroundItems().size();
+                for (const auto item : {ItemType::LOANED_AXE, ItemType::LOANED_PICKAXE})
+                {
+                    const int slot = replay.Slot(item);
+                    world.EnqueueCommand(DropInventoryItemCommand{player->GetID(), slot, 1});
+                    replay.Step();
+                    test.ExpectEqual(player->GetInventory().GetItemAmount(item), 1,
+                        "Reloaded loaner cannot be dropped");
+                }
+                test.ExpectEqual(world.GetGroundItems().size(), groundCount,
+                    "Rejected loaner drops create no ground items");
+
+                const auto shop = replay.OpenShop(1);
+                for (const auto item : {ItemType::LOANED_AXE, ItemType::LOANED_PICKAXE})
+                {
+                    world.EnqueueCommand(ShopSellCommand{player->GetID(), shop, item, 1});
+                    replay.Step();
+                    test.ExpectEqual(player->GetInventory().GetItemAmount(item), 1,
+                        "Reloaded loaner cannot be sold");
+                }
+                test.ExpectEqual(player->GetInventory().GetItemAmount(ItemType::COINS), 0,
+                    "Rejected loaner sales produce no currency");
+                replay.Submit(ShopCloseCommand{player->GetID(), shop});
+
+                const auto woodXP = player->GetSkills().GetSkill(SkillType::WOODCUTTING).GetXP();
+                const auto mineXP = player->GetSkills().GetSkill(SkillType::MINING).GetXP();
+                replay.Equip(ItemType::LOANED_AXE);
+                replay.Gather(ResourceType::NORMAL_TREE, ItemType::LOG, 1);
+                test.Expect(player->GetSkills().GetSkill(SkillType::WOODCUTTING).GetXP() > woodXP,
+                    "Reloaded loaned axe earns actual gathering XP");
+                replay.Equip(ItemType::LOANED_PICKAXE);
+                replay.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, 1);
+                test.Expect(player->GetSkills().GetSkill(SkillType::MINING).GetXP() > mineXP,
+                    "Reloaded loaned pickaxe earns actual mining XP");
+                test.ExpectEqual(player->GetInventory().GetItemAmount(ItemType::COINS), 0,
+                    "Gathering with loaners creates no direct currency");
+                if (!world.SavePlayerToFile(player->GetID(), gatheredPath).IsSuccess())
+                    throw std::runtime_error("could not save recovered gathering progress");
+            }
+
+            World world(71U, 72U, 73U);
+            const auto load = world.LoadOrCreatePlayerFromFile(gatheredPath);
+            auto *player = dynamic_cast<Player *>(world.GetEntityByID(load.GetPlayerEntityID()));
+            if (!load.IsSuccess() || !load.WasLoadedFromFile() || !player)
+                throw std::runtime_error("could not reload recovered gathering progress");
+            test.Expect(player->GetInventory().GetItemAmount(ItemType::LOG) >= 1 &&
+                player->GetInventory().GetItemAmount(ItemType::COPPER_ORE) >= 1,
+                "Gathered resources survive another reload");
+            for (const auto item : {ItemType::LOANED_AXE, ItemType::LOANED_PICKAXE})
+                test.ExpectEqual(player->GetInventory().GetItemAmount(item) +
+                    (player->GetEquipment().IsEquipped(item) ? 1 : 0), 1,
+                    "Loaner identity and quantity survive gathering and reload");
+            test.ExpectEqual(player->GetInventory().GetItemAmount(ItemType::COINS), 0,
+                "No loaner cash-out across save checkpoints");
+        }
+        catch (const std::exception &error)
+        {
+            test.Expect(false, std::string("Loaner recovery journey: ") + error.what());
+        }
+    }
+
 }
 
 int main()
 {
     TestContext test;
+    CheckLoanerRecoveryAcrossReload(test);
     const DialogueDefinition *authored = DialogueDefinitionDatabase::TryGet(
         DialogueId::DEVELOPMENT_GUIDE_INTRO);
     const DialogueNodeDefinition *prompt = DialogueDefinitionDatabase::TryGetNode(
