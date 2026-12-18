@@ -26,7 +26,9 @@ ItemDatabase::GetAllItemTypes()
         ItemType::DEVELOPER_GODSWORD,
         ItemType::WOODEN_SHIELD,
         ItemType::WOODEN_PLANKS,
-        ItemType::HEALING_TONIC};
+        ItemType::HEALING_TONIC,
+        ItemType::LOANED_AXE,
+        ItemType::LOANED_PICKAXE};
 
     return itemTypes;
 }
@@ -311,6 +313,16 @@ const ItemDefinition &ItemDatabase::Get(
         StatBlock(),
         FoodDefinition{12}};
 
+    // Recovery-only equipment: slower than ordinary Bronze.
+    static const ItemDefinition loanedAxe{
+        ItemType::LOANED_AXE, "Loaned axe", false,
+        EquipmentSlotType::WEAPON, ToolType::AXE,
+        SkillType::WOODCUTTING, 1, 6};
+    static const ItemDefinition loanedPickaxe{
+        ItemType::LOANED_PICKAXE, "Loaned pickaxe", false,
+        EquipmentSlotType::WEAPON, ToolType::PICKAXE,
+        SkillType::MINING, 1, 6};
+
     switch (itemType)
     {
     case ItemType::LOG:
@@ -382,6 +394,10 @@ const ItemDefinition &ItemDatabase::Get(
     case ItemType::HEALING_TONIC:
         return healingTonic;
 
+    case ItemType::LOANED_AXE:
+        return loanedAxe;
+    case ItemType::LOANED_PICKAXE:
+        return loanedPickaxe;
     case ItemType::NONE:
     default:
         return none;

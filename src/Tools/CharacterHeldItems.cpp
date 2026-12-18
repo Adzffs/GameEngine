@@ -1,3 +1,4 @@
+#include "../Tutorial/EmergencyToolRecovery.h"
 #include "CharacterHeldItems.h"
 #include "CharacterMotion.h"
 #include "../Content/Assets/WorldArtResources.h"
@@ -17,7 +18,7 @@ namespace
 
     const Item *Visual(ItemType type)
     {
-        const auto it = std::ranges::find(Items, type, &Item::type);
+        const auto it = std::ranges::find(Items, EmergencyToolRecovery::VisualEquivalent(type), &Item::type);
         return it == Items.end() ? nullptr : &*it;
     }
 

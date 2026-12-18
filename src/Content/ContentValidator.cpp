@@ -152,6 +152,12 @@ namespace
             return "WOODEN_SHIELD";
         case ItemType::WOODEN_PLANKS:
             return "WOODEN_PLANKS";
+        case ItemType::HEALING_TONIC:
+            return "HEALING_TONIC";
+        case ItemType::LOANED_AXE:
+            return "LOANED_AXE";
+        case ItemType::LOANED_PICKAXE:
+            return "LOANED_PICKAXE";
         }
 
         return "UNKNOWN_ITEM";

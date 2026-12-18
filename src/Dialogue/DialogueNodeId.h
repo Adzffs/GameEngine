@@ -17,7 +17,8 @@ enum class DialogueNodeId
     TORREN_ASH_FAREWELL = 12,
     NESSA_THORNE_FAREWELL = 13,
     SERA_FLINT_FAREWELL = 14,
-    BRANN_DEEPWELL_FAREWELL = 15
+    BRANN_DEEPWELL_FAREWELL = 15,
+    DEVELOPMENT_GUIDE_EMERGENCY_RESPONSE = 16
 };
 
 constexpr bool IsValidDialogueNodeId(DialogueNodeId id)
@@ -36,5 +37,6 @@ constexpr bool IsValidDialogueNodeId(DialogueNodeId id)
            id == DialogueNodeId::TORREN_ASH_FAREWELL ||
            id == DialogueNodeId::NESSA_THORNE_FAREWELL ||
            id == DialogueNodeId::SERA_FLINT_FAREWELL ||
-           id == DialogueNodeId::BRANN_DEEPWELL_FAREWELL;
+           id == DialogueNodeId::BRANN_DEEPWELL_FAREWELL ||
+           id == DialogueNodeId::DEVELOPMENT_GUIDE_EMERGENCY_RESPONSE;
 }
