@@ -37,6 +37,7 @@ namespace
         "Usage: EmbervaleEconomyReport [--replay-timber-cycle <starting-coins> <cycles> [--world <snapshot.json>]]\n"
         "       EmbervaleEconomyReport --replay-starter-upgrade [--world <snapshot.json>]\n"
         "       EmbervaleEconomyReport --replay-starter-journey --world <snapshot.json>\n"
+        "       EmbervaleEconomyReport --replay-starter-short-journey --world <snapshot.json>\n"
         "       EmbervaleEconomyReport --help\n"
         "No arguments: validate content and report current starter prices, recipes and quest guidance.\n"
         "Timber replay uses explicit seed coins; starter replay gathers all its own materials and coins.\n"
@@ -142,7 +143,7 @@ namespace
     }
 
     std::string StarterReplay(const std::optional<StarterWorldExport::Snapshot> &snapshot,
-        bool completeJourney = false, bool *journeyPassed = nullptr)
+        bool completeJourney = false, bool *journeyPassed = nullptr, bool shortRoute = false)
     {
         QuietRuntime quiet;
         constexpr unsigned CombatSeed = 1337U, RewardSeed = 7331U, GatheringSeed = 9001U;
@@ -153,7 +154,7 @@ namespace
         if (player == nullptr || player->GetInventory().GetItemAmount(ItemType::COINS) != 0)
             throw std::runtime_error("starter replay did not create an unfunded fresh character");
         Replay replay{world, *player};
-        const auto plan = StarterJourney::GetMaterialPlan(true);
+        const auto plan = StarterJourney::GetMaterialPlan(!shortRoute);
         const auto *gathering = QuestDefinitionDatabase::TryGet(QuestId::GATHERING_BASICS);
         const auto *mining = QuestDefinitionDatabase::TryGet(QuestId::MINING_BASICS);
         if (gathering == nullptr || mining == nullptr || gathering->objectiveItem != ItemType::LOG ||
@@ -185,8 +186,8 @@ namespace
         checkpoint("accept_basic_quests");
 
         replay.Equip(ItemType::BRONZE_AXE);
-        const int logs = std::max(plan.normalLogs, gathering->requiredAmount);
-        const int copper = std::max(plan.copperOre, mining->requiredAmount);
+        const int logs = shortRoute ? plan.normalLogs : std::max(plan.normalLogs, gathering->requiredAmount);
+        const int copper = shortRoute ? plan.copperOre : std::max(plan.copperOre, mining->requiredAmount);
         replay.Gather(ResourceType::NORMAL_TREE, ItemType::LOG, logs);
         checkpoint("gather_normal_logs");
         replay.OpenStation(stationId(StationType::CRAFTING_TABLE));
@@ -198,11 +199,15 @@ namespace
             ItemType::WOODEN_PLANKS, ItemType::NONE, ItemType::WOODEN_PLANKS,
             ItemType::WOODEN_PLANKS, ItemType::WOODEN_PLANKS, ItemType::WOODEN_PLANKS,
             ItemType::NONE, ItemType::WOODEN_PLANKS, ItemType::NONE};
-        replay.Craft(shieldGrid);
+        int firstUpgradeTick = 0;
+        if (!shortRoute) replay.Craft(shieldGrid);
         replay.Submit(CloseStationCommand{player->GetID()});
-        replay.Equip(ItemType::WOODEN_SHIELD);
-        const int firstUpgradeTick = replay.ticks;
-        checkpoint("craft_and_equip_shield");
+        if (!shortRoute)
+        {
+            replay.Equip(ItemType::WOODEN_SHIELD);
+            firstUpgradeTick = replay.ticks;
+            checkpoint("craft_and_equip_shield");
+        }
 
         replay.Equip(ItemType::BRONZE_PICKAXE);
         replay.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, copper);
@@ -222,36 +227,40 @@ namespace
         const int swordTick = replay.ticks;
         checkpoint("forge_and_equip_sword");
 
-        replay.OpenStation(stationId(StationType::BANK), StationType::BANK);
-        while (player->GetInventory().GetItemAmount(ItemType::LOG) > 0)
+        int rewards = 0;
+        if (!shortRoute)
         {
-            const auto *bank = world.GetBankSession(player->GetID());
-            if (bank == nullptr) throw std::runtime_error("starter bank session did not open");
-            const int slot = replay.Slot(ItemType::LOG);
-            replay.Submit(BankDepositCommand{player->GetID(), bank->sessionId, player->GetBank().GetRevision(),
-                slot, player->GetInventory().GetSlots()[slot].GetAmount()});
+            replay.OpenStation(stationId(StationType::BANK), StationType::BANK);
+            while (player->GetInventory().GetItemAmount(ItemType::LOG) > 0)
+            {
+                const auto *bank = world.GetBankSession(player->GetID());
+                if (bank == nullptr) throw std::runtime_error("starter bank session did not open");
+                const int slot = replay.Slot(ItemType::LOG);
+                replay.Submit(BankDepositCommand{player->GetID(), bank->sessionId, player->GetBank().GetRevision(),
+                    slot, player->GetInventory().GetSlots()[slot].GetAmount()});
+            }
+            replay.Submit(BankCloseCommand{player->GetID(), world.GetBankSession(player->GetID())->sessionId});
+            checkpoint("bank_spare_logs");
+            dialogue = replay.Talk(guideId);
+            for (const auto id : {QuestId::GATHERING_BASICS, QuestId::MINING_BASICS})
+            {
+                replay.Submit(QuestCompleteCommand{player->GetID(), guideId, dialogue, id});
+                const auto *record = player->GetQuestJournal().TryGet(id);
+                if (record == nullptr || record->state != QuestState::COMPLETED)
+                    throw std::runtime_error("starter quest reward did not complete");
+            }
+            replay.Submit(DialogueCloseCommand{player->GetID(), dialogue});
+            rewards = player->GetInventory().GetItemAmount(ItemType::COINS);
+            const auto shop = replay.OpenShop(guideId);
+            replay.Submit(ShopBuyCommand{player->GetID(), shop, ItemType::COOKED_MEAT, 2});
+            replay.Submit(ShopCloseCommand{player->GetID(), shop});
+            checkpoint("claim_rewards_and_buy_food");
         }
-        replay.Submit(BankCloseCommand{player->GetID(), world.GetBankSession(player->GetID())->sessionId});
-        checkpoint("bank_spare_logs");
-        dialogue = replay.Talk(guideId);
-        for (const auto id : {QuestId::GATHERING_BASICS, QuestId::MINING_BASICS})
-        {
-            replay.Submit(QuestCompleteCommand{player->GetID(), guideId, dialogue, id});
-            const auto *record = player->GetQuestJournal().TryGet(id);
-            if (record == nullptr || record->state != QuestState::COMPLETED)
-                throw std::runtime_error("starter quest reward did not complete");
-        }
-        replay.Submit(DialogueCloseCommand{player->GetID(), dialogue});
-        const int rewards = player->GetInventory().GetItemAmount(ItemType::COINS);
-        const auto shop = replay.OpenShop(guideId);
-        replay.Submit(ShopBuyCommand{player->GetID(), shop, ItemType::COOKED_MEAT, 2});
-        replay.Submit(ShopCloseCommand{player->GetID(), shop});
-        checkpoint("claim_rewards_and_buy_food");
 
         if (player->GetTutorialState().GetStep() != TutorialStep::SAFE_COMBAT ||
             !player->GetEquipment().IsEquipped(ItemType::BRONZE_SWORD) ||
-            !player->GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD))
-            throw std::runtime_error("starter preparation did not reach the combat tutorial with both upgrades");
+            player->GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD) == shortRoute)
+            throw std::runtime_error("starter preparation did not reach the combat tutorial with the selected equipment");
         const auto tickMs = std::chrono::duration_cast<std::chrono::milliseconds>(Clock{}.GetTickInterval()).count();
         std::ostringstream out;
         out << "{\n  \"kind\": \"authoritative-starter-upgrade-replay\",\n  \"profile\": \"fresh\",\n"
@@ -279,9 +288,9 @@ namespace
             << "  \"logs_banked\": " << player->GetBank().GetItemAmount(ItemType::LOG) << ",\n"
             << "  \"tutorial_step\": \"SAFE_COMBAT\",\n  \"human_pacing_measured\": false\n}\n";
         if (!completeJourney) return out.str();
-        const auto continuation = RunStarterJourneyContinuation(world, *player, *snapshot, replay.ticks);
+        const auto continuation = RunStarterJourneyContinuation(world, *player, *snapshot, replay.ticks, shortRoute);
         if (journeyPassed) *journeyPassed = continuation.passed;
-        return "{\n  \"kind\": \"authoritative-starter-journey-replay\",\n  \"preparation\": " + out.str() +
+        return std::string("{\n  \"kind\": ") + Quote(shortRoute ? "authoritative-starter-short-journey-replay" : "authoritative-starter-journey-replay") + ",\n  \"preparation\": " + out.str() +
             ",\n  \"journey\": " + continuation.json + "\n}\n";
     }
 
@@ -371,7 +380,8 @@ int main(int argc, char **argv)
             return validContent && std::cout ? 0 : 1;
         }
         if ((argc == 2 || argc == 4) && (std::string_view(argv[1]) == "--replay-starter-upgrade" ||
-             std::string_view(argv[1]) == "--replay-starter-journey"))
+             std::string_view(argv[1]) == "--replay-starter-journey" ||
+             std::string_view(argv[1]) == "--replay-starter-short-journey"))
         {
             std::optional<StarterWorldExport::Snapshot> snapshot;
             if (argc == 4)
@@ -380,11 +390,12 @@ int main(int argc, char **argv)
                     throw std::invalid_argument("unsupported starter replay arguments");
                 snapshot = StarterWorldImport::LoadFile(argv[3]);
             }
-            const bool completeJourney = std::string_view(argv[1]) == "--replay-starter-journey";
+            const bool shortRoute = std::string_view(argv[1]) == "--replay-starter-short-journey";
+            const bool completeJourney = shortRoute || std::string_view(argv[1]) == "--replay-starter-journey";
             if (completeJourney && !snapshot)
                 throw std::invalid_argument("starter journey replay requires an explicit --world candidate");
             bool passed = true;
-            std::cout << StarterReplay(snapshot, completeJourney, &passed);
+            std::cout << StarterReplay(snapshot, completeJourney, &passed, shortRoute);
             return passed && std::cout ? 0 : 1;
         }
         if ((argc != 4 && argc != 6) || std::string_view(argv[1]) != "--replay-timber-cycle" ||
