@@ -285,8 +285,182 @@ void FightAshfangs(AuthoritativeReplay &run)
         << "\nfangs_food_used=" << foodUsed << '\n';
 }
 
+// Fixed preparation budget for the first diagnostic boss attempt, not a
+// recommended player route. All funding is earned through ordinary commands.
+void PrepareWarden(AuthoritativeReplay &run)
+{
+    auto &actor = run.player;
+    const int id = actor.GetID();
+    const int guide = Npc(run.world, NpcType::DEVELOPMENT_GUIDE);
+    constexpr int targetTonics = 32;
+    const int needed = std::max(0, targetTonics - Amount(actor, ItemType::HEALING_TONIC));
+    const int budget = needed * 20;
+    const int start = run.ticks;
+    if (Amount(actor, ItemType::COINS) < budget)
+    {
+        run.Equip(ItemType::BRONZE_PICKAXE);
+        for (int batch = 0; Amount(actor, ItemType::COINS) < budget; ++batch)
+        {
+            Need(batch < 32, "bounded Warden supply funding failed");
+            run.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, 10);
+            const int before = Amount(actor, ItemType::COINS);
+            const auto shop = run.OpenShop(guide);
+            run.Submit(ShopSellCommand{id, shop, ItemType::COPPER_ORE, 10});
+            run.Submit(ShopCloseCommand{id, shop});
+            Need(Amount(actor, ItemType::COINS) == before + 20, "Warden ore sale mismatch");
+        }
+    }
+    if (needed > 0)
+    {
+        const int before = Amount(actor, ItemType::COINS);
+        const auto shop = run.OpenShop(guide);
+        run.Submit(ShopBuyCommand{id, shop, ItemType::HEALING_TONIC, needed});
+        run.Submit(ShopCloseCommand{id, shop});
+        Need(Amount(actor, ItemType::COINS) == before - budget, "Warden supply price mismatch");
+    }
+    if (!actor.GetEquipment().IsEquipped(ItemType::BRONZE_SWORD))
+        run.Equip(ItemType::BRONZE_SWORD);
+    Need(actor.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD), "Warden shield missing");
+    Need(Amount(actor, ItemType::HEALING_TONIC) >= targetTonics, "Warden supply target not met");
+    std::cout << "warden_preparation_ticks=" << run.ticks - start
+        << "\nwarden_tonics_purchased=" << needed
+        << "\nwarden_supply_coins=" << budget << std::endl;
+}
+
+void FightWarden(AuthoritativeReplay &run)
+{
+    auto &actor = run.player;
+    const int id = actor.GetID();
+    int target = -1;
+    for (const auto &entity : run.world.GetEntities())
+        if (const auto *monster = dynamic_cast<const Monster *>(entity.get());
+            monster && monster->IsAlive() &&
+            monster->GetNpcType() == NpcType::ELITE_DEVELOPMENT_MONSTER)
+        {
+            Need(target == -1, "ambiguous authored Cinder Warden");
+            target = monster->GetID();
+        }
+    Need(target != -1, "missing living authored Cinder Warden");
+    State(actor, QuestId::HEART_OF_THE_ASH, QuestState::ACTIVE, 0);
+    const int start = run.ticks;
+    int damageTaken = 0, damageDealt = 0, foodUsed = 0;
+    int minimumHealth = actor.GetCurrentHealth();
+    const auto observe = [&]()
+    {
+        minimumHealth = std::min(minimumHealth, actor.GetCurrentHealth());
+        for (const auto &event : run.world.GetMeleeCombatEvents())
+        {
+            if (event.defenderEntityID == id) damageTaken += event.actualDamageApplied;
+            if (event.defenderEntityID == target) damageDealt += event.actualDamageApplied;
+        }
+        for (const auto &event : run.world.GetEntityDiedEvents())
+            if (event.deadEntityID == target && event.killerEntityID == id) return true;
+        return false;
+    };
+    const auto report = [&]()
+    {
+        std::cout << "warden_fight_phase_ticks=" << run.ticks - start
+            << "\nwarden_damage_taken=" << damageTaken
+            << "\nwarden_damage_dealt=" << damageDealt
+            << "\nwarden_minimum_health=" << minimumHealth
+            << "\nwarden_food_used=" << foodUsed << std::endl;
+    };
+    try
+    {
+        run.Submit(AttackCommand{id, target});
+        bool defeated = observe();
+        for (int bound = 0; !defeated; ++bound)
+        {
+            Need(bound < 8000, "Cinder Warden fight exceeded its bound");
+            State(actor, QuestId::HEART_OF_THE_ASH, QuestState::ACTIVE, 0);
+            const int missing = actor.GetMaximumHealth() - actor.GetCurrentHealth();
+            ItemType food = ItemType::NONE;
+            if (missing >= 12 && Amount(actor, ItemType::HEALING_TONIC) > 0)
+                food = ItemType::HEALING_TONIC;
+            else if (missing >= 5 && Amount(actor, ItemType::COOKED_MEAT) > 0)
+                food = ItemType::COOKED_MEAT;
+            if (food != ItemType::NONE)
+            {
+                const int before = Amount(actor, food);
+                run.Submit(UseInventoryItemCommand{id, run.Slot(food)});
+                Need(Amount(actor, food) == before - 1, "Warden food use mismatch");
+                ++foodUsed;
+            }
+            else run.Step();
+            defeated = observe();
+        }
+        Need(damageDealt > 0, "Warden death lacked observed player combat damage");
+        State(actor, QuestId::HEART_OF_THE_ASH, QuestState::READY_TO_COMPLETE, 1);
+    }
+    catch (...)
+    {
+        // The last throwing tick may not have reached observe(); these are partial metrics.
+        std::cout << "warden_attempt_failed=1\n";
+        report();
+        throw;
+    }
+    report();
+    std::cout << "warden_kills=1\n";
+}
+
+void ClaimHeart(const StarterWorldExport::Snapshot &snapshot,
+    const std::filesystem::path &ready, const std::filesystem::path &claimed,
+    bool alternate)
+{
+    World world(snapshot, 1337U, 7331U, 9001U);
+    const auto load = world.LoadOrCreatePlayerFromFile(ready);
+    Need(load.IsSuccess() && load.WasLoadedFromFile() && !load.UsedSpawnFallback(),
+        "Heart READY checkpoint did not reload");
+    auto &actor = Actor(world, load.GetPlayerEntityID());
+    AuthoritativeReplay run{world, actor};
+    const int id = actor.GetID();
+    State(actor, QuestId::HEART_OF_THE_ASH, QuestState::READY_TO_COMPLETE, 1);
+    State(actor, QuestId::FANGS_AT_THE_GATE, QuestState::COMPLETED, 3);
+    const int coins = Amount(actor, ItemType::COINS);
+    const int steel = Amount(actor, ItemType::STEEL_BAR);
+    const auto contactType = alternate ? NpcType::BRANN_DEEPWELL : NpcType::DEVELOPMENT_GUIDE;
+    const auto otherType = alternate ? NpcType::DEVELOPMENT_GUIDE : NpcType::BRANN_DEEPWELL;
+    const int contact = Npc(world, contactType);
+    const auto session = run.Talk(contact);
+    run.Submit(QuestCompleteCommand{id, contact, session, QuestId::HEART_OF_THE_ASH});
+    State(actor, QuestId::HEART_OF_THE_ASH, QuestState::COMPLETED, 1);
+    const int expectedCoins = coins + (alternate ? 0 : 75);
+    const int expectedSteel = steel + (alternate ? 2 : 0);
+    Need(Amount(actor, ItemType::COINS) == expectedCoins &&
+        Amount(actor, ItemType::STEEL_BAR) == expectedSteel, "Heart reward mismatch");
+    Reject(run, QuestCompleteCommand{id, contact, session, QuestId::HEART_OF_THE_ASH});
+    Need(Amount(actor, ItemType::COINS) == expectedCoins &&
+        Amount(actor, ItemType::STEEL_BAR) == expectedSteel, "Heart duplicate at same contact");
+    run.Submit(DialogueCloseCommand{id, session});
+    Need(world.SavePlayerToFile(id, claimed).IsSuccess(), "Heart claimed save failed");
+
+    World restored(snapshot, 1337U, 7331U, 9001U);
+    const auto reload = restored.LoadOrCreatePlayerFromFile(claimed);
+    Need(reload.IsSuccess() && reload.WasLoadedFromFile() && !reload.UsedSpawnFallback(),
+        "Heart claimed checkpoint did not reload");
+    auto &saved = Actor(restored, reload.GetPlayerEntityID());
+    AuthoritativeReplay next{restored, saved};
+    State(saved, QuestId::TRACKS_IN_THE_ASH, QuestState::COMPLETED, 1);
+    State(saved, QuestId::SHIELD_OR_SHELTER, QuestState::COMPLETED, 1);
+    State(saved, QuestId::FANGS_AT_THE_GATE, QuestState::COMPLETED, 3);
+    State(saved, QuestId::HEART_OF_THE_ASH, QuestState::COMPLETED, 1);
+    Need(saved.GetEquipment().IsEquipped(ItemType::BRONZE_SWORD) &&
+        saved.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD), "Heart combat equipment lost");
+    Need(Amount(saved, ItemType::COINS) == expectedCoins &&
+        Amount(saved, ItemType::STEEL_BAR) == expectedSteel, "Heart reward lost on reload");
+    const int other = Npc(restored, otherType);
+    const auto otherSession = next.Talk(other);
+    Reject(next, QuestCompleteCommand{saved.GetID(), other, otherSession, QuestId::HEART_OF_THE_ASH});
+    Need(Amount(saved, ItemType::COINS) == expectedCoins &&
+        Amount(saved, ItemType::STEEL_BAR) == expectedSteel, "Heart alternate duplicate after reload");
+    next.Submit(DialogueCloseCommand{saved.GetID(), otherSession});
+    std::cout << "heart_reward_contact=" << (alternate ? "Brann" : "Mara")
+        << "\nheart_completed_after_reload=1\n";
+}
+
 void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
-    const std::filesystem::path &ready, const std::filesystem::path &claimed)
+    const std::filesystem::path &ready, const std::filesystem::path &claimed,
+    bool heart)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(ready);
@@ -328,10 +502,26 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     State(saved, QuestId::HEART_OF_THE_ASH, QuestState::ACTIVE, 0);
     next.Submit(DialogueCloseCommand{saved.GetID(), maraSession});
     std::cout << "heart_accepted_at_zero=1\n";
+    if (heart)
+    {
+        PrepareWarden(next);
+        FightWarden(next);
+        Visit(next, mara);
+        State(saved, QuestId::HEART_OF_THE_ASH, QuestState::READY_TO_COMPLETE, 1);
+        const auto prefix = claimed.stem().string();
+        const auto heartReady = claimed.parent_path() / (prefix + "-heart-ready.save");
+        Need(restored.SavePlayerToFile(saved.GetID(), heartReady).IsSuccess(), "Heart READY save failed");
+        for (bool alternateReward : {false, true})
+        {
+            const auto rewardSave = claimed.parent_path() /
+                (prefix + (alternateReward ? "-heart-brann.save" : "-heart-mara.save"));
+            ClaimHeart(snapshot, heartReady, rewardSave, alternateReward);
+        }
+    }
 }
 
 void Continue(const StarterWorldExport::Snapshot &snapshot,
-    const std::filesystem::path &completed, bool alternate, bool fangs)
+    const std::filesystem::path &completed, bool alternate, bool fangs, bool heart)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(completed);
@@ -369,16 +559,17 @@ void Continue(const StarterWorldExport::Snapshot &snapshot,
         const auto ready = completed.parent_path() / (std::string(prefix) + "-fangs-ready.save");
         const auto claimed = completed.parent_path() / (std::string(prefix) + "-fangs-claimed.save");
         Need(world.SavePlayerToFile(id, ready).IsSuccess(), "Fangs ready save failed");
-        VerifyFangsReward(snapshot, ready, claimed);
+        VerifyFangsReward(snapshot, ready, claimed, heart);
     }
 }
 }
 
 int main(int argc, char **argv) try
 {
-    const bool fangs = argc == 4 && std::string(argv[3]) == "--fangs";
+    const bool heart = argc == 4 && std::string(argv[3]) == "--heart";
+    const bool fangs = heart || (argc == 4 && std::string(argv[3]) == "--fangs");
     if (argc != 3 && !fangs)
-        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs]");
+        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs|--heart]");
     const auto snapshot = StarterWorldImport::LoadFile(argv[1]);
     const std::filesystem::path dir = argv[2];
     if (!std::filesystem::create_directory(dir))
@@ -390,7 +581,7 @@ int main(int argc, char **argv) try
         std::cout << "reward_contact=" << (alternate ? "Nessa" : "Torren") << '\n';
         const auto completed = dir / (alternate ? "nessa.save" : "torren.save");
         Claim(snapshot, ready, completed, alternate);
-        Continue(snapshot, completed, alternate, fangs);
+        Continue(snapshot, completed, alternate, fangs, heart);
     }
     std::cout << "checks_passed=" << checks << '\n';
     return 0;
