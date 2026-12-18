@@ -866,3 +866,39 @@ ctest --test-dir build-headless -R '^StarterJourneyReplayCliTests$' --output-on-
 Use an existing external evidence directory, fresh working directory if needed and no real player save. Retain the exact source/build receipt, both JSONs and test logs; assess actual suite duration before any timeout change. Compare first fight and tutorial return separately; do not infer player elapsed time from simulated ticks.
 
 Review basis: master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 16 open PRs, two open issues (#52/#53), all 15 other PR changed-path lists and the latest #61/#67 discussions. Only ancestor #56 touches these replay/test paths. Burger's #51 remains separate proposed lore. Native GitHub checkout and API DNS failed again on this host; the new code and test assertions are source-reviewed only, not compiled or executed. The previously reported 109/109 headless result applies to b6178b0, not this pin. QA-002, J1/GAME-004/005/007 and C1/#53 remain open; Windows, real player acceptance, short recovery and story-chain coverage remain outstanding. No runtime balance, save schema, CI, master, spending, deployment or canon changes.
+
+
+### 18 December — character rendering partitions in combined review
+
+Current review-only runtime: [db214373](https://github.com/Adzffs/GameEngine/commit/db2143734a58b788b69af2b55a2ca4ded25747ba), tree `b1308d246648a8442cd5c32e5b06dcd0f8526de5`. Supersedes df93eac for new builds, not for historical evidence. It adds the three exact [#68](https://github.com/Adzffs/GameEngine/pull/68) blobs (head `9a4f96a30ea3a6b6057cef4eb79b476b7818f914`) atop the combined #67 route. Each previous blob matched #68's #62 base `51f8df44050d099aa1b8158bccc3d1d7fa25d33d` before replacement. GitHub comparison reports exactly three modified paths, 125 additions / 85 deletions; all three published blob identities and the updated review ref were read back.
+
+| Path | New blob |
+|---|---|
+| CMakeLists.txt | `908da8ca437c531678199901dbea07c29280824b` |
+| tests/CharacterFitPreviewTests.py | `b4f4e8e127bc5e72d200d5adf1bb7d04ec918971` |
+| docs/embervale/05-game/CUSTOM_CHARACTERS.md | `aef4fea82199639d78b982e1f711522f060ab693` |
+
+Decision: integrate the already-reviewed test partition without changing artwork or increasing the per-test limit. #68's fixture report is not an actual SDL rendering result. The previous first sweep remains 138/139; the later isolated retry remains separate. Replacing one registration with three gives a net increase of two registrations when the renderer and Python are available; do not assume the total test count is otherwise unchanged after #67. Read the actual inventory.
+
+From a clean clone of the review branch, detach at the exact new SHA before configuring fresh headless and SDL build directories. The previous section's headless commands apply to this pin; the runner still requires StarterJourneyReplayCliTests.
+
+```sh
+git clone --branch review/river-crossing-combined-2026-12-14 https://github.com/Adzffs/GameEngine.git embervale-review-fit
+git -C embervale-review-fit checkout --detach db2143734a58b788b69af2b55a2ca4ded25747ba
+# From the integration-tool checkout:
+python tools/run_headless_review.py ../embervale-review-fit ../embervale-headless-evidence-fit db2143734a58b788b69af2b55a2ca4ded25747ba b1308d246648a8442cd5c32e5b06dcd0f8526de5 --jobs 2
+```
+
+In the separate configured and built SDL client directory, first inspect inventory then run the focused groups and full sweep (use the platform's supported SDL drivers; dummy video/audio only for automated Linux capture). Keep first-sweep and targeted retry receipts separate.
+
+```sh
+ctest --test-dir build-client -N -R '^CharacterFitPreviewTests[.]'
+ctest --test-dir build-client -R '^CharacterFitPreviewTests[.]' --output-on-failure
+ctest --test-dir build-client --output-on-failure
+```
+
+Require exactly the three named tests `CharacterFitPreviewTests.cardinal`, `CharacterFitPreviewTests.diagonal`, `CharacterFitPreviewTests.actions` in the focused inventory, and successful execution of each, not a zero-test successful command. The old anchored selector `^CharacterFitPreviewTests$` in historical instructions no longer applies. All three have independent 150 s limits and RUN_SERIAL; total upper bound is 450 s. Record individual elapsed times and any failing capture; no speed claim follows from partitioning.
+
+For genuine Git merge verification use the preceding 17 December pin order, append #67 `1d0f98f6b633c9a0a47ca64d45a9cc8f9652361f` and #68 `9a4f96a30ea3a6b6057cef4eb79b476b7818f914` after fetching refs/pull/67/head and refs/pull/68/head, and replace the expected tree with the new tree above. Do not bypass a conflict or a tree mismatch. The review snapshot must not be merged.
+
+Review: master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap versions, 17 open PRs and two issues; checked all 17 changed-path lists. #62 is the only non-base sibling modifying these paths and is #68's ancestor; #51 remains separate non-canon proposal. Native git ls-remote retried and failed DNS. The source identity and registration text were verified but neither the new native build nor production tests ran here. QA-002/REL-002, ART-007/ENG-007/QA-005, J1 and C1 remain open. Next obtain exact-pin Linux headless and client receipts, both route JSON reports, then Windows release and actual first-player acceptance. No CI, runtime artwork, canon, spending, deployment or master changes.
