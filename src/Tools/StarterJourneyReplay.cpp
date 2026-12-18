@@ -317,6 +317,8 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
     const auto attackXPBefore = player.GetSkills().GetSkill(SkillType::ATTACK).GetXP();
     const auto defenceXPBefore = player.GetSkills().GetSkill(SkillType::DEFENCE).GetXP();
     const int target = PracticeMossling(replay);
+    const int firstAttackCommandStartTick = replay.ticks;
+    const int foodBeforeFirstFight = foodUsed;
     int damageTaken = 0, damageDealt = 0, firstKillTick = -1, minimumHealth = player.GetCurrentHealth();
     const auto observeCombat = [&]
     {
@@ -352,6 +354,8 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
     Require(world.GetEntityByID(target) == nullptr, "defeated practice target was not retired");
     const int attackXPGained = player.GetSkills().GetSkill(SkillType::ATTACK).GetXP() - attackXPBefore;
     const int defenceXPGained = player.GetSkills().GetSkill(SkillType::DEFENCE).GetXP() - defenceXPBefore;
+    const int firstFightFoodUsed = foodUsed - foodBeforeFirstFight;
+    const int firstFightTicks = firstKillTick - firstAttackCommandStartTick;
     checkpoint("defeat_mossling", replay);
     RoundTrip(replay, "awaiting-bank", snapshot, saves, saveChecks);
     std::vector<ItemAmount> loot;
@@ -454,6 +458,7 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
             "short route reward coin delta does not match catalogue");
         replay.Submit(DialogueCloseCommand{player.GetID(), dialogue});
         checkpoint("return_to_mara", replay);
+        const int tutorialReturnTick = replay.ticks;
         RoundTrip(replay, "post-combat", snapshot, saves, saveChecks);
         const bool passed = waitedForPostCombatBank && waitedForReturn && player.IsAlive() &&
             player.GetTutorialState().IsCompleted() &&
@@ -473,6 +478,10 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
             << ",\n  \"first_combat_attack_xp\": " << attackXPGained
             << ",\n  \"first_combat_defence_xp\": " << defenceXPGained
             << ",\n  \"first_kill_tick\": " << firstKillTick
+            << ",\n  \"first_attack_command_start_tick\": " << firstAttackCommandStartTick
+            << ",\n  \"first_combat_ticks\": " << firstFightTicks
+            << ",\n  \"first_combat_food_consumed\": " << firstFightFoodUsed
+            << ",\n  \"tutorial_return_tick\": " << tutorialReturnTick
             << ",\n  \"food_consumed\": " << foodUsed
             << ",\n  \"loot_quantity_banked\": " << lootQuantity
             << ",\n  \"quest_coins_earned_after_combat\": " << expectedCoins
@@ -485,6 +494,7 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
     }
     replay.Submit(DialogueCloseCommand{player.GetID(), dialogue});
     checkpoint("return_to_mara", replay);
+    const int tutorialReturnTick = replay.ticks;
     auto afterCombat = RoundTrip(replay, "post-combat", snapshot, saves, saveChecks);
 
     Totals expected = Owned(world, player);
@@ -574,6 +584,12 @@ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &p
         << "  \"first_combat_target\": \"owner_scoped_practice_mossling\",\n"
         << "  \"first_kill_tick\": " << firstKillTick << ",\n  \"first_combat_damage_dealt\": " << damageDealt
         << ",\n  \"first_combat_damage_taken\": " << damageTaken << ",\n  \"first_combat_minimum_health\": " << minimumHealth
+        << ",\n  \"first_combat_attack_xp\": " << attackXPGained
+        << ",\n  \"first_combat_defence_xp\": " << defenceXPGained
+        << ",\n  \"first_attack_command_start_tick\": " << firstAttackCommandStartTick
+        << ",\n  \"first_combat_ticks\": " << firstFightTicks
+        << ",\n  \"first_combat_food_consumed\": " << firstFightFoodUsed
+        << ",\n  \"tutorial_return_tick\": " << tutorialReturnTick
         << ",\n  \"food_consumed\": " << foodUsed << ",\n  \"actual_health_restored\": " << healthRestored
         << ",\n  \"full_health_food_rejected_without_consumption\": true,\n  \"loot_items_received_and_banked\": " << loot.size()
         << ",\n  \"loot_quantity\": " << lootQuantity << ",\n  \"waited_for_post_combat_bank\": "
