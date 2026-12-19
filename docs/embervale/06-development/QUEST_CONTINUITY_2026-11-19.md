@@ -257,3 +257,31 @@ done
 This comparison is manual opt-in; the existing pinned three-mode runner has not been changed. Record source/core IDs, per-route selected style and ratings, fight-phase ticks, incoming damage, minimum HP, supplies consumed, kills and reward/reload outcomes (or partial failure evidence). Compare explicit Accurate against both alternatives first. Only after a successful arm uses fewer supplies, rerun a separately bounded lower-budget experiment that accounts for funding time; do not infer its success from unused supplies because shorter preparation may change timing and RNG. Repeat with independent seeds before proposing balance changes. If no current route is reasonable, compare a narrowly scoped authored encounter-stat candidate against the control and retain exact quest/persistence regressions.
 
 Review: master `756d207d`, both roadmap versions, all 19 open PR path inventories, #52/#53, #51/#59/#61/#69/#70 and current combined review pin `d9f8f035`. No overlapping probe ownership outside #59; Burger's #51 remains unapproved and untouched. The new source blob `acce8589e118680807a7eef14f6766838b97a886` matched readback; command and ratings fields checked against the exact core. Native checkout still fails DNS, so these new arms have not been compiled or executed. No runtime, CI, balance, master or release change; latest full integrated sweep, uninterrupted tutorial handoff, Windows, human pacing and presentation acceptance remain open. Next verify the style comparison and reconcile the tested core/probe before the full sweep.
+
+
+## 19 December — lower-budget Aggressive comparison and independent route diagnostics
+
+Part of #52, GAME-004 / GAME-005 / GAME-007, roadmap section 16 orders 2–4. The [native explicit-style report](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7869166598) used core `791702e2` and probe `384902f8`. At identical preparation (32 purchased tonics, 640 coins), Aggressive reduced fight-phase duration from 1,616 to 1,116 ticks and incoming damage from 325 to 213 on both shield routes. Torren consumed 19 tonics plus six meat and Nessa 18 plus six meat; both final reward reloads passed in each. Defensive exhausted all 38 food items and died on both routes (Nessa was a separate one-route diagnostic). These are contributor observations, not independent reruns. The [native funding comparison](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7869116737) found the current copper circuit faster than four ten-log batches for +40 coins. The checkpoint had 18 free slots, so the proposed twenty-ore batch was not attempted. Do not change shop locations or resource prices on that evidence.
+
+**Decision:** retain the existing explicit Aggressive 32-tonic control and compare targets of 24 then 20 with no change to equipment, healing policy, ordinary commands, quest/reward assertions or authored combat/economy rules. At 20 coins per tonic, maximum purchases are 480 and 400 coins rather than 640, saving up to 160 and 240 coins (25% and 37.5% of the fixed purchase budget). This is a target, not a forced discard of already owned supplies, a measured minimum, or an estimate of exact preparation ticks. Shorter funding changes tick/RNG history; even the 24-tonic arm may fail. Run each shield route in its own process so the first death cannot mask the second result. Existing opening/Fangs/Heart and explicit-style invocations with no route selector retain both routes and the 32-tonic control. The optional route selector is only valid for explicit style modes and is diagnostic, not an acceptance receipt.
+
+Rebuild the same pinned core and compile the [updated probe](https://github.com/Adzffs/GameEngine/blob/779f7ae6d88d515a21059d5c02f12ed2ccdf7b2f/tests/StoryOpeningReplayProbe.cpp) as above. Use a new private evidence root and retain every exit code, even for failed attempts:
+
+```sh
+evidence=$(mktemp -d)
+for mode in heart-aggressive heart-aggressive-24 heart-aggressive-20; do
+    for route in torren nessa; do
+        label="$mode-$route"
+        if ./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/$label" "--$mode" "--$route" > "$evidence/$label.log" 2>&1; then
+            code=0
+        else
+            code=$?
+        fi
+        printf '%s exit=%s\n' "$label" "$code" | tee -a "$evidence/exits.txt"
+    done
+done
+```
+
+For each process, record the selected route, supply target and actual purchases/coins, prep ticks, fight ticks, damage, min HP, food used and outcome. For success require exit zero, the expected single shield route, one Warden kill, both distinct final reward contacts and both reload checks plus the final summary; retain partial failure output otherwise. Confirm the 32-tonic controls reproduce the previous explicit-style evidence before attributing differences to budget. Do not run the two-route receipt checker on individual-route diagnostics; the existing pinned runner and its acceptance gates are unchanged. Next repeat viable arms under independent seeds and measure the continuous tutorial-to-story route, including earlier quest time. If the full 30–60 minute target remains unachievable, investigate a narrowly scoped authored boss or supply candidate with explicit controls; do not reduce the difficulty merely to make this scripted route pass.
+
+Verification here: standalone C++20 harness copied the argument parsing and route filter with a minimal CombatStyle stub, checking 27 valid/invalid cases (including default modes, both new targets, single-route selection, invalid route, extra arguments) with GCC warnings-as-errors/UBSan and optimized -DNDEBUG: 27/27 each. The published probe readback matched the intended replacement; blob `467f488dbe312f06495998ae4895d04ed2e59ddb`. Fresh native git ls-remote failed DNS, so the complete probe has not been compiled or executed here. Review covered default master `756d207d`, both roadmap versions, all 19 open PR changed-path inventories, #52/#53 and recent #59/#61/#64/#69/#70/#51 discussions. No sibling owns this probe; Burger's proposal stays separate. No CI, runtime, master, release, lore or paid asset changes. Keep current full regression, balance, continuous tutorial handoff, Windows and human acceptance gates open.
