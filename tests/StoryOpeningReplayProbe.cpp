@@ -288,12 +288,13 @@ void FightAshfangs(AuthoritativeReplay &run)
 
 // Fixed preparation budget for the first diagnostic boss attempt, not a
 // recommended player route. All funding is earned through ordinary commands.
-void PrepareWarden(AuthoritativeReplay &run)
+void PrepareWarden(AuthoritativeReplay &run, int targetTonics)
 {
     auto &actor = run.player;
     const int id = actor.GetID();
     const int guide = Npc(run.world, NpcType::DEVELOPMENT_GUIDE);
-    constexpr int targetTonics = 32;
+    Need(targetTonics == 20 || targetTonics == 24 || targetTonics == 32,
+        "unsupported Warden supply target");
     const int needed = std::max(0, targetTonics - Amount(actor, ItemType::HEALING_TONIC));
     const int budget = needed * 20;
     const int start = run.ticks;
@@ -464,7 +465,7 @@ void ClaimHeart(const StarterWorldExport::Snapshot &snapshot,
 
 void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     const std::filesystem::path &ready, const std::filesystem::path &claimed,
-    bool heart, std::optional<CombatStyle> wardenStyle)
+    bool heart, std::optional<CombatStyle> wardenStyle, int targetTonics)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(ready);
@@ -508,7 +509,7 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     std::cout << "heart_accepted_at_zero=1\n";
     if (heart)
     {
-        PrepareWarden(next);
+        PrepareWarden(next, targetTonics);
         // Keep the existing --heart control unchanged. Explicit style arms
         // all issue the same ordinary command after identical preparation.
         if (wardenStyle)
@@ -539,7 +540,7 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
 
 void Continue(const StarterWorldExport::Snapshot &snapshot,
     const std::filesystem::path &completed, bool alternate, bool fangs, bool heart,
-    std::optional<CombatStyle> wardenStyle)
+    std::optional<CombatStyle> wardenStyle, int targetTonics)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(completed);
@@ -577,22 +578,33 @@ void Continue(const StarterWorldExport::Snapshot &snapshot,
         const auto ready = completed.parent_path() / (std::string(prefix) + "-fangs-ready.save");
         const auto claimed = completed.parent_path() / (std::string(prefix) + "-fangs-claimed.save");
         Need(world.SavePlayerToFile(id, ready).IsSuccess(), "Fangs ready save failed");
-        VerifyFangsReward(snapshot, ready, claimed, heart, wardenStyle);
+        VerifyFangsReward(snapshot, ready, claimed, heart, wardenStyle, targetTonics);
     }
 }
 }
 
 int main(int argc, char **argv) try
 {
-    const std::string mode = argc == 4 ? argv[3] : "";
+    const std::string mode = argc >= 4 ? argv[3] : "";
     std::optional<CombatStyle> wardenStyle;
+    int targetTonics = 32;
     if (mode == "--heart-accurate") wardenStyle = CombatStyle::ACCURATE;
     if (mode == "--heart-aggressive") wardenStyle = CombatStyle::AGGRESSIVE;
     if (mode == "--heart-defensive") wardenStyle = CombatStyle::DEFENSIVE;
+    if (mode == "--heart-aggressive-24" || mode == "--heart-aggressive-20")
+    {
+        wardenStyle = CombatStyle::AGGRESSIVE;
+        targetTonics = mode == "--heart-aggressive-24" ? 24 : 20;
+    }
     const bool heart = mode == "--heart" || wardenStyle.has_value();
     const bool fangs = heart || mode == "--fangs";
-    if (argc != 3 && !fangs)
-        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs|--heart|--heart-accurate|--heart-aggressive|--heart-defensive]");
+    const std::string route = argc == 5 ? argv[4] : "";
+    // Optional single-route diagnostics keep the other route observable after
+    // a failed fight. The original three-mode acceptance always runs both.
+    if (!(argc == 3 || (argc == 4 && fangs) ||
+        (argc == 5 && wardenStyle.has_value() &&
+            (route == "--torren" || route == "--nessa"))))
+        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs|--heart|--heart-accurate|--heart-aggressive|--heart-defensive|--heart-aggressive-24|--heart-aggressive-20] [--torren|--nessa (explicit style only)]");
     const auto snapshot = StarterWorldImport::LoadFile(argv[1]);
     const std::filesystem::path dir = argv[2];
     if (!std::filesystem::create_directory(dir))
@@ -601,10 +613,12 @@ int main(int argc, char **argv) try
     Prepare(snapshot, ready);
     for (bool alternate : {false, true})
     {
+        if ((route == "--torren" && alternate) || (route == "--nessa" && !alternate))
+            continue;
         std::cout << "reward_contact=" << (alternate ? "Nessa" : "Torren") << '\n';
         const auto completed = dir / (alternate ? "nessa.save" : "torren.save");
         Claim(snapshot, ready, completed, alternate);
-        Continue(snapshot, completed, alternate, fangs, heart, wardenStyle);
+        Continue(snapshot, completed, alternate, fangs, heart, wardenStyle, targetTonics);
     }
     std::cout << "checks_passed=" << checks << '\n';
     return 0;
