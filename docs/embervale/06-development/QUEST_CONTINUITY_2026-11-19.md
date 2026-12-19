@@ -285,3 +285,33 @@ done
 For each process, record the selected route, supply target and actual purchases/coins, prep ticks, fight ticks, damage, min HP, food used and outcome. For success require exit zero, the expected single shield route, one Warden kill, both distinct final reward contacts and both reload checks plus the final summary; retain partial failure output otherwise. Confirm the 32-tonic controls reproduce the previous explicit-style evidence before attributing differences to budget. Do not run the two-route receipt checker on individual-route diagnostics; the existing pinned runner and its acceptance gates are unchanged. Next repeat viable arms under independent seeds and measure the continuous tutorial-to-story route, including earlier quest time. If the full 30–60 minute target remains unachievable, investigate a narrowly scoped authored boss or supply candidate with explicit controls; do not reduce the difficulty merely to make this scripted route pass.
 
 Verification here: standalone C++20 harness copied the argument parsing and route filter with a minimal CombatStyle stub, checking 27 valid/invalid cases (including default modes, both new targets, single-route selection, invalid route, extra arguments) with GCC warnings-as-errors/UBSan and optimized -DNDEBUG: 27/27 each. The published probe readback matched the intended replacement; blob `467f488dbe312f06495998ae4895d04ed2e59ddb`. Fresh native git ls-remote failed DNS, so the complete probe has not been compiled or executed here. Review covered default master `756d207d`, both roadmap versions, all 19 open PR changed-path inventories, #52/#53 and recent #59/#61/#64/#69/#70/#51 discussions. No sibling owns this probe; Burger's proposal stays separate. No CI, runtime, master, release, lore or paid asset changes. Keep current full regression, balance, continuous tutorial handoff, Windows and human acceptance gates open.
+
+
+## 19 December — isolate Warden combat-seed sensitivity
+
+Part of #52, GAME-004 / GAME-005 / GAME-007, work order 2–4. The six lower-budget runs above still have no new native receipt in #59 or #61 at this review. Do not change live balance based on the single successful Aggressive seed.
+
+The [opt-in probe extension](https://github.com/Adzffs/GameEngine/commit/e466c5ae8bbb83590c7a7f09f67c0d7a313df2a6) accepts a final unsigned decimal combat seed only with an explicit Warden style and a single shield route. Invalid/overflowing seeds fail before creating the output directory. The seed applies only to the restored world after the earned Fangs claim; opening, crafting, Ashfangs, gathering/reward streams (9001/7331), and final reward reload worlds are unchanged. The constructor's argument order was inspected on the pinned core 791702e2. This isolates post-Fangs combat-stream variation, not whole-journey randomness or player skill. The explicit seed is logged before preparation; earlier worlds and all existing no-seed invocations retain 1337. No change to the acceptance runner.
+
+After executing the six existing arms, select only budgets that pass both routes at 1337, keeping 32 as the control. For each selected budget run both routes at the same predeclared seeds; for example, a successful 24-tonic candidate:
+
+```sh
+evidence=$(mktemp -d)
+for seed in 1337 42 2027 8675309 314159265; do
+    for mode in heart-aggressive heart-aggressive-24; do
+        for route in torren nessa; do
+            label="$mode-$route-$seed"
+            if ./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/$label" "--$mode" "--$route" "$seed" > "$evidence/$label.log" 2>&1; then
+                code=0
+            else
+                code=$?
+            fi
+            printf '%s exit=%s\n' "$label" "$code" | tee -a "$evidence/exits.txt"
+        done
+    done
+done
+```
+
+Use the same core, map, probe and ordinary commands, isolated saves and log criteria as above. Confirm explicit 1337 reproduces the implicit default, including earlier-stage ticks and reward outcomes. Keep failed attempts and partial metrics in the denominator; require the logged seed and selected route to match the invocation. Report per budget and route: successful complete reward/reload runs out of five, all failures with stage and reason, min/median/max prep and fight ticks, total supply costs, food consumption and minimum HP for successful runs (partial failed metrics separately). Record exact source pins. This five-seed screen is a diagnostic, not a statistical guarantee: no declaring a safe budget or balance acceptance solely from five successes. Do not change prices or Warden stats until actual evidence and full journey timing justify it.
+
+Verification: standalone copy of ParseWardenSeed passed 14 cases under GCC C++20 warnings-as-errors/UBSan and 14 optimized, including zero, 1337, uint32 max, empty, sign, whitespace, hexadecimal-like input, trailing junk and overflow. Published probe blob `cae56a9f868c1528da47d82de372fee75f568bc2` matched intended replacement. This verifies only the numeric parser and source readback, not the entire CLI or native gameplay. Fresh git ls-remote failed DNS; no full compilation, seed execution or performance claims. Reviewed master 756d207d, both canonical roadmap snapshots, 19 open PR file inventories, both open issues and current #59/#61/#70 discussions; #51 is still proposed lore and unchanged. Keep balance, continuous tutorial, latest integrated sweep, Windows and human acceptance gates open. No runtime, paid assets, CI or master changes.
