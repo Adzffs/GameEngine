@@ -6,6 +6,7 @@
 #include "Quest/QuestJournal.h"
 #include "Tools/AuthoritativeReplay.h"
 #include <array>
+#include <charconv>
 #include <filesystem>
 #include <iostream>
 #include <optional>
@@ -15,6 +16,15 @@
 namespace
 {
 int checks = 0;
+unsigned int ParseWardenSeed(const std::string &text)
+{
+    unsigned int seed = 0;
+    const auto end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, seed);
+    if (parsed.ec != std::errc{} || parsed.ptr != end)
+        throw std::runtime_error("invalid Warden combat seed: expected an unsigned decimal integer");
+    return seed;
+}
 void Need(bool condition, const char *message)
 {
     if (!condition) throw std::runtime_error(message);
@@ -465,7 +475,8 @@ void ClaimHeart(const StarterWorldExport::Snapshot &snapshot,
 
 void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     const std::filesystem::path &ready, const std::filesystem::path &claimed,
-    bool heart, std::optional<CombatStyle> wardenStyle, int targetTonics)
+    bool heart, std::optional<CombatStyle> wardenStyle, int targetTonics,
+    std::optional<unsigned int> wardenSeed)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(ready);
@@ -486,7 +497,9 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     run.Submit(DialogueCloseCommand{id, session});
     Need(world.SavePlayerToFile(id, claimed).IsSuccess(), "Fangs claimed save failed");
 
-    World restored(snapshot, 1337U, 7331U, 9001U);
+    // Only the post-Fangs world changes its combat stream. Gathering, rewards,
+    // the earned checkpoint and all preceding world seeds stay fixed.
+    World restored(snapshot, wardenSeed.value_or(1337U), 7331U, 9001U);
     const auto reload = restored.LoadOrCreatePlayerFromFile(claimed);
     Need(reload.IsSuccess() && reload.WasLoadedFromFile() && !reload.UsedSpawnFallback(),
         "Fangs claimed checkpoint did not reload");
@@ -509,6 +522,8 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     std::cout << "heart_accepted_at_zero=1\n";
     if (heart)
     {
+        if (wardenSeed)
+            std::cout << "warden_combat_seed=" << *wardenSeed << std::endl;
         PrepareWarden(next, targetTonics);
         // Keep the existing --heart control unchanged. Explicit style arms
         // all issue the same ordinary command after identical preparation.
@@ -540,7 +555,8 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
 
 void Continue(const StarterWorldExport::Snapshot &snapshot,
     const std::filesystem::path &completed, bool alternate, bool fangs, bool heart,
-    std::optional<CombatStyle> wardenStyle, int targetTonics)
+    std::optional<CombatStyle> wardenStyle, int targetTonics,
+    std::optional<unsigned int> wardenSeed)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(completed);
@@ -578,7 +594,7 @@ void Continue(const StarterWorldExport::Snapshot &snapshot,
         const auto ready = completed.parent_path() / (std::string(prefix) + "-fangs-ready.save");
         const auto claimed = completed.parent_path() / (std::string(prefix) + "-fangs-claimed.save");
         Need(world.SavePlayerToFile(id, ready).IsSuccess(), "Fangs ready save failed");
-        VerifyFangsReward(snapshot, ready, claimed, heart, wardenStyle, targetTonics);
+        VerifyFangsReward(snapshot, ready, claimed, heart, wardenStyle, targetTonics, wardenSeed);
     }
 }
 }
@@ -598,13 +614,15 @@ int main(int argc, char **argv) try
     }
     const bool heart = mode == "--heart" || wardenStyle.has_value();
     const bool fangs = heart || mode == "--fangs";
-    const std::string route = argc == 5 ? argv[4] : "";
+    const std::string route = argc >= 5 ? argv[4] : "";
     // Optional single-route diagnostics keep the other route observable after
     // a failed fight. The original three-mode acceptance always runs both.
     if (!(argc == 3 || (argc == 4 && fangs) ||
-        (argc == 5 && wardenStyle.has_value() &&
+        ((argc == 5 || argc == 6) && wardenStyle.has_value() &&
             (route == "--torren" || route == "--nessa"))))
-        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs|--heart|--heart-accurate|--heart-aggressive|--heart-defensive|--heart-aggressive-24|--heart-aggressive-20] [--torren|--nessa (explicit style only)]");
+        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs|--heart|--heart-accurate|--heart-aggressive|--heart-defensive|--heart-aggressive-24|--heart-aggressive-20] [--torren|--nessa (explicit style only) [WARDEN_COMBAT_SEED]]");
+    const std::optional<unsigned int> wardenSeed = argc == 6
+        ? std::optional<unsigned int>{ParseWardenSeed(argv[5])} : std::nullopt;
     const auto snapshot = StarterWorldImport::LoadFile(argv[1]);
     const std::filesystem::path dir = argv[2];
     if (!std::filesystem::create_directory(dir))
@@ -618,7 +636,7 @@ int main(int argc, char **argv) try
         std::cout << "reward_contact=" << (alternate ? "Nessa" : "Torren") << '\n';
         const auto completed = dir / (alternate ? "nessa.save" : "torren.save");
         Claim(snapshot, ready, completed, alternate);
-        Continue(snapshot, completed, alternate, fangs, heart, wardenStyle, targetTonics);
+        Continue(snapshot, completed, alternate, fangs, heart, wardenStyle, targetTonics, wardenSeed);
     }
     std::cout << "checks_passed=" << checks << '\n';
     return 0;
