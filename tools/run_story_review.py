@@ -8,6 +8,7 @@ import sys
 import time
 
 from run_headless_review import git
+from story_review_metrics import collect_metrics
 
 CORE = '791702e2e71b17a9a201ff93709fe589f7241ff7'
 TREE = 'dec427972ced18e8d304850118311054f8cbc08c'
@@ -115,8 +116,11 @@ def review(source, output, jobs, timeout):
         passed = True
         for mode, flags in MODES.items():
             step = run(mode, [str(executable), str(world), str(output / (mode + '-saves')), *flags], timeout)
-            step['marker_errors'] = marker_errors(mode, (output / step['log']).read_text(encoding='utf-8', errors='replace'))
-            passed = passed and step['exit_code'] == 0 and not step['marker_errors']
+            log_text = (output / step['log']).read_text(encoding='utf-8', errors='replace')
+            step['marker_errors'] = marker_errors(mode, log_text)
+            step['metrics'], step['metric_errors'] = collect_metrics(mode, log_text)
+            passed = (passed and step['exit_code'] == 0
+                      and not step['marker_errors'] and not step['metric_errors'])
             save()
         verify_source(source)
         receipt['status'] = 'commands_passed' if passed else 'failed'
