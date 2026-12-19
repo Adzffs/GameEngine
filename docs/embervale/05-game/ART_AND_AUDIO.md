@@ -200,3 +200,5 @@ A new required visual asset is ready when it has a stable ID, valid metadata, tr
 Before a content release, check every required asset reference, atlas rectangle, animation frame and generated-output checksum. Review the licence inventory and include required attribution. Make sure debug assets and development-only items do not enter the normal content package accidentally.
 
 Keep a small reference scene containing representative ground, water, trees, stations, friendly NPCs, enemies and UI. Use it to compare a new art batch against the existing style, while still checking the assets in the actual River Crossing map. Update this guide when the adopted format, style rules or production tools change; keep unselected options in the decision log rather than presenting them as established pipeline behaviour.
+
+**Pending audio feedback candidate (14 December):** [Audio event identity and pending-command safety](../06-development/AUDIO_FEEDBACK_IDENTITY_2026-12-14.md) records isolated production-router checks; integrated CTest, SDL playback and real-device listening remain open.
