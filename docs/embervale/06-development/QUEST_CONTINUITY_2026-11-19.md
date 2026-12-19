@@ -113,3 +113,117 @@ records the naming decision and reconciled current findings; the original
 source-review pack and historical verification records remain separately dated.
 The next implementation area is the small asset identity / sprite import / art
 pilot, with broader release gates retained.
+
+## 13 December follow-up — quest reward and progress boundaries
+
+Part of [River Crossing milestone #52](https://github.com/Adzffs/GameEngine/issues/52), roadmap section 16 order 2. Source base: character workshop candidate `aad4cfaa9417199308292e3c44545c8e47769544`.
+
+The crafting objective path added two signed ints before clamping, unlike the gathering and defeat paths which widen before addition. A positive batch of INT_MAX with progress 2 can overflow before the cap (even though the authored shield currently needs only one craft). A standalone C++20 arithmetic probe using the exact old and new expressions reproduced signed overflow under GCC UBSan (old exit 1); the widened expression passed quantities 1, 2, 5 and INT_MAX (exit 0). This is arithmetic evidence, not a native game test. Align crafting with the existing gathering/defeat policy without altering quest quantities, events or save format.
+
+[QuestSystemTests](../../../tests/QuestSystemTests.cpp) now includes an oversized synthetic crafting batch and all four combinations of the authored shield/heart reward choices. The cases start with a fresh journal, check pre-acceptance credit and prerequisite locks, fail the shield reward with a full bag, restore the ready journal and retry, advance the correct enemy counts, and reject repeat rewards after restoring completed records. The alternate path invokes the existing test-only friend with the authored alternate definition; it does not simulate NPC dialogue authorization. Journal restoration is in-memory, not a disk crash test. Real combat, crafting, NPC interaction, save-file roundtrip and the uncoached route remain separate acceptance checks.
+
+Run `ctest --test-dir build-core --output-on-failure -R '^QuestSystemTests$'` after rebuilding the pinned candidate. Full repository checkout was unavailable (GitHub DNS resolution); the added project tests were not compiled or executed in this session. No GAME-007, QA or release gate status has advanced. No rewards, prices, map, CI or compatibility policy changed. In particular, do not tighten historical quest restoration semantics in this patch: older records and fixtures can contain already-available story quests, and migration needs separate compatibility evidence.
+
+## 13 December follow-up — earned quest unlocks on save migration
+
+Roadmap order 1/2, QA-002 and GAME-007, part of #52. Source review of
+`PlayerSaveTextCodec::Decode` found a legacy progression dead end: versions
+10–12 overlay existing records on the current catalogue defaults. When the
+last historical quest was already COMPLETED, its newly introduced successor
+started UNAVAILABLE. The completion event cannot be replayed, so the player
+cannot accept that successor. Version 13 may already contain the stale lock
+after a previous migration.
+
+After the existing semantic validation succeeds, restore only the earned
+unlock (UNAVAILABLE with zero progress becomes AVAILABLE when the authored
+prerequisite is COMPLETED). This uses the catalogue rather than a separate
+list of story quest IDs. It does not infer objective progress, mark a quest
+complete, grant items, repeat rewards, or alter the wire format. READY_TO_COMPLETE
+does not qualify; malformed progress still fails existing validation.
+Already unlocked records are preserved, including historical states; this
+does not introduce a stricter prerequisite rejection policy or repair arbitrary
+inconsistent journals. Decode is in-memory; the next normal save writes the
+canonical unlocked state. No original file is rewritten by decode itself.
+
+Added codec regressions for versions 10/11/12 with their last quest completed,
+the three corresponding stale version-13 locks, an unclaimed prerequisite,
+existing partial progress, and malformed locked progress. Positive cases compare
+the entire encoded save with the expected canonical text and check idempotent
+reload, including unchanged coins, equipment and other quest progress.
+
+The exact unlock helper was compiled as a standalone C++20 probe with GCC,
+-Wall -Wextra -Werror and UBSan, using stand-in record/definition types and the
+current quest IDs and prerequisite chain. All 625 combinations of the four
+story states passed the expected state transition, progress/identity preservation
+and second-application idempotence checks. This includes synthetic state
+combinations not accepted as normal gameplay; the probe does not exercise
+the real parser, validator or filesystem. Direct GitHub checkout still failed
+DNS; the new production codec tests remain uncompiled/unexecuted. Run
+`ctest --test-dir build-core --output-on-failure -R '^(PlayerSaveTextCodecTests|PlayerSaveStateTests|QuestSystemTests|QuestPersistenceTests|PlayerSaveFileStoreTests)$'`
+after rebuilding the integrated candidate. Verify a disposable historical
+profile can accept the unlocked quest, save, reload and claim its reward once.
+No roadmap gates closed, no CI changes.
+
+
+## 18 December — authored-map opening story acceptance probe
+
+Roadmap section 16 order 2 (GAME-007 / GAME-005, #52). The separate [clean Linux report](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7843975300) verifies the earlier combined candidate 22aafd3, including initial tutorial and recovery, not the full story chain. The newer combined head [d9f8f035](https://github.com/Adzffs/GameEngine/commit/d9f8f035abbfc7d86f23676461c7adb4965d597d) already incorporates the latest loaner expiry regression; do not duplicate that integration.
+
+The new [opt-in StoryOpeningReplayProbe](../../../tests/StoryOpeningReplayProbe.cpp) is a bounded production-core acceptance candidate, not another synthetic QuestSystem friend test. It uses a fresh character on the explicitly selected River Crossing snapshot and the existing AuthoritativeReplay command/tick driver. It exercises Tracks in the Ash with a pre-acceptance Sera visit, acceptance at Mara, a second Sera visit, 15-coin reward and repeat-claim rejection. It checks that Nessa cannot accept Shield or Shelter, accepts with Torren, gathers normal logs and crafts a shield through the actual table and recipes. It saves a READY_TO_COMPLETE checkpoint, then opens independent Worlds from that same private save to claim either Torren's 25 Coins or Nessa's 3 Cooked meat. Both branches save and reload again, reject a duplicate reward at the other contact, keep the shield, and accept Fangs at the Gate with zero kill credit. No direct quest, item, XP or health mutation.
+
+Expected branch outcomes (not observations): 40 coins / zero meat for Torren; 15 coins / three meat for Nessa; one shield retained; Shield or Shelter completed; Fangs accepted at zero. Every command must have a result and the shared driver bounds execution. The fresh character has not completed the introductory tutorial; this is a story-opening control rather than a full tutorial-to-story acceptance. It stops before killing Ashfangs, and does not test full-bag retries or Heart of the Ash in the authored world yet. Existing catalogue-level tests cover the four reward combinations separately.
+
+Reproduce on Linux after building the exact combined production core (use an external working directory and the probe from commit `6775cfc25b9e69fd61ae07999635499beac361de`):
+
+```sh
+c++ -std=c++20 -I"$SOURCE/src" "$PROBE" "$BUILD/libGameEngineCore.a" -lz -o story-opening-probe
+evidence=$(mktemp -d)
+./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/saves" > "$evidence/story.log" 2>&1
+```
+
+`SOURCE` and `BUILD` point to the matching source and built headless core; `PROBE` is the absolute path of the exact new test source. The save directory must not already exist. Preserve the exit code, source and build identities, output and disposable saves. Check both branch labels and final checks_passed output; no zero-test success. No real character files or CI settings are touched. This probe is intentionally not yet registered with CTest, so a green normal sweep does not imply it passed. Register it only after real execution and timing checks.
+
+Review evidence: master 756d207d, both roadmap section 16 versions, all 17 open PRs and changed path inventories, #52/#53 and the latest #60/#61 discussions. Burger's #51 remains untouched. The new test path is not in another open PR. Inspected current World quest authorization, NPC talk credit, quest definitions, shared replay and existing crafting/save commands. Exact published source read back (blob 9c21f6864b19846de04d7200ca7a9e161d6d4b51); native git ls-remote again fails DNS, so the new probe has not been compiled or run. No gameplay rules, quest rewards, lore, assets, CMake/CI, master or gate changes. Next run this probe and the loaner expiry fixture against the current candidate; fix failures rather than weakening assertions, then extend the same story route through actual Ashfang and Cinder Warden encounters, both final reward contacts and reload. Windows and real player acceptance remain outstanding.
+
+
+## 18 December — opt-in Ashfang combat and Fangs reward continuation
+
+Part of #52, GAME-007/GAME-005 (roadmap order 2). Extends the existing opening probe, with its default invocation unchanged. `--fangs` continues **each** shield reward branch from its accepted Fangs quest. The story-only control explicitly skips the tutorial through its normal command; it does not claim normal tutorial completion, and it injects no resources, XP, combat damage or health. The route equips the crafted shield, gathers the material-plan copper/tin, smelts and forges a Bronze sword, and funds four stackable healing tonics with earned quest coins and ordinary copper sales (10 ore per batch, 2 coins each, budget 80 coins, at most eight batches). The two funding routes may spend different amounts of simulation time and retain different food.
+
+The probe waits for an actual live authored Ashfang, submits a normal attack and observes a matching player-owned death event before requiring each exact quest count (1, 2, 3). It uses ordinary food commands when sufficiently injured and fails on death, missing commands, respawn timeout or a 2,000-tick per-fight bound. The shared driver caps each session at 20,000 ticks. The fight-phase output records simulation ticks including respawn wait, observed incoming melee damage, minimum health and food use; it is not a human pacing measurement or a balance verdict. This does not test kill credit before acceptance, kill sharing, loot collection, or deaths/retreats.
+
+After the third kill, the probe requires Heart of the Ash to remain locked, travels to Sera, saves READY, reloads, claims exactly five cooked meat and checks the Heart unlock. A second reload checks equipped sword/shield, rejects a repeated Fangs claim without changing the food total, and accepts Heart from Mara at zero progress. Four extra save files (two per shield choice) remain in the private evidence directory; nothing touches a real character. The Cinder Warden encounter and final reward branches are still open.
+
+Use the previous compile instructions with the exact updated probe at [7ff8d6e](https://github.com/Adzffs/GameEngine/commit/7ff8d6ef1b5b9c2cf9c1c075c7f6d3fc6108e83e), then run the opening-only and combat modes in independent new directories:
+
+```sh
+evidence=$(mktemp -d)
+./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/opening" > "$evidence/opening.log" 2>&1
+./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/fangs" --fangs > "$evidence/fangs.log" 2>&1
+```
+
+Preserve both exit codes and logs; the combat run must show two reward-contact labels, two `fangs_kills=3` lines, two `heart_accepted_at_zero=1` lines and final checks_passed. Inspect food consumption and health before changing combat balance; a failing/dead run is evidence, not permission to weaken assertions. The four-tonic budget is a deliberately fixed candidate, not a measured requirement. The code is intentionally not registered with CTest before execution/timing evidence.
+
+Reviewed master 756d207d, master and #50 roadmap order, 17 open PRs and all their changed paths, #52/#53, #59/#60/#61 discussions and Burger's #51 scope. No other PR edits this probe. Inspected exact production quest definitions, map placements, replay driver, equipment and shop catalogue, starter recipe sequence and World command structures. The final published source blob f3a4fb607e891e31fd3b5b9637ebe354e5e0ffd9 matched readback. Native GitHub checkout still fails DNS in this environment; neither opening nor combat was compiled or run here. Prior full Linux sweeps remain evidence for 22aafd3 only. No runtime code, quest definitions, lore, master, CI, release or milestone status changed. Next integrate the probe into the current exact review candidate, run both modes and investigate failures, then continue to the boss and both final rewards.
+
+
+## 18 December — opt-in Cinder Warden and final reward replay
+
+Part of #52, GAME-007 / GAME-005, roadmap section 16 order 2. The [native Linux report](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7853071219) verified opening and Fangs after correcting the ordinary monster kill-credit cast; the [review-only correction #69](https://github.com/Adzffs/GameEngine/pull/69) has the exact tested tree `dec427972ced18e8d304850118311054f8cbc08c` at `791702e2e71b17a9a201ff93709fe589f7241ff7`. Use that core for the next targeted replay; the earlier clean full sweeps apply to `22aafd3` only. No independent native execution is claimed here.
+
+The existing probe adds opt-in `--heart` (implies `--fangs`); opening-only and Fangs modes retain their previous behaviour. Each of the Torren/Nessa shield routes proceeds from its actual Fangs reward reload, accepts Heart at zero and prepares up to a target of 32 stackable healing tonics, funding only the shortfall with existing coins and real copper sales. At 20 coins per tonic, the maximum additional purchase is 640 coins; at most 32 ten-ore sale batches. The authored Warden has 140 HP, accuracy 18, strength 16 and defence 14 with four-tick attacks. The budget and 8,000-tick fight bound are diagnostic choices, not approved balance or pacing targets. The shared driver also caps each session at 20,000 ticks. No developer weapon, direct stat/health/quest mutation, free money, or changes to game rules. A failure at the funding or fight limit is useful evidence, not a reason to increase the budget without investigating.
+
+The probe requires an unambiguous living authored elite, submits a normal attack, uses regular food commands, requires a matching player-owned death event and exact Heart READY progress of one. Output includes preparation cost/time, observed combat damage dealt by the replay player, incoming melee damage, minimum health, food consumption and fight duration; failure diagnostics are partial (the last throwing tick may not reach the event observer). After the kill it travels to Mara and saves READY. Both final reward paths then independently load that same save: Mara grants 75 coins or Brann grants two steel bars, compared as exact deltas. Reject repeat claims at the same contact, save, reload, check all four story quests and equipment, then reject the other contact's reward without changing either item total. This exercises all four shield/final reward combinations on the authored map if the preceding real combat succeeds. Six additional private save files per full run (one READY and two claimed files per shield route). No real character save touched.
+
+Rebuild the exact production core from the correction pin above, compile the [updated probe](https://github.com/Adzffs/GameEngine/blob/c132064d616e578731bc07902c809fbe3847cf10/tests/StoryOpeningReplayProbe.cpp) using the previous instructions, and run all modes in separate new private save directories:
+
+```sh
+evidence=$(mktemp -d)
+./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/opening" > "$evidence/opening.log" 2>&1
+./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/fangs" --fangs > "$evidence/fangs.log" 2>&1
+./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/heart" --heart > "$evidence/heart.log" 2>&1
+```
+
+Record each exit code separately, exact source/core and probe IDs, and logs. On successful Heart execution require two shield labels, two `warden_kills=1`, two each `heart_reward_contact=Mara` and `heart_reward_contact=Brann`, four `heart_completed_after_reload=1`, and final checks_passed; a printed success label alone is insufficient. If preparation/fight fails, preserve the failure log, stage and available metrics, then review reachability, combat progression and supply requirements before making changes. Do not count this as a completed full tutorial-to-story route (the existing story control skips tutorial normally), human balance/visual acceptance, boss-mechanics design, full-bag reward acceptance, or Windows verification. No CTest registration until native execution and timing evidence.
+
+Review: default master `756d207d`, workshop and master roadmap versions, all 18 open PR changed-file inventories, #52/#53, #59/#61/#69 and Burger #51. No other PR owns this probe; #69 remains a separate correction and #51 remains proposed lore. Source reviewed against the exact corrected core's quest definitions, NPC combat definition, shop catalogue, replay driver, feedback event and command structures. Published probe blob `9a67aedf3b0ffc22de750162205e6bbe8bf45e77` matched readback. Direct Git checkout again fails DNS; the new test has not been compiled or run here. No runtime, roadmap gate, CI, master, deployment, asset or reward changes. Next run the three modes and diagnose any failures, then reconcile the correction and verified probe before a fresh complete regression sweep.

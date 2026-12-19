@@ -19,6 +19,28 @@ namespace
     constexpr std::string_view HEADER = "GAMEENGINE_PLAYER_SAVE";
     constexpr std::string_view END_MARKER = "END_GAMEENGINE_PLAYER_SAVE";
 
+    // A successor introduced after its prerequisite was completed has no
+    // completion event left to unlock it. Repair only the earned unlock.
+    void RestoreEarnedQuestUnlocks(std::vector<SavedQuestRecord> &quests,
+        const std::vector<QuestDefinition> &definitions)
+    {
+        for (const QuestDefinition &definition : definitions)
+        {
+            if (definition.prerequisiteQuest == QuestId::NONE) continue;
+            const auto prerequisite = std::find_if(quests.begin(), quests.end(),
+                [&](const SavedQuestRecord &record)
+                { return record.id == definition.prerequisiteQuest; });
+            if (prerequisite == quests.end() ||
+                prerequisite->state != QuestState::COMPLETED) continue;
+            const auto successor = std::find_if(quests.begin(), quests.end(),
+                [&](const SavedQuestRecord &record)
+                { return record.id == definition.id; });
+            if (successor != quests.end() &&
+                successor->state == QuestState::UNAVAILABLE && successor->progress == 0)
+                successor->state = QuestState::AVAILABLE;
+        }
+    }
+
     void AppendInteger(std::string &output, int value)
     {
         std::array<char, 16> buffer{};
@@ -873,6 +895,8 @@ PlayerSaveTextDecodeResult PlayerSaveTextCodec::Decode(std::string_view text)
     result.validationReport = PlayerSaveState::Validate(save);
     if (!result.validationReport.IsValid())
     { result.AddIssue(PlayerSaveTextIssueCode::SAVE_DATA_VALIDATION_FAILED, -1, "Decoded save data failed semantic validation"); return result; }
+    // Run after semantic validation so corrupt progress is not hidden by repair.
+    RestoreEarnedQuestUnlocks(save.quests, QuestDefinitionDatabase::GetAll());
     result.saveData = std::move(save);
     return result;
 }
