@@ -51,3 +51,28 @@ def collect_metrics(mode, output):
                     or values['warden_supply_coins'] != values['warden_tonics_purchased'] * 20):
                 errors.append(f'inconsistent Warden supply budget in {contact}')
     return metrics, errors
+
+
+def prefix_errors(steps):
+    """Compare shared deterministic metrics, never turn a partial run into a pass."""
+    modes = {step['name']: step for step in steps if step['name'] in METRIC_KEYS}
+    errors = []
+    for earlier, later in (('opening', 'fangs'), ('fangs', 'heart')):
+        if earlier not in modes or later not in modes:
+            continue
+        a, b = modes[earlier], modes[later]
+        if any(step.get('exit_code') != 0 or step.get('marker_errors') != []
+               or step.get('metric_errors') != [] for step in (a, b)):
+            continue
+        left, right = a['metrics'], b['metrics']
+        if left['ready_ticks'] != right['ready_ticks']:
+            errors.append(f'{earlier}/{later}: ready_ticks differs ({left["ready_ticks"]} != {right["ready_ticks"]})')
+        keys = METRIC_KEYS['opening']
+        if earlier == 'fangs':
+            keys += METRIC_KEYS['fangs']
+        for contact in ('Torren', 'Nessa'):
+            for key in keys:
+                x, y = left['routes'][contact][key], right['routes'][contact][key]
+                if x != y:
+                    errors.append(f'{earlier}/{later}: {contact} {key} differs ({x} != {y})')
+    return errors
