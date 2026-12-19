@@ -8,7 +8,7 @@ import sys
 import time
 
 from run_headless_review import git
-from story_review_metrics import collect_metrics
+from story_review_metrics import collect_metrics, prefix_errors
 from story_review_process import run_logged
 
 CORE = '791702e2e71b17a9a201ff93709fe589f7241ff7'
@@ -118,8 +118,9 @@ def review(source, output, jobs, timeout, build_timeout=1800):
             passed = (passed and step['exit_code'] == 0
                       and not step['marker_errors'] and not step['metric_errors'])
             save()
+        receipt['prefix_errors'] = prefix_errors(receipt['steps'])
         verify_source(source)
-        receipt['status'] = 'commands_passed' if passed else 'failed'
+        receipt['status'] = 'commands_passed' if passed and not receipt['prefix_errors'] else 'failed'
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         receipt.update(status='failed', error=str(exc))
     finally:
