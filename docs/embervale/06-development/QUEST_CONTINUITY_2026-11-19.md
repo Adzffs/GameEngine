@@ -315,3 +315,37 @@ done
 Use the same core, map, probe and ordinary commands, isolated saves and log criteria as above. Confirm explicit 1337 reproduces the implicit default, including earlier-stage ticks and reward outcomes. Keep failed attempts and partial metrics in the denominator; require the logged seed and selected route to match the invocation. Report per budget and route: successful complete reward/reload runs out of five, all failures with stage and reason, min/median/max prep and fight ticks, total supply costs, food consumption and minimum HP for successful runs (partial failed metrics separately). Record exact source pins. This five-seed screen is a diagnostic, not a statistical guarantee: no declaring a safe budget or balance acceptance solely from five successes. Do not change prices or Warden stats until actual evidence and full journey timing justify it.
 
 Verification: standalone copy of ParseWardenSeed passed 14 cases under GCC C++20 warnings-as-errors/UBSan and 14 optimized, including zero, 1337, uint32 max, empty, sign, whitespace, hexadecimal-like input, trailing junk and overflow. Published probe blob `cae56a9f868c1528da47d82de372fee75f568bc2` matched intended replacement. This verifies only the numeric parser and source readback, not the entire CLI or native gameplay. Fresh git ls-remote failed DNS; no full compilation, seed execution or performance claims. Reviewed master 756d207d, both canonical roadmap snapshots, 19 open PR file inventories, both open issues and current #59/#61/#70 discussions; #51 is still proposed lore and unchanged. Keep balance, continuous tutorial, latest integrated sweep, Windows and human acceptance gates open. No runtime, paid assets, CI or master changes.
+
+
+## 19 December — paired larger-batch Warden preparation
+
+Part of #52, GAME-004/005/007, work order 2–4. New native evidence: [six budget controls](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7874474943), [30 paired seed runs](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7874498803) and [equal-output funding comparison](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7874452618). All 30 Warden attempts passed, but 20 tonics exhausted stock in 8/10 attempts and 24 in 4/10; 32 never exhausted stock in this five-seed sample. The 20-tonic partial story still required 83.36/85.63 nominal minutes on seed 1337, excluding tutorial and reward legs. The separate +180-coin comparison saved 595/598 ticks with 18-ore batches versus 10 (roughly 28%). These are separate experiments, not an end-to-end larger-batch Warden result.
+
+[Probe change](https://github.com/Adzffs/GameEngine/commit/548ba4cfe5c1bd1dc47f5260ca0f4d7b7beab0ce): opt-in final argument `--ore-batch-18` requires an explicit style, single route and numeric seed. The larger-batch arm matches the ten-ore control's rounded funding total exactly (20 coins per original batch, 2 per ore), using up to 18 ore and a partial final batch if needed. It verifies empty ore stock and sufficient earned empty bag slots before gathering each batch, rejects a mismatched payout or final funding total, and emits the batch limit, target funding and sale count. No bank detour, injected items, prices, reward policy or combat changes. Original invocations retain their ten-ore loop and log format.
+
+First compare the 24-tonic arm (not a safe recommended player budget) against its previously measured control on the same five seeds, using fresh private directories per run. Keep the 32-tonic control for later comparison if useful.
+
+```sh
+evidence=$(mktemp -d)
+for seed in 1337 42 2027 8675309 314159265; do
+    for route in torren nessa; do
+        for batch in 10 18; do
+            label="$route-$seed-ore$batch"
+            set -- "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/$label" --heart-aggressive-24 "--$route" "$seed"
+            if [ "$batch" = 18 ]; then set -- "$@" --ore-batch-18; fi
+            if ./story-opening-probe "$@" > "$evidence/$label.log" 2>&1; then
+                code=0
+            else
+                code=$?
+            fi
+            printf '%s exit=%s\n' "$label" "$code" | tee -a "$evidence/exits.txt"
+        done
+    done
+done
+```
+
+Use exact core 791702e2 and updated probe pin above. Require the original reward/reload checks and matching route/seed; confirm original ten-ore controls reproduce prior metrics. Compare final coin balances or earned funding explicitly, prep and fight ticks, remaining supplies and health; retain failure logs, including capacity failures. A different funding route may change world state and combat timing, so do not assume equal fight outcomes merely because the seed matches. Do not feed single-route experiments to the two-route acceptance runner.
+
+Verification this run: 641 integer funding deficits (0 through 640) enumerated in an isolated JavaScript arithmetic check, verifying exact rounded funding, positive batches <=18 and no more trips than the control. Published C++ file readback matched intended replacement (blob ac4094d5). This is not a compiled C++ test, CLI test, or native replay. Native git ls-remote still failed DNS; full C++ compilation, the larger-batch arms and integrated acceptance remain pending. Reviewed current master 756d207d, both canonical roadmap versions, 19 open PR changed-path inventories and two open issues, including Burger's #51 and latest #59/#61/#70 evidence. No runtime, lore, CI, master, release or roadmap gate changes.
+
+Decision: measure the larger-batch Warden route before altering prices or authored boss stats. Separately measure Fangs completion and Heart unlock as a possible first-session payoff; this is not a changed scope or approved replacement for Warden acceptance. Prioritize combined integration and continuous starter journey evidence over more diagnostic variants.
