@@ -8,6 +8,7 @@
 #include <array>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -463,7 +464,7 @@ void ClaimHeart(const StarterWorldExport::Snapshot &snapshot,
 
 void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     const std::filesystem::path &ready, const std::filesystem::path &claimed,
-    bool heart)
+    bool heart, std::optional<CombatStyle> wardenStyle)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(ready);
@@ -508,6 +509,19 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     if (heart)
     {
         PrepareWarden(next);
+        // Keep the existing --heart control unchanged. Explicit style arms
+        // all issue the same ordinary command after identical preparation.
+        if (wardenStyle)
+        {
+            next.Submit(SetCombatStyleCommand{saved.GetID(), *wardenStyle});
+            Need(saved.GetCombatStyle() == *wardenStyle, "Warden style selection did not apply");
+            const auto ratings = saved.GetCombatRatings();
+            std::cout << "warden_style=" << (*wardenStyle == CombatStyle::ACCURATE ? "accurate" :
+                *wardenStyle == CombatStyle::AGGRESSIVE ? "aggressive" : "defensive")
+                << "\nwarden_attack_accuracy=" << ratings.attackAccuracy
+                << "\nwarden_melee_strength=" << ratings.meleeStrength
+                << "\nwarden_defence=" << ratings.defence << std::endl;
+        }
         FightWarden(next);
         Visit(next, mara);
         State(saved, QuestId::HEART_OF_THE_ASH, QuestState::READY_TO_COMPLETE, 1);
@@ -524,7 +538,8 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
 }
 
 void Continue(const StarterWorldExport::Snapshot &snapshot,
-    const std::filesystem::path &completed, bool alternate, bool fangs, bool heart)
+    const std::filesystem::path &completed, bool alternate, bool fangs, bool heart,
+    std::optional<CombatStyle> wardenStyle)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(completed);
@@ -562,17 +577,22 @@ void Continue(const StarterWorldExport::Snapshot &snapshot,
         const auto ready = completed.parent_path() / (std::string(prefix) + "-fangs-ready.save");
         const auto claimed = completed.parent_path() / (std::string(prefix) + "-fangs-claimed.save");
         Need(world.SavePlayerToFile(id, ready).IsSuccess(), "Fangs ready save failed");
-        VerifyFangsReward(snapshot, ready, claimed, heart);
+        VerifyFangsReward(snapshot, ready, claimed, heart, wardenStyle);
     }
 }
 }
 
 int main(int argc, char **argv) try
 {
-    const bool heart = argc == 4 && std::string(argv[3]) == "--heart";
-    const bool fangs = heart || (argc == 4 && std::string(argv[3]) == "--fangs");
+    const std::string mode = argc == 4 ? argv[3] : "";
+    std::optional<CombatStyle> wardenStyle;
+    if (mode == "--heart-accurate") wardenStyle = CombatStyle::ACCURATE;
+    if (mode == "--heart-aggressive") wardenStyle = CombatStyle::AGGRESSIVE;
+    if (mode == "--heart-defensive") wardenStyle = CombatStyle::DEFENSIVE;
+    const bool heart = mode == "--heart" || wardenStyle.has_value();
+    const bool fangs = heart || mode == "--fangs";
     if (argc != 3 && !fangs)
-        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs|--heart]");
+        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs|--heart|--heart-accurate|--heart-aggressive|--heart-defensive]");
     const auto snapshot = StarterWorldImport::LoadFile(argv[1]);
     const std::filesystem::path dir = argv[2];
     if (!std::filesystem::create_directory(dir))
@@ -584,7 +604,7 @@ int main(int argc, char **argv) try
         std::cout << "reward_contact=" << (alternate ? "Nessa" : "Torren") << '\n';
         const auto completed = dir / (alternate ? "nessa.save" : "torren.save");
         Claim(snapshot, ready, completed, alternate);
-        Continue(snapshot, completed, alternate, fangs, heart);
+        Continue(snapshot, completed, alternate, fangs, heart, wardenStyle);
     }
     std::cout << "checks_passed=" << checks << '\n';
     return 0;
