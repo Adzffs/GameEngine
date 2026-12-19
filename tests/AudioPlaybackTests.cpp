@@ -52,11 +52,25 @@ int main(int argc, char **argv)
     }
     std::filesystem::copy_file(std::filesystem::path(argv[1]) / "wood-2.wav",
         directory / "wood-2.wav");
+    // The source pilot writes canonical PCM WAVs with the final sample at EOF.
+    // Keep the header/format intact but substitute a near-full-scale positive sample.
+    std::filesystem::copy_file(std::filesystem::path(argv[1]) / "block-1.wav",
+        directory / "block-1.wav");
+    {
+        std::fstream loud(directory / "block-1.wav", std::ios::binary |
+            std::ios::in | std::ios::out);
+        const char fullScale[] = {0x7f, 0x7f};
+        loud.seekp(-2, std::ios::end);
+        loud.write(fullScale, sizeof(fullScale));
+        loud.close();
+        test.Expect(bool(loud), "Over-budget PCM fixture written successfully");
+    }
     test.Expect(player.Initialize(directory), "Missing/invalid optional files keep the device usable");
     test.ExpectEqual(player.GetLoadedClipCount(), std::size_t{1},
         "Only the valid alternate survives missing, invalid and oversized inputs");
     test.Expect(player.Play(AudioCue::WOOD_IMPACT), "A valid alternate replaces a missing first variant");
     test.Expect(!player.Play(AudioCue::HIT), "Rejected clip does not play");
+    test.Expect(!player.Play(AudioCue::BLOCK), "Over-budget PCM clip does not play");
     player.Shutdown();
     std::filesystem::remove_all(directory);
     return test.Finish();
