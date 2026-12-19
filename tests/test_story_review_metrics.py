@@ -1,10 +1,11 @@
 import sys
+from copy import deepcopy
 from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 try:
-    from story_review_metrics import collect_metrics, METRIC_KEYS
+    from story_review_metrics import collect_metrics, METRIC_KEYS, prefix_errors
 finally:
     sys.path.pop(0)
 
@@ -60,6 +61,63 @@ class MetricTests(unittest.TestCase):
         self.assertEqual(data['routes']['Torren'], {'claim_ticks': 3})
         self.assertEqual(data['routes']['Nessa'], {})
         self.assertTrue(collect_metrics('unknown', source)[1])
+
+
+
+def steps():
+    result = []
+    for mode in METRIC_KEYS:
+        keys = METRIC_KEYS['opening']
+        if mode != 'opening':
+            keys += METRIC_KEYS['fangs']
+        if mode == 'heart':
+            keys += METRIC_KEYS['heart']
+        result.append({'name': mode, 'exit_code': 0, 'marker_errors': [], 'metric_errors': [],
+                       'metrics': {'ready_ticks': 42, 'routes': {
+                           route: {key: index + 1 for key in keys}
+                           for index, route in enumerate(('Torren', 'Nessa'))}}})
+    return result
+
+
+class PrefixTests(unittest.TestCase):
+    def test_matching_prefixes(self):
+        self.assertEqual(prefix_errors(steps()), [])
+
+    def test_shared_ready_and_opening_fields(self):
+        for key in ('ready_ticks', *METRIC_KEYS['opening']):
+            with self.subTest(key=key):
+                data = steps()
+                if key == 'ready_ticks':
+                    data[1]['metrics'][key] += 1
+                else:
+                    data[1]['metrics']['routes']['Nessa'][key] += 1
+                errors = prefix_errors(data)
+                self.assertEqual(len(errors), 2)
+                self.assertTrue(all(key in error for error in errors))
+
+    def test_fangs_comparison_is_route_specific(self):
+        for key in METRIC_KEYS['fangs']:
+            with self.subTest(key=key):
+                data = steps()
+                data[2]['metrics']['routes']['Torren'][key] += 1
+                errors = prefix_errors(data)
+                self.assertEqual(len(errors), 1)
+                self.assertIn('fangs/heart: Torren ' + key, errors[0])
+
+    def test_failed_and_unfinished_modes_are_not_compared(self):
+        for field, value in [('exit_code', 1), ('marker_errors', ['invalid']),
+                             ('metric_errors', ['missing'])]:
+            with self.subTest(field=field):
+                data = steps()
+                data[2][field] = value
+                data[2]['metrics'] = {}
+                self.assertEqual(prefix_errors(data), [])
+        self.assertEqual(prefix_errors(steps()[:1]), [])
+
+    def test_heart_only_fields_are_not_compared(self):
+        data = deepcopy(steps())
+        data[2]['metrics']['routes']['Nessa']['warden_food_used'] += 100
+        self.assertEqual(prefix_errors(data), [])
 
 
 if __name__ == '__main__':
