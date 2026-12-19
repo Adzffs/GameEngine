@@ -3,6 +3,7 @@
 #include "../src/Quest/QuestDefinitionDatabase.h"
 #include "../src/Quest/QuestSystem.h"
 
+#include <limits>
 #include <type_traits>
 
 namespace
@@ -76,9 +77,102 @@ struct QuestSystemTestAccess
     }
 };
 
+namespace
+{
+    std::vector<QuestRecord> Snapshot(const QuestJournal &journal)
+    {
+        std::vector<QuestRecord> records;
+        for (const auto &[id, record] : journal.GetRecords())
+            records.push_back(record);
+        return records;
+    }
+
+    void CheckStoryRewards(TestContext &test, bool shieldAlternate,
+        bool heartAlternate)
+    {
+        constexpr auto tracks = QuestId::TRACKS_IN_THE_ASH;
+        constexpr auto shield = QuestId::SHIELD_OR_SHELTER;
+        constexpr auto fangs = QuestId::FANGS_AT_THE_GATE;
+        constexpr auto heart = QuestId::HEART_OF_THE_ASH;
+        QuestJournal journal;
+        Inventory bag;
+        const auto claim = [&](QuestId id, bool alternate)
+        {
+            if (!alternate) return QuestSystem::Complete(journal, id, bag);
+            const auto &reward = QuestDefinitionDatabase::TryGet(id)->alternateCompletion;
+            return QuestSystemTestAccess::CompleteWithReward(journal, id, bag,
+                reward.rewardItem, reward.rewardAmount);
+        };
+        test.Expect(!QuestSystem::Accept(journal, shield) &&
+            QuestSystem::RecordCrafted(journal, ItemType::WOODEN_SHIELD, 1).empty() &&
+            QuestSystem::Accept(journal, tracks) &&
+            QuestSystem::RecordTalkedTo(journal, NpcType::SERA_FLINT) ==
+                std::vector<QuestId>{tracks} &&
+            journal.TryGet(shield)->state == QuestState::UNAVAILABLE &&
+            claim(tracks, false) && bag.GetItemAmount(ItemType::COINS) == 15 &&
+            QuestSystem::Accept(journal, shield),
+            "Story starts with a real prerequisite and no pre-acceptance craft credit");
+        test.Expect(QuestSystem::RecordCrafted(journal, ItemType::WOODEN_SHIELD, 1) ==
+                std::vector<QuestId>{shield} &&
+            bag.RemoveItem(ItemType::COINS, 15),
+            "Shield craft becomes ready; spend the earlier coin reward");
+        test.Expect(bag.AddItem(ItemType::LOG, Inventory::SlotCount),
+            "Fill the bag with non-stackable logs");
+        test.Expect(!claim(shield, shieldAlternate) &&
+            journal.TryGet(shield)->state == QuestState::READY_TO_COMPLETE &&
+            journal.TryGet(fangs)->state == QuestState::UNAVAILABLE &&
+            bag.GetItemAmount(ItemType::LOG) == Inventory::SlotCount &&
+            bag.GetItemAmount(ItemType::COINS) == 0 &&
+            bag.GetItemAmount(ItemType::COOKED_MEAT) == 0,
+            "Failed choice reward preserves bag, ready state and successor lock");
+        const auto ready = Snapshot(journal);
+        test.Expect(QuestSystem::TryRestore(journal, ready) &&
+            bag.RemoveItem(ItemType::LOG, Inventory::SlotCount) &&
+            claim(shield, shieldAlternate) &&
+            !claim(shield, !shieldAlternate) &&
+            bag.GetItemAmount(ItemType::COINS) == (shieldAlternate ? 0 : 25) &&
+            bag.GetItemAmount(ItemType::COOKED_MEAT) == (shieldAlternate ? 3 : 0) &&
+            QuestSystem::Accept(journal, fangs),
+            "Restored ready reward can be claimed once after banking space");
+        test.Expect(QuestSystem::RecordDefeated(journal,
+                NpcType::ELITE_DEVELOPMENT_MONSTER, 1).empty() &&
+            QuestSystem::RecordDefeated(journal,
+                NpcType::AGGRESSIVE_DEVELOPMENT_MONSTER, 2) ==
+                    std::vector<QuestId>{fangs} &&
+            journal.TryGet(fangs)->progress == 2 &&
+            QuestSystem::RecordDefeated(journal,
+                NpcType::AGGRESSIVE_DEVELOPMENT_MONSTER, 1) ==
+                    std::vector<QuestId>{fangs} &&
+            claim(fangs, false) &&
+            bag.GetItemAmount(ItemType::COOKED_MEAT) == (shieldAlternate ? 8 : 5) &&
+            QuestSystem::Accept(journal, heart),
+            "Only accepted Ashfang kills count; claim unlocks the final chapter");
+        test.Expect(QuestSystem::RecordDefeated(journal,
+                NpcType::ELITE_DEVELOPMENT_MONSTER, 1) ==
+                    std::vector<QuestId>{heart} &&
+            claim(heart, heartAlternate) &&
+            bag.GetItemAmount(ItemType::COINS) ==
+                (shieldAlternate ? 0 : 25) + (heartAlternate ? 0 : 75) &&
+            bag.GetItemAmount(ItemType::STEEL_BAR) == (heartAlternate ? 2 : 0),
+            "Final encounter grants the selected reward only");
+        const auto completed = Snapshot(journal);
+        test.Expect(QuestSystem::TryRestore(journal, completed) &&
+            !claim(tracks, false) && !claim(shield, false) && !claim(shield, true) &&
+            !claim(fangs, false) && !claim(heart, false) && !claim(heart, true) &&
+            bag.GetItemAmount(ItemType::COINS) ==
+                (shieldAlternate ? 0 : 25) + (heartAlternate ? 0 : 75) &&
+            bag.GetItemAmount(ItemType::COOKED_MEAT) == (shieldAlternate ? 8 : 5) &&
+            bag.GetItemAmount(ItemType::STEEL_BAR) == (heartAlternate ? 2 : 0),
+            "Restored completed story cannot pay any reward twice");
+    }
+}
+
 int main()
 {
     TestContext test;
+    for (bool shieldAlternate : {false, true})
+        for (bool heartAlternate : {false, true})
+            CheckStoryRewards(test, shieldAlternate, heartAlternate);
     static_assert(std::is_same_v<
         decltype(std::declval<const QuestJournal &>().GetRecords()),
         const std::map<QuestId, QuestRecord> &>);
@@ -251,6 +345,19 @@ int main()
                     craftingJournal.TryGet(crafting.id)->state ==
                         QuestState::READY_TO_COMPLETE,
                 "Successful crafted output advances and caps a crafting objective");
+
+    QuestJournal largeCraft = QuestJournalTestAccess::FromDefinitions(craftingDefinitions);
+    QuestJournalTestAccess::ActivateAll(largeCraft);
+    QuestSystemTestAccess::RecordCrafted(largeCraft,
+        ItemType::WOODEN_PLANKS, 2, craftingDefinitions);
+    test.Expect(QuestSystemTestAccess::RecordCrafted(largeCraft,
+                    ItemType::WOODEN_PLANKS, std::numeric_limits<int>::max(),
+                    craftingDefinitions) == std::vector<QuestId>{crafting.id} &&
+                    largeCraft.TryGet(crafting.id)->progress == 4 &&
+                    largeCraft.TryGet(crafting.id)->state == QuestState::READY_TO_COMPLETE &&
+                    QuestSystemTestAccess::RecordCrafted(largeCraft,
+                        ItemType::WOODEN_PLANKS, 1, craftingDefinitions).empty(),
+                "Large positive craft quantity caps without overflow or duplicate progress");
 
     QuestJournal choiceJournal;
     QuestSystem::TryRestore(choiceJournal, Records(
