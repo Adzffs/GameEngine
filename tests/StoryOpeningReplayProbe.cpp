@@ -5,6 +5,7 @@
 #include "Tutorial/StarterJourney.h"
 #include "Quest/QuestJournal.h"
 #include "Tools/AuthoritativeReplay.h"
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <filesystem>
@@ -298,7 +299,7 @@ void FightAshfangs(AuthoritativeReplay &run)
 
 // Fixed preparation budget for the first diagnostic boss attempt, not a
 // recommended player route. All funding is earned through ordinary commands.
-void PrepareWarden(AuthoritativeReplay &run, int targetTonics)
+void PrepareWarden(AuthoritativeReplay &run, int targetTonics, bool largerOreBatch)
 {
     auto &actor = run.player;
     const int id = actor.GetID();
@@ -309,19 +310,45 @@ void PrepareWarden(AuthoritativeReplay &run, int targetTonics)
     const int budget = needed * 20;
     const int start = run.ticks;
     std::cout << "warden_supply_target=" << targetTonics << std::endl;
+    // Match the ten-ore control's total earned coins, including its rounding.
+    // The final larger-batch trip may be partial; do not overfund this arm.
+    const int deficit = std::max(0, budget - Amount(actor, ItemType::COINS));
+    const int fundingTarget = Amount(actor, ItemType::COINS) + ((deficit + 19) / 20) * 20;
+    int sales = 0;
+    if (largerOreBatch)
+        std::cout << "warden_ore_batch_limit=18\nwarden_funding_coins="
+            << fundingTarget - Amount(actor, ItemType::COINS) << std::endl;
     if (Amount(actor, ItemType::COINS) < budget)
     {
         run.Equip(ItemType::BRONZE_PICKAXE);
-        for (int batch = 0; Amount(actor, ItemType::COINS) < budget; ++batch)
+        for (int batch = 0; Amount(actor, ItemType::COINS) < (largerOreBatch ? fundingTarget : budget); ++batch)
         {
             Need(batch < 32, "bounded Warden supply funding failed");
-            run.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, 10);
+            const int quantity = largerOreBatch
+                ? std::min(18, (fundingTarget - Amount(actor, ItemType::COINS)) / 2) : 10;
+            if (largerOreBatch)
+            {
+                const auto &slots = actor.GetInventory().GetSlots();
+                const auto free = std::count_if(slots.begin(), slots.end(),
+                    [](const auto &slot) { return slot.IsEmpty(); });
+                Need(Amount(actor, ItemType::COPPER_ORE) == 0 && quantity > 0 &&
+                    free >= quantity, "larger Warden ore batch lacks earned bag capacity");
+            }
+            run.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, quantity);
             const int before = Amount(actor, ItemType::COINS);
             const auto shop = run.OpenShop(guide);
-            run.Submit(ShopSellCommand{id, shop, ItemType::COPPER_ORE, 10});
+            run.Submit(ShopSellCommand{id, shop, ItemType::COPPER_ORE, quantity});
             run.Submit(ShopCloseCommand{id, shop});
-            Need(Amount(actor, ItemType::COINS) == before + 20, "Warden ore sale mismatch");
+            Need(Amount(actor, ItemType::COINS) == before + 2 * quantity, "Warden ore sale mismatch");
+            ++sales;
         }
+    }
+    if (largerOreBatch)
+    {
+        // A partial final trip is needed when a full batch crosses the
+        // unrounded budget but not the control's rounded funding target.
+        Need(Amount(actor, ItemType::COINS) == fundingTarget, "Warden funding total differs from control");
+        std::cout << "warden_funding_sales=" << sales << std::endl;
     }
     if (needed > 0)
     {
@@ -476,7 +503,7 @@ void ClaimHeart(const StarterWorldExport::Snapshot &snapshot,
 void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     const std::filesystem::path &ready, const std::filesystem::path &claimed,
     bool heart, std::optional<CombatStyle> wardenStyle, int targetTonics,
-    std::optional<unsigned int> wardenSeed)
+    std::optional<unsigned int> wardenSeed, bool largerOreBatch)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(ready);
@@ -524,7 +551,7 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
     {
         if (wardenSeed)
             std::cout << "warden_combat_seed=" << *wardenSeed << std::endl;
-        PrepareWarden(next, targetTonics);
+        PrepareWarden(next, targetTonics, largerOreBatch);
         // Keep the existing --heart control unchanged. Explicit style arms
         // all issue the same ordinary command after identical preparation.
         if (wardenStyle)
@@ -556,7 +583,7 @@ void VerifyFangsReward(const StarterWorldExport::Snapshot &snapshot,
 void Continue(const StarterWorldExport::Snapshot &snapshot,
     const std::filesystem::path &completed, bool alternate, bool fangs, bool heart,
     std::optional<CombatStyle> wardenStyle, int targetTonics,
-    std::optional<unsigned int> wardenSeed)
+    std::optional<unsigned int> wardenSeed, bool largerOreBatch)
 {
     World world(snapshot, 1337U, 7331U, 9001U);
     const auto load = world.LoadOrCreatePlayerFromFile(completed);
@@ -594,7 +621,7 @@ void Continue(const StarterWorldExport::Snapshot &snapshot,
         const auto ready = completed.parent_path() / (std::string(prefix) + "-fangs-ready.save");
         const auto claimed = completed.parent_path() / (std::string(prefix) + "-fangs-claimed.save");
         Need(world.SavePlayerToFile(id, ready).IsSuccess(), "Fangs ready save failed");
-        VerifyFangsReward(snapshot, ready, claimed, heart, wardenStyle, targetTonics, wardenSeed);
+        VerifyFangsReward(snapshot, ready, claimed, heart, wardenStyle, targetTonics, wardenSeed, largerOreBatch);
     }
 }
 }
@@ -617,11 +644,12 @@ int main(int argc, char **argv) try
     const std::string route = argc >= 5 ? argv[4] : "";
     // Optional single-route diagnostics keep the other route observable after
     // a failed fight. The original three-mode acceptance always runs both.
+    const bool largerOreBatch = argc == 7 && std::string(argv[6]) == "--ore-batch-18";
     if (!(argc == 3 || (argc == 4 && fangs) ||
-        ((argc == 5 || argc == 6) && wardenStyle.has_value() &&
+        ((argc == 5 || argc == 6 || largerOreBatch) && wardenStyle.has_value() &&
             (route == "--torren" || route == "--nessa"))))
-        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs|--heart|--heart-accurate|--heart-aggressive|--heart-defensive|--heart-aggressive-24|--heart-aggressive-20] [--torren|--nessa (explicit style only) [WARDEN_COMBAT_SEED]]");
-    const std::optional<unsigned int> wardenSeed = argc == 6
+        throw std::runtime_error("usage: story-opening-probe WORLD NEW_SAVE_DIRECTORY [--fangs|--heart|--heart-accurate|--heart-aggressive|--heart-defensive|--heart-aggressive-24|--heart-aggressive-20] [--torren|--nessa (explicit style only) [WARDEN_COMBAT_SEED [--ore-batch-18]]]");
+    const std::optional<unsigned int> wardenSeed = argc >= 6
         ? std::optional<unsigned int>{ParseWardenSeed(argv[5])} : std::nullopt;
     const auto snapshot = StarterWorldImport::LoadFile(argv[1]);
     const std::filesystem::path dir = argv[2];
@@ -636,7 +664,7 @@ int main(int argc, char **argv) try
         std::cout << "reward_contact=" << (alternate ? "Nessa" : "Torren") << '\n';
         const auto completed = dir / (alternate ? "nessa.save" : "torren.save");
         Claim(snapshot, ready, completed, alternate);
-        Continue(snapshot, completed, alternate, fangs, heart, wardenStyle, targetTonics, wardenSeed);
+        Continue(snapshot, completed, alternate, fangs, heart, wardenStyle, targetTonics, wardenSeed, largerOreBatch);
     }
     std::cout << "checks_passed=" << checks << '\n';
     return 0;
