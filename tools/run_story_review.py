@@ -1,6 +1,5 @@
 """Build a pinned Linux core and run the opt-in authored story probe in isolation."""
 import argparse
-from collections import Counter
 import json
 from pathlib import Path
 import re
@@ -19,17 +18,24 @@ MODES = {'opening': [], 'fangs': ['--fangs'], 'heart': ['--heart']}
 
 
 def marker_errors(mode, output):
+    if mode not in MODES:
+        return ['unknown replay mode']
     lines = output.splitlines()
-    counts = Counter(lines)
-    expected = {'reward_contact=Torren': 1, 'reward_contact=Nessa': 1,
-                'fangs_kills=3': int(mode != 'opening') * 2,
-                'heart_accepted_at_zero=1': int(mode != 'opening') * 2,
-                'warden_kills=1': int(mode == 'heart') * 2,
-                'heart_reward_contact=Mara': int(mode == 'heart') * 2,
-                'heart_reward_contact=Brann': int(mode == 'heart') * 2,
-                'heart_completed_after_reload=1': int(mode == 'heart') * 4}
-    errors = [f'{key}: expected {n}, got {counts[key]}'
-              for key, n in expected.items() if counts[key] != n]
+    expected = []
+    for contact in ('Torren', 'Nessa'):
+        expected.append('reward_contact=' + contact)
+        if mode != 'opening':
+            expected.extend(('fangs_kills=3', 'heart_accepted_at_zero=1'))
+        if mode == 'heart':
+            expected.extend(('warden_kills=1', 'heart_reward_contact=Mara',
+                             'heart_completed_after_reload=1', 'heart_reward_contact=Brann',
+                             'heart_completed_after_reload=1'))
+    keys = ('reward_contact=', 'fangs_kills=', 'heart_accepted_at_zero=',
+            'warden_kills=', 'heart_reward_contact=', 'heart_completed_after_reload=')
+    actual = [line for line in lines if line.startswith(keys)]
+    errors = []
+    if actual != expected:
+        errors.append(f'route markers out of sequence or invalid: expected {expected!r}, got {actual!r}')
     summaries = [line for line in lines if line.startswith('checks_passed=')]
     if len(summaries) != 1 or not lines or lines[-1] != summaries[0] or not re.fullmatch(
             r'checks_passed=[1-9][0-9]*', summaries[0]):
