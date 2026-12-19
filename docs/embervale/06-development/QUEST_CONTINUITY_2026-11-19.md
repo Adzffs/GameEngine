@@ -227,3 +227,33 @@ evidence=$(mktemp -d)
 Record each exit code separately, exact source/core and probe IDs, and logs. On successful Heart execution require two shield labels, two `warden_kills=1`, two each `heart_reward_contact=Mara` and `heart_reward_contact=Brann`, four `heart_completed_after_reload=1`, and final checks_passed; a printed success label alone is insufficient. If preparation/fight fails, preserve the failure log, stage and available metrics, then review reachability, combat progression and supply requirements before making changes. Do not count this as a completed full tutorial-to-story route (the existing story control skips tutorial normally), human balance/visual acceptance, boss-mechanics design, full-bag reward acceptance, or Windows verification. No CTest registration until native execution and timing evidence.
 
 Review: default master `756d207d`, workshop and master roadmap versions, all 18 open PR changed-file inventories, #52/#53, #59/#61/#69 and Burger #51. No other PR owns this probe; #69 remains a separate correction and #51 remains proposed lore. Source reviewed against the exact corrected core's quest definitions, NPC combat definition, shop catalogue, replay driver, feedback event and command structures. Published probe blob `9a67aedf3b0ffc22de750162205e6bbe8bf45e77` matched readback. Direct Git checkout again fails DNS; the new test has not been compiled or run here. No runtime, roadmap gate, CI, master, deployment, asset or reward changes. Next run the three modes and diagnose any failures, then reconcile the correction and verified probe before a fresh complete regression sweep.
+
+
+## 19 December — native Heart result and bounded combat-style comparison
+
+Part of #52, GAME-004 / GAME-005 / GAME-007, roadmap section 16 orders 2–4. The [new native Linux receipt](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7864181683) reports exit 0 for opening (49 checks), Fangs (2,952) and Heart (9,694) using the exact runner `2574b444`, core `791702e2` (tree `dec427972ced18e8d304850118311054f8cbc08c`) and probe `cce9d304` (blob `9a67aedf3b0ffc22de750162205e6bbe8bf45e77`). Both player-owned Warden kills, all four reward combinations and duplicate protection after reload passed. The [runner report](https://github.com/Adzffs/GameEngine/pull/70#issuecomment-7864183185) also records no marker, metric or shared-prefix errors and 13 helper tests passing in both Python modes. These are contributor-reported native observations, not independently rerun here.
+
+| Shield route | Warden prep ticks | Fight ticks | Prep + fight at 600 ms/tick | Damage dealt/taken | Minimum HP | Consumed |
+|---|---:|---:|---:|---:|---:|---|
+| Torren | 7,333 | 1,616 | 89.49 min | 140 / 325 | 51 | 29 tonics + 6 meat |
+| Nessa | 7,063 | 1,616 | 86.79 min | 140 / 325 | 66 | 27 tonics + 6 meat |
+
+The 640-coin purchase is a fixed diagnostic budget, not an entry fee or a minimum. The preparation and fight alone exceed the entire 30–60 minute slice design target in #52 at nominal tick duration; the replay excludes earlier stages and is not a human stopwatch result. Preparation takes over four times the fight phase. Both routes consume most purchased tonics. Mara's 75-coin reward does not cover that purchase, but this is not a full profit calculation (loot, retained supplies, earned XP and the alternative steel reward are not valued here).
+
+**Decision:** measure existing combat-style choices before proposing new equipment or changing authored Warden health, damage, defence, rewards or economy. The pinned core's item/recipe/shop catalogues expose Bronze sword and Wooden shield as ordinary combat equipment, not a craftable Iron or Steel sword; the developer weapon is excluded. CombatStyle.h gives Accurate +3 attack accuracy, Aggressive +10 melee strength (one additional maximum-hit point in the ordinary strength formula), and Defensive +3 defence. The default player style is Accurate. These are reasons to experiment, not predictions of a successful or cheaper route.
+
+The [new opt-in comparison arms](https://github.com/Adzffs/GameEngine/commit/384902f8afecda7e1e2d00b3edb55b50895881c0) keep the original three modes unchanged and run the same preparation on both shield routes. Immediately after Warden preparation, each explicit arm submits the existing authoritative SetCombatStyleCommand, checks the selected style, and emits the resulting attack accuracy, melee strength and defence before the ordinary attack. All three arms incur the same extra command tick; neither funding budget nor healing policy changes. Existing Warden/final-reward checks remain mandatory. The original native receipt remains pinned to the older probe, not this new blob.
+
+Build the same core, compile the new probe as above and use **separate new save directories** for each arm:
+
+```sh
+evidence=$(mktemp -d)
+for style in accurate aggressive defensive; do
+    ./story-opening-probe "$SOURCE/content/worlds/river-crossing.blockout.json" "$evidence/$style" "--heart-$style" > "$evidence/$style.log" 2>&1
+    printf '%s exit=%s\n' "$style" "$?"
+done
+```
+
+This comparison is manual opt-in; the existing pinned three-mode runner has not been changed. Record source/core IDs, per-route selected style and ratings, fight-phase ticks, incoming damage, minimum HP, supplies consumed, kills and reward/reload outcomes (or partial failure evidence). Compare explicit Accurate against both alternatives first. Only after a successful arm uses fewer supplies, rerun a separately bounded lower-budget experiment that accounts for funding time; do not infer its success from unused supplies because shorter preparation may change timing and RNG. Repeat with independent seeds before proposing balance changes. If no current route is reasonable, compare a narrowly scoped authored encounter-stat candidate against the control and retain exact quest/persistence regressions.
+
+Review: master `756d207d`, both roadmap versions, all 19 open PR path inventories, #52/#53, #51/#59/#61/#69/#70 and current combined review pin `d9f8f035`. No overlapping probe ownership outside #59; Burger's #51 remains unapproved and untouched. The new source blob `acce8589e118680807a7eef14f6766838b97a886` matched readback; command and ratings fields checked against the exact core. Native checkout still fails DNS, so these new arms have not been compiled or executed. No runtime, CI, balance, master or release change; latest full integrated sweep, uninterrupted tutorial handoff, Windows, human pacing and presentation acceptance remain open. Next verify the style comparison and reconcile the tested core/probe before the full sweep.
