@@ -70,8 +70,47 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['registered_headless'], len(runner.REQUIRED_TESTS))
         self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS))
         self.assertEqual(result['ctest_nonpassing'], [])
+        self.assertEqual(result['python_tests']['successful'], 1)
         self.assertEqual(len(result['steps']), 9)
         self.assertTrue(all((self.output / x['log']).is_file() for x in result['steps']))
+
+    def review_python_fixture(self, content):
+        (self.source / 'tests/test_fixture.py').write_text(content)
+        result = self.run_review()
+        self.assertEqual(result['python_tests'], json.loads((self.output / 'python-tests.json').read_text()))
+        self.assertEqual(result['ctest_nonpassing'], [])
+        self.assertEqual(next(x for x in result['steps'] if x['name'] == 'documentation')['exit_code'], 0)
+        return result
+
+    def test_empty_python_discovery_refused(self):
+        result = self.review_python_fixture('import unittest\n')
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['python_tests']['discovered'], 0)
+        self.assertEqual(result['python_tests']['successful'], 0)
+
+    def test_all_skipped_python_discovery_refused(self):
+        result = self.review_python_fixture('import unittest\nclass Test(unittest.TestCase):\n'
+                                            ' @unittest.skip("fixture")\n def test_skip(self): pass\n')
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['python_tests']['run'], 1)
+        self.assertEqual(result['python_tests']['skipped'], 1)
+        self.assertEqual(result['python_tests']['successful'], 0)
+
+    def test_mixed_python_skips_preserve_success(self):
+        result = self.review_python_fixture('import unittest\nclass Test(unittest.TestCase):\n'
+                                            ' def test_ok(self): pass\n'
+                                            ' @unittest.skip("fixture")\n def test_skip(self): pass\n')
+        self.assertEqual(result['status'], 'commands_passed')
+        self.assertEqual(result['python_tests']['discovered'], 2)
+        self.assertEqual(result['python_tests']['successful'], 1)
+        self.assertEqual(result['python_tests']['skipped'], 1)
+
+    def test_failing_python_discovery_retains_counts(self):
+        result = self.review_python_fixture('import unittest\nclass Test(unittest.TestCase):\n'
+                                            ' def test_ok(self): pass\n def test_fail(self): self.fail("fixture")\n')
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['python_tests']['successful'], 1)
+        self.assertEqual(result['python_tests']['failures'], 1)
 
     def test_missing_registration_stops_before_test_execution(self):
         result = self.run_review(missing='StarterJourneyReplayCliTests')
@@ -238,6 +277,7 @@ class ReviewTests(unittest.TestCase):
         codes = {step['name']: step['exit_code'] for step in result['steps']}
         self.assertNotEqual(codes['ctest'], 0)
         self.assertNotEqual(codes['python-tests'], 0)
+        self.assertEqual(result['python_tests']['failures'], 1)
         self.assertEqual(codes['documentation'], 0)
 
     def test_full_gate_with_optimization_in_parent(self):
