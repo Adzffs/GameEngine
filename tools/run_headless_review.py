@@ -93,7 +93,7 @@ def ctest_evidence(path, expected):
             'ctest_passed': len(cases) - len(nonpassing)}
 
 
-def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=None):
+def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=None, *, test_jobs=1):
     client = sdl_dir is not None
     required = REQUIRED_TESTS | set(additional_required)
     if client:
@@ -108,6 +108,8 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
         raise ValueError('Supply full SHA-1 commit and tree pins')
     if jobs < 1:
         raise ValueError('Jobs must be positive')
+    if test_jobs < 1:
+        raise ValueError('Test jobs must be positive')
     if output == source or source in output.parents:
         raise ValueError('Evidence directory must be outside the source checkout')
     if Path(git(source, 'rev-parse', '--show-toplevel')).resolve() != source:
@@ -132,7 +134,8 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
     verify_source()
     output.mkdir(parents=True, exist_ok=False)
     receipt = {'commit': commit, 'tree': tree, 'scope': 'all registered tests; SDL dummy drivers' if client else 'headless only',
-               'required_tests': sorted(required), 'steps': [], 'status': 'incomplete'}
+               'required_tests': sorted(required), 'steps': [], 'status': 'incomplete',
+               'build_jobs': jobs, 'test_jobs': test_jobs}
 
     if client:
         receipt['sdl_dir'] = str(sdl_dir)
@@ -146,6 +149,8 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
         # Python process-level regressions use assert; never inherit optimization.
         env = {**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}
         env.pop('PYTHONOPTIMIZE', None)
+        # Do not inherit a host-specific CTest concurrency setting.
+        env.pop('CTEST_PARALLEL_LEVEL', None)
         if client:
             # Clear inherited alternate spellings; the pinned CMake tests use
             # SDL_AUDIODRIVER for both dummy playback and unavailable-driver overrides.
@@ -197,7 +202,8 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
         junit = output / 'ctest.junit.xml'
         python_report = output / 'python-tests.json'
         results = [run('ctest', ['ctest', '--test-dir', build, '-C', 'Debug', *label_args,
-                                 '--no-tests=error', '--output-on-failure', '--output-junit', str(junit)]),
+                                 '--no-tests=error', '--output-on-failure', '--output-junit', str(junit),
+                                 '--parallel', str(test_jobs)]),
                    run('python-tests', [sys.executable, '-c', PYTHON_DISCOVERY, str(python_report)]),
                    run('documentation', [sys.executable, 'tools/check_documentation.py'])]
         verify_source()
@@ -220,7 +226,9 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('commit')
     parser.add_argument('tree')
-    parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--jobs', type=int, default=2, help='Build parallelism')
+    parser.add_argument('--test-jobs', type=int, default=1,
+                        help='CTest parallelism (default: 1; independent of build jobs)')
     parser.add_argument('--require-test', action='append', default=[], metavar='NAME',
                         help='Require an additional exact CTest name (repeatable)')
     parser.add_argument('--sdl-dir', type=Path,
@@ -228,7 +236,7 @@ def main():
     args = parser.parse_args()
     try:
         result = review(args.source, args.output, args.commit, args.tree, args.jobs, args.require_test,
-                        args.sdl_dir)
+                        args.sdl_dir, test_jobs=args.test_jobs)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, str(exc) + '\n')
     print(json.dumps(result, indent=2))
