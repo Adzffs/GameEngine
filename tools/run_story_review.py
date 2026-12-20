@@ -1,6 +1,5 @@
 """Build a pinned Linux core and run the opt-in authored story probe in isolation."""
 import argparse
-from collections import Counter
 import json
 from pathlib import Path
 import re
@@ -9,6 +8,8 @@ import sys
 import time
 
 from run_headless_review import git
+from story_review_metrics import collect_metrics, prefix_errors
+from story_review_process import run_logged
 
 CORE = '791702e2e71b17a9a201ff93709fe589f7241ff7'
 TREE = 'dec427972ced18e8d304850118311054f8cbc08c'
@@ -19,17 +20,24 @@ MODES = {'opening': [], 'fangs': ['--fangs'], 'heart': ['--heart']}
 
 
 def marker_errors(mode, output):
+    if mode not in MODES:
+        return ['unknown replay mode']
     lines = output.splitlines()
-    counts = Counter(lines)
-    expected = {'reward_contact=Torren': 1, 'reward_contact=Nessa': 1,
-                'fangs_kills=3': int(mode != 'opening') * 2,
-                'heart_accepted_at_zero=1': int(mode != 'opening') * 2,
-                'warden_kills=1': int(mode == 'heart') * 2,
-                'heart_reward_contact=Mara': int(mode == 'heart') * 2,
-                'heart_reward_contact=Brann': int(mode == 'heart') * 2,
-                'heart_completed_after_reload=1': int(mode == 'heart') * 4}
-    errors = [f'{key}: expected {n}, got {counts[key]}'
-              for key, n in expected.items() if counts[key] != n]
+    expected = []
+    for contact in ('Torren', 'Nessa'):
+        expected.append('reward_contact=' + contact)
+        if mode != 'opening':
+            expected.extend(('fangs_kills=3', 'heart_accepted_at_zero=1'))
+        if mode == 'heart':
+            expected.extend(('warden_kills=1', 'heart_reward_contact=Mara',
+                             'heart_completed_after_reload=1', 'heart_reward_contact=Brann',
+                             'heart_completed_after_reload=1'))
+    keys = ('reward_contact=', 'fangs_kills=', 'heart_accepted_at_zero=',
+            'warden_kills=', 'heart_reward_contact=', 'heart_completed_after_reload=')
+    actual = [line for line in lines if line.startswith(keys)]
+    errors = []
+    if actual != expected:
+        errors.append(f'route markers out of sequence or invalid: expected {expected!r}, got {actual!r}')
     summaries = [line for line in lines if line.startswith('checks_passed=')]
     if len(summaries) != 1 or not lines or lines[-1] != summaries[0] or not re.fullmatch(
             r'checks_passed=[1-9][0-9]*', summaries[0]):
@@ -54,31 +62,26 @@ def verify_source(source):
         raise ValueError('Wrong probe blob')
 
 
-def review(source, output, jobs, timeout):
+def review(source, output, jobs, timeout, build_timeout=1800):
     source, output = source.resolve(), output.resolve()
-    if output == source or source in output.parents or jobs < 1 or timeout < 1:
+    if output == source or source in output.parents or jobs < 1 or timeout < 1 or build_timeout < 1:
         raise ValueError('Use external evidence directory and positive jobs/timeout')
     verify_source(source)
     output.mkdir(parents=True, exist_ok=False)
     receipt = {'core': CORE, 'tree': TREE, 'probe_commit': PROBE, 'probe_blob': BLOB,
-               'scope': 'Linux story-only; tutorial skipped', 'steps': [], 'status': 'incomplete'}
+               'scope': 'Linux story-only; tutorial skipped', 'steps': [], 'status': 'incomplete',
+               'replay_timeout_seconds': timeout, 'build_timeout_seconds': build_timeout}
 
     def save():
         (output / 'story-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
 
-    def run(name, command, limit=None):
+    def run(name, command, limit):
         log = output / (name + '.log')
         start = time.monotonic()
         with log.open('xb') as stream:
-            try:
-                code = subprocess.run(command, cwd=output, stdout=stream, stderr=subprocess.STDOUT,
-                                      timeout=limit, check=False).returncode
-            except subprocess.TimeoutExpired:
-                code = 124
-            except OSError as exc:
-                stream.write(str(exc).encode('utf-8', errors='replace'))
-                code = 127
+            code, outcome = run_logged(command, output, stream, limit)
         step = {'name': name, 'command': command, 'exit_code': code, 'log': log.name,
+                'outcome': outcome, 'timeout_seconds': limit,
                 'seconds': round(time.monotonic() - start, 3)}
         receipt['steps'].append(step)
         save()
@@ -103,17 +106,21 @@ def review(source, output, jobs, timeout):
             ('compile-probe', ['c++', '-std=c++20', '-I' + str(source / 'src'), str(probe),
                                str(build / 'libGameEngineCore.a'), '-lz', '-o', str(executable)]),
         ):
-            if run(name, cmd)['exit_code'] != 0:
+            if run(name, cmd, build_timeout)['exit_code'] != 0:
                 raise ValueError(name + ' failed; see log')
         world = source / 'content/worlds/river-crossing.blockout.json'
         passed = True
         for mode, flags in MODES.items():
             step = run(mode, [str(executable), str(world), str(output / (mode + '-saves')), *flags], timeout)
-            step['marker_errors'] = marker_errors(mode, (output / step['log']).read_text(encoding='utf-8', errors='replace'))
-            passed = passed and step['exit_code'] == 0 and not step['marker_errors']
+            log_text = (output / step['log']).read_text(encoding='utf-8', errors='replace')
+            step['marker_errors'] = marker_errors(mode, log_text)
+            step['metrics'], step['metric_errors'] = collect_metrics(mode, log_text)
+            passed = (passed and step['exit_code'] == 0
+                      and not step['marker_errors'] and not step['metric_errors'])
             save()
+        receipt['prefix_errors'] = prefix_errors(receipt['steps'])
         verify_source(source)
-        receipt['status'] = 'commands_passed' if passed else 'failed'
+        receipt['status'] = 'commands_passed' if passed and not receipt['prefix_errors'] else 'failed'
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         receipt.update(status='failed', error=str(exc))
     finally:
@@ -127,9 +134,11 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--timeout', type=int, default=600, help='seconds per replay mode')
+    parser.add_argument('--build-timeout', type=int, default=1800,
+                        help='seconds per build/setup command')
     args = parser.parse_args()
     try:
-        result = review(args.source, args.output, args.jobs, args.timeout)
+        result = review(args.source, args.output, args.jobs, args.timeout, args.build_timeout)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, str(exc) + '\n')
     print(json.dumps(result, indent=2))
