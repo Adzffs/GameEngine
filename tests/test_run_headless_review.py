@@ -112,6 +112,31 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['status'], 'failed')
         self.assertEqual(result['ctest_nonpassing'], ['AudioGraphicsTests'])
 
+    def test_client_mode_missing_character_capture(self):
+        name = 'CharacterFitPreviewTests.diagonal'
+        self.assertIn(name, runner.CLIENT_REQUIRED_TESTS)
+        sdl_dir, commit, tree = self.client_fixture(missing=name)
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], [name])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_client_mode_missing_published_world_launch(self):
+        name = 'PublishedWorldClientLaunchTests'
+        self.assertIn(name, runner.CLIENT_REQUIRED_TESTS)
+        sdl_dir, commit, tree = self.client_fixture(missing=name)
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], [name])
+
+    def test_client_mode_disabled_save_graphics(self):
+        name = 'PlayerSaveGraphicsTests'
+        self.assertIn(name, runner.CLIENT_REQUIRED_TESTS)
+        sdl_dir, commit, tree = self.client_fixture(disabled=name)
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['ctest_nonpassing'], [name])
+
     def test_client_mode_invalid_sdl_path(self):
         commit, tree = self.fixture()
         with self.assertRaisesRegex(ValueError, 'SDL3 CMake package config'):
