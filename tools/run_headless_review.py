@@ -1,4 +1,4 @@
-"""Run the pinned River Crossing headless acceptance checks and retain evidence."""
+"""Run pinned River Crossing headless or SDL dummy-driver checks and retain evidence."""
 import argparse
 import json
 import os
@@ -21,6 +21,15 @@ REQUIRED_TESTS = {
     'ProgressionIntegerLimitsTests', 'StatIntegerLimitsTests',
     'EquipmentIntegerLimitsTests', 'CombatStyleIntegerLimitsTests',
     'PlayerStatTotalTests', 'InventoryStackOperationsTests', 'AudioFeedbackTests',
+}
+
+
+CLIENT_REQUIRED_TESTS = {
+    'AudioPlaybackTests', 'AudioUnavailableTests', 'AudioGraphicsTests',
+    'RiverCrossingLauncherTests', 'AppearancePanelTests', 'CharacterHeldItemTests',
+    'GameEngineStartupCliTests', 'PlayerSaveRecoveryCliTests',
+    'EnginePlayerPersistenceLifecycleTests', 'ClientDialogueIntegrationTests',
+    'ClientShopIntegrationTests', 'ClientCraftingIntegrationTests', 'ClientBankIntegrationTests',
 }
 
 
@@ -75,8 +84,16 @@ def ctest_evidence(path, expected):
             'ctest_passed': len(cases) - len(nonpassing)}
 
 
-def review(source, output, commit, tree, jobs, additional_required=()):
+def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=None):
+    client = sdl_dir is not None
     required = REQUIRED_TESTS | set(additional_required)
+    if client:
+        sdl_dir = Path(sdl_dir).resolve()
+        if not any((sdl_dir / name).is_file() for name in ('SDL3Config.cmake', 'sdl3-config.cmake')):
+            raise ValueError('Supply a directory containing an SDL3 CMake package config')
+        required |= CLIENT_REQUIRED_TESTS
+    label_args = [] if client else ['-L', 'headless']
+    client_flag = 'ON' if client else 'OFF'
     source, output = source.resolve(), output.resolve()
     if not all(re.fullmatch(r'[0-9a-f]{40}', pin) for pin in (commit, tree)):
         raise ValueError('Supply full SHA-1 commit and tree pins')
@@ -105,8 +122,12 @@ def review(source, output, commit, tree, jobs, additional_required=()):
 
     verify_source()
     output.mkdir(parents=True, exist_ok=False)
-    receipt = {'commit': commit, 'tree': tree, 'scope': 'headless only',
+    receipt = {'commit': commit, 'tree': tree, 'scope': 'all registered tests; SDL dummy drivers' if client else 'headless only',
                'required_tests': sorted(required), 'steps': [], 'status': 'incomplete'}
+
+    if client:
+        receipt['sdl_dir'] = str(sdl_dir)
+        receipt['sdl_environment'] = {'SDL_VIDEODRIVER': 'dummy', 'SDL_AUDIODRIVER': 'dummy'}
 
     def save():
         (output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
@@ -116,6 +137,12 @@ def review(source, output, commit, tree, jobs, additional_required=()):
         # Python process-level regressions use assert; never inherit optimization.
         env = {**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}
         env.pop('PYTHONOPTIMIZE', None)
+        if client:
+            # SDL3 checks renamed variables first; remove them so the existing
+            # AudioUnavailableTests legacy-name override remains effective.
+            env.pop('SDL_VIDEO_DRIVER', None)
+            env.pop('SDL_AUDIO_DRIVER', None)
+            env.update(receipt['sdl_environment'])
         with log.open('wb') as stream:
             try:
                 code = subprocess.run(command, cwd=source, stdout=stream,
@@ -138,10 +165,12 @@ def review(source, output, commit, tree, jobs, additional_required=()):
             ('python-version', [sys.executable, '--version']),
             ('configure', ['cmake', '-S', str(source), '-B', build,
                            '-DCMAKE_BUILD_TYPE=Debug', '-DBUILD_TESTING=ON',
-                           '-DGAMEENGINE_BUILD_CLIENT=OFF', '-DGAMEENGINE_BUILD_GRAPHICS_TESTS=OFF',
-                           '-DGAMEENGINE_BUILD_CONTENT_TOOLS=ON', '-DPython3_EXECUTABLE=' + sys.executable]),
+                           '-DGAMEENGINE_BUILD_CLIENT=' + client_flag,
+                           '-DGAMEENGINE_BUILD_GRAPHICS_TESTS=' + client_flag,
+                           '-DGAMEENGINE_BUILD_CONTENT_TOOLS=ON', '-DPython3_EXECUTABLE=' + sys.executable]
+                          + (['-DSDL3_DIR=' + str(sdl_dir)] if client else [])),
             ('build', ['cmake', '--build', build, '--config', 'Debug', '--parallel', str(jobs)]),
-            ('inventory', ['ctest', '--test-dir', build, '-C', 'Debug', '-L', 'headless',
+            ('inventory', ['ctest', '--test-dir', build, '-C', 'Debug', *label_args,
                            '--show-only=json-v1']),
         ):
             if not run(name, command):
@@ -151,13 +180,14 @@ def review(source, output, commit, tree, jobs, additional_required=()):
         if len(names) != len(inventory['tests']):
             raise ValueError('Duplicate names in CTest inventory')
         missing = sorted(required - names)
-        receipt.update({'registered_headless': len(names), 'missing_required': missing})
+        receipt.update({('registered_all' if client else 'registered_headless'): len(names),
+                        'missing_required': missing})
         save()
         if missing:
-            raise ValueError('Required headless tests not registered: ' + ', '.join(missing))
+            raise ValueError('Required tests not registered: ' + ', '.join(missing))
         junit = output / 'ctest.junit.xml'
         python_report = output / 'python-tests.json'
-        results = [run('ctest', ['ctest', '--test-dir', build, '-C', 'Debug', '-L', 'headless',
+        results = [run('ctest', ['ctest', '--test-dir', build, '-C', 'Debug', *label_args,
                                  '--no-tests=error', '--output-on-failure', '--output-junit', str(junit)]),
                    run('python-tests', [sys.executable, '-c', PYTHON_DISCOVERY, str(python_report)]),
                    run('documentation', [sys.executable, 'tools/check_documentation.py'])]
@@ -183,10 +213,13 @@ def main():
     parser.add_argument('tree')
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--require-test', action='append', default=[], metavar='NAME',
-                        help='Require an additional exact headless CTest name (repeatable)')
+                        help='Require an additional exact CTest name (repeatable)')
+    parser.add_argument('--sdl-dir', type=Path,
+                        help='Opt in to all registered tests with SDL dummy drivers; supply SDL3 config directory')
     args = parser.parse_args()
     try:
-        result = review(args.source, args.output, args.commit, args.tree, args.jobs, args.require_test)
+        result = review(args.source, args.output, args.commit, args.tree, args.jobs, args.require_test,
+                        args.sdl_dir)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, str(exc) + '\n')
     print(json.dumps(result, indent=2))
