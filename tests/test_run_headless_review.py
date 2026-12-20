@@ -38,14 +38,14 @@ class ReviewTests(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(['git', '-C', str(self.source), *args], text=True).strip()
 
-    def fixture(self, missing=None, failing=None, disabled=None, skipped=None):
+    def fixture(self, missing=None, failing=None, disabled=None, skipped=None, extra_tests=()):
         cmake = ['cmake_minimum_required(VERSION 3.20)', 'project(Fixture NONE)', 'enable_testing()']
         for name in sorted((runner.REQUIRED_TESTS | {
                 'PlayerSaveFileStoreTests', 'WorldPlayerPersistenceTests',
                 'WorldPlayerPersistenceLifecycleTests', 'PlayerAutosaveTests',
                 'PlayerSaveStateTests', 'PlayerSaveCrashTests',
                 'PlayerSaveOwnershipTests', 'PlayerAutosaveInterruptionTests',
-        }) - {missing}):
+        } | set(extra_tests)) - {missing}):
             cmd = 'false' if name in (failing, skipped) else 'true'
             cmake += [f'add_test(NAME {name} COMMAND ${{CMAKE_COMMAND}} -E {cmd})',
                       f'set_tests_properties({name} PROPERTIES LABELS headless)']
@@ -58,9 +58,9 @@ class ReviewTests(unittest.TestCase):
         self.git('commit', '-qm', 'Fixture')
         return self.git('rev-parse', 'HEAD'), self.git('rev-parse', 'HEAD^{tree}')
 
-    def run_review(self, **kwargs):
+    def run_review(self, additional_required=(), **kwargs):
         commit, tree = self.fixture(**kwargs)
-        result = runner.review(self.source, self.output, commit, tree, 1)
+        result = runner.review(self.source, self.output, commit, tree, 1, additional_required)
         self.assertEqual(result, json.loads((self.output / 'receipt.json').read_text()))
         return result
 
@@ -78,6 +78,35 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['status'], 'failed')
         self.assertEqual(result['missing_required'], ['StarterJourneyReplayCliTests'])
         self.assertNotIn('ctest', [x['name'] for x in result['steps']])
+
+    def test_additional_required_registration_missing(self):
+        result = self.run_review(additional_required=['AudioPcmPeakTests'])
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['required_tests'], sorted(runner.REQUIRED_TESTS | {'AudioPcmPeakTests'}))
+        self.assertEqual(result['missing_required'], ['AudioPcmPeakTests'])
+        self.assertNotIn('ctest', [x['name'] for x in result['steps']])
+
+    def test_additional_required_cli_passes_and_deduplicates(self):
+        extra = {'AudioPcmPeakTests', 'FutureRegression'}
+        commit, tree = self.fixture(extra_tests=extra)
+        process = subprocess.run([os.sys.executable, str(Path(runner.__file__)),
+                                  str(self.source), str(self.output), commit, tree,
+                                  '--jobs', '1', '--require-test', 'AudioPcmPeakTests',
+                                  '--require-test', 'FutureRegression',
+                                  '--require-test', 'AudioPcmPeakTests'],
+                                 capture_output=True, text=True)
+        self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
+        result = json.loads((self.output / 'receipt.json').read_text())
+        self.assertEqual(result['status'], 'commands_passed')
+        self.assertEqual(result['required_tests'], sorted(runner.REQUIRED_TESTS | extra))
+        self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS | extra))
+
+    def test_additional_required_disabled_is_not_a_pass(self):
+        result = self.run_review(additional_required=['AudioPcmPeakTests'],
+                                 extra_tests=['AudioPcmPeakTests'], disabled='AudioPcmPeakTests')
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], [])
+        self.assertEqual(result['ctest_nonpassing'], ['AudioPcmPeakTests'])
 
     def test_failure_retains_other_check_results(self):
         result = self.run_review(failing='AudioFeedbackTests')
