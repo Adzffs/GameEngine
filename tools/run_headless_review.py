@@ -44,7 +44,8 @@ def ctest_evidence(path, expected):
             'ctest_passed': len(cases) - len(nonpassing)}
 
 
-def review(source, output, commit, tree, jobs):
+def review(source, output, commit, tree, jobs, additional_required=()):
+    required = REQUIRED_TESTS | set(additional_required)
     source, output = source.resolve(), output.resolve()
     if not all(re.fullmatch(r'[0-9a-f]{40}', pin) for pin in (commit, tree)):
         raise ValueError('Supply full SHA-1 commit and tree pins')
@@ -74,7 +75,7 @@ def review(source, output, commit, tree, jobs):
     verify_source()
     output.mkdir(parents=True, exist_ok=False)
     receipt = {'commit': commit, 'tree': tree, 'scope': 'headless only',
-               'steps': [], 'status': 'incomplete'}
+               'required_tests': sorted(required), 'steps': [], 'status': 'incomplete'}
 
     def save():
         (output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
@@ -118,7 +119,7 @@ def review(source, output, commit, tree, jobs):
         names = {test['name'] for test in inventory['tests']}
         if len(names) != len(inventory['tests']):
             raise ValueError('Duplicate names in CTest inventory')
-        missing = sorted(REQUIRED_TESTS - names)
+        missing = sorted(required - names)
         receipt.update({'registered_headless': len(names), 'missing_required': missing})
         save()
         if missing:
@@ -146,9 +147,11 @@ def main():
     parser.add_argument('commit')
     parser.add_argument('tree')
     parser.add_argument('--jobs', type=int, default=2)
+    parser.add_argument('--require-test', action='append', default=[], metavar='NAME',
+                        help='Require an additional exact headless CTest name (repeatable)')
     args = parser.parse_args()
     try:
-        result = review(args.source, args.output, args.commit, args.tree, args.jobs)
+        result = review(args.source, args.output, args.commit, args.tree, args.jobs, args.require_test)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(1, str(exc) + '\n')
     print(json.dumps(result, indent=2))
