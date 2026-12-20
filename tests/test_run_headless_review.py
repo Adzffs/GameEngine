@@ -64,6 +64,60 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result, json.loads((self.output / 'receipt.json').read_text()))
         return result
 
+    def client_fixture(self, missing=None, disabled=None):
+        commit, tree = self.fixture()
+        sdl_dir = self.root / 'sdl'
+        sdl_dir.mkdir()
+        (sdl_dir / 'SDL3Config.cmake').write_text('# fixture, not an SDL library\n')
+        with (self.source / 'CMakeLists.txt').open('a') as cmake:
+            cmake.write('if(GAMEENGINE_BUILD_CLIENT AND GAMEENGINE_BUILD_GRAPHICS_TESTS)\n')
+            for name in sorted(runner.CLIENT_REQUIRED_TESTS - {missing}):
+                cmake.write(f'add_test(NAME {name} COMMAND ${{CMAKE_COMMAND}} -E true)\n')
+                cmake.write(f'set_tests_properties({name} PROPERTIES LABELS client)\n')
+            if disabled:
+                cmake.write(f'set_tests_properties({disabled} PROPERTIES DISABLED TRUE)\n')
+            cmake.write('add_test(NAME DummyEnvironment COMMAND "${Python3_EXECUTABLE}" '
+                        '-c "import os; assert os.environ[\'SDL_VIDEODRIVER\'] == \'dummy\'; '
+                        'assert os.environ[\'SDL_AUDIODRIVER\'] == \'nonexistent-test-driver\'; '
+                        'assert \'SDL_AUDIO_DRIVER\' not in os.environ")\n')
+            cmake.write('set_tests_properties(DummyEnvironment PROPERTIES '
+                        'ENVIRONMENT "SDL_AUDIODRIVER=nonexistent-test-driver")\nendif()\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'Client fixture')
+        return sdl_dir, self.git('rev-parse', 'HEAD'), self.git('rev-parse', 'HEAD^{tree}')
+
+    def test_client_mode_all_labels_and_driver_override(self):
+        sdl_dir, commit, tree = self.client_fixture()
+        with patch.dict(os.environ, {'SDL_AUDIO_DRIVER': 'hardware', 'SDL_VIDEO_DRIVER': 'hardware'}):
+            result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'commands_passed')
+        self.assertEqual(result['registered_all'],
+                         len(runner.REQUIRED_TESTS | runner.CLIENT_REQUIRED_TESTS) + 1)
+        self.assertEqual(result['ctest_passed'], result['registered_all'])
+        self.assertNotIn('registered_headless', result)
+        self.assertEqual(result['sdl_dir'], str(sdl_dir))
+        self.assertEqual(result['ctest_nonpassing'], [])
+        self.assertEqual(result, json.loads((self.output / 'receipt.json').read_text()))
+
+    def test_client_mode_missing_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing='AudioGraphicsTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['AudioGraphicsTests'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_client_mode_disabled_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(disabled='AudioGraphicsTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['ctest_nonpassing'], ['AudioGraphicsTests'])
+
+    def test_client_mode_invalid_sdl_path(self):
+        commit, tree = self.fixture()
+        with self.assertRaisesRegex(ValueError, 'SDL3 CMake package config'):
+            runner.review(self.source, self.output, commit, tree, 1, sdl_dir=self.root)
+        self.assertFalse(self.output.exists())
+
     def test_full_gate(self):
         result = self.run_review()
         self.assertEqual(result['status'], 'commands_passed')
