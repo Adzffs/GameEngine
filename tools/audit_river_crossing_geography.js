@@ -108,9 +108,33 @@ function auditRiverCrossing(snapshot) {
         "station.crafting_table.001","monster.passive_development.001","monster.aggressive_development.001"]
         .map(id=>({id,open:cost(all,byID(id)),northClosed:cost(northClosed,byID(id)),
             southClosed:cost(southClosed,byID(id)),bothClosed:cost(bothClosed,byID(id))}));
+    // Optimistic one-way movement bound between any cardinal interaction
+    // tiles. Do not sum a real journey from independent minima without
+    // accounting for actions, occupancy, actual approach selection and RNG.
+    const between = (from, to) => {
+        const values = approach(from).map(start => cost(distances(start), to))
+            .filter(value => value !== null);
+        return values.length ? Math.min(...values) : null;
+    };
+    // #52: separate repeated ore-sale travel from gathering and boss combat.
+    // Mara is the only actual shop. Brann is a location-only counterfactual,
+    // not a claim that he trades or that another shop is approved.
+    const fundingContacts = [
+        {id:"npc.development_guide.001", actualShop:true},
+        {id:"npc.brann_deepwell.001", actualShop:false}
+    ];
+    const fundingTravel = fundingContacts.map(contact => {
+        const target = byID(contact.id);
+        const copper = snapshot.placements.filter(p => p.definition_id === "resource.copper_rock")
+            .map(p => ({id:p.id, oneWaySteps:between(target,p)}));
+        if (!copper.length) throw new Error("Missing copper funding resource");
+        const reachable = copper.map(p => p.oneWaySteps).filter(v => v !== null);
+        const best = reachable.length ? Math.min(...reachable) : null;
+        return {...contact, copper, minimumRoundTripSteps:best === null ? null : 2 * best};
+    });
     let walkable=0;
     for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(walk(x,y))walkable++;
-    return {walkable,reachable:all.size,points,crossingRows:crossings,routes,
+    return {walkable,reachable:all.size,points,crossingRows:crossings,routes,fundingTravel,
         practice:{anchor:[ax,ay],ownerTiles:owners.length,wanderTiles:wander.length,
             scenarios,failures,placementSteps}};
 }

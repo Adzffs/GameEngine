@@ -964,3 +964,185 @@ python tools/run_headless_review.py ../embervale-review-loaners ../embervale-hea
 On a configured/built headless directory, isolate recovery with `ctest --test-dir build-headless -N -R '^DialogueChoiceTests$'` (require exactly one test), then `ctest --test-dir build-headless -R '^DialogueChoiceTests$' --output-on-failure --no-tests=error`. The command-line flag was [added in CTest 3.17](https://cmake.org/cmake/help/v3.17/release/3.17.html#ctest) and works with this repository’s CMake 3.20 minimum. CTest 3.26 added [the environment-variable equivalent](https://cmake.org/cmake/help/v3.26/release/3.26.html#ctest), not the flag. Retain focused and full-sweep receipts separately. For native merge verification replace #60 pin with 498e5ce, retain #67 correction a95b1d2 and all other prior pins, and require the new tree; stop on conflicts/mismatch. Synthetic review branch is not for merge.
 
 Review: master 756d207d, both roadmap section 16 versions, 17 open PRs and all changed-path lists, two open issues and latest #60/#61 evidence. #51 proposed worldbuilding remains separate and unchanged. Native Git DNS failed again; no new production tests executed. J2/J3, C1, QA-002/REL-002 and the vertical slice remain open. Next verify the focused fixture and fresh full sweeps, then authored-map recovery with exhausted rewards, bag capacity and death/reissue, followed by complete story chain and Windows acceptance. Decision: reconcile already-written regression before expanding it, avoiding overlapping runtime edits. No CI, master, canon, paid art or deployment changes.
+
+
+### 19 December — isolate the ore-funding travel cost
+
+Part of #52, GAME-004/GAME-005, W1 and roadmap section 16 orders 3–4. The [native Warden receipt](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7864181683) proves both kills and four reward reloads, but reports 7,333/7,063 preparation ticks before a 1,616-tick fight. The [combat-style experiments](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7865094063) are already being investigated on #59; do not duplicate them or tune damage without their results.
+
+The current probe buys 32 tonics for 640 coins, funding the shortfall by repeated batches of ten copper ore (20 coins per sale). Each sale returns to Mara, the only actual trade contact in the [pinned NPC catalogue](https://github.com/Adzffs/GameEngine/blob/791702e2e71b17a9a201ff93709fe589f7241ff7/src/NPC/NpcDefinitionDatabase.cpp) and [shop definition](https://github.com/Adzffs/GameEngine/blob/791702e2e71b17a9a201ff93709fe589f7241ff7/src/Shop/ShopDefinitionDatabase.cpp). This deliberately simple diagnostic funding strategy is not necessarily an optimal player strategy.
+
+Extended the existing static geography audit (rather than a second pathfinder) to emit `fundingTravel`: minimum eight-neighbour, no-corner-cutting steps between any legal cardinal approach tiles. Map blob `7b6bb74b8fed3b92117cd38a50b89ec84d0aa508`:
+
+| Contact | Authored copper (88,58) | Authored copper (84,60) | Best possible round-trip steps |
+|---|---:|---:|---:|
+| Mara (14,25), actual shop | 73 | 72 | 144 |
+| Brann (80,54), hypothetical service location only | 6 | 4 | 8 |
+
+The hypothetical east-side location has a 136-step (94.4%) lower round-trip bound. As an illustrative zero-starting-coins scenario, 32 ten-ore sales could entail at least 4,608 movement steps for 32 complete trips to Mara, versus 256 at Brann's location. This is **not** the measured replay count or elapsed time: existing coins, actual route choice, dynamic occupancy, mining duration, inventory, commands, and combat all matter. Independent approach minima may underestimate actual travel. The map audit treats NPC/monster occupancy as dynamic, not static blocked tiles; it is not the production pathfinder.
+
+**Decision:** keep current map, shops and quest rewards unchanged. Before adding a service, measure actual funding batch count, movement versus gathering ticks, bag capacity and leftover money in the same successful combat style. Compare a capacity-safe larger batch using existing rules, then a lower supply target. If funding still dominates, consider a bounded quarry-side buyer (Brann is only a location candidate); preserve Mara's role, audit buy/sell arbitrage and quest reward integrity, and obtain approval for any consequential character-role change. No claim of new trade availability or lore canon.
+
+Reproduction: `node tools/audit_river_crossing_geography.js content/worlds/river-crossing.blockout.json` and `node tests/test_river_crossing_geography.js`. Executed the exact updated JavaScript and five fixture checks against the fetched map in an isolated V8 harness using injected module contents: actual contact labels, expected round trips, both resources reachable, both crossings blocked (Mara distances null; east contact remains reachable), and missing copper rejected. Old output fields were separately compared byte-for-byte as JSON and match. Published source/test readbacks matched. Native Node CLI, production movement and full regressions not run: fresh native git ls-remote failed DNS. No CI changes.
+
+Review: master `756d207d`, both roadmap versions, all 19 open PR path inventories, #52/#53, #59/#61/#70/#69 and #51. #51 remains proposed worldbuilding, untouched. The combined runtime ref and release gates are unchanged; this is a geography/economy diagnostic on the existing #61 tools branch, not a balance acceptance or a new merge candidate. Next obtain native style results, measure funding stages and reconcile the verified runtime and tests; Windows and uncoached human acceptance remain open.
+
+
+
+### 19 December — pacing envelope and equal-output funding comparison
+
+Part of #52, GAME-004 / GAME-005 / GAME-007 (roadmap section 16 orders 2–4). Reviewed master `756d207d`, #50 roadmap at `aad4cfaa`, 19 open PR inventories and issues #52/#53. The [native style comparison](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7869166598) and [native funding control](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7869116737) permit a preliminary pacing envelope before changing authored combat or economy. The new budget and seed probe at [#59 head 8d91737](https://github.com/Adzffs/GameEngine/commit/8d91737f1065c28aae06a5acc3ccf86c46141a1a) has no newer native result in those discussions at this review.
+
+At the nominal 600 ms tick, the **entire** 30–60 minute first-journey target is 3,000–6,000 ticks. A measured Aggressive fight of 1,116 ticks leaves at most 4,884 ticks for all other gameplay. The fixed 32-tonic preparation already uses 7,333 (Torren) or 7,063 (Nessa) ticks. For sensitivity only, suppose each omitted 20-coin tonic removes one ten-copper batch, saving half of the measured +40-coin funding control (246.5 or 239 ticks), and the fight remains 1,116 ticks. Calculate `projected = observedPrep - (32 - targetTonics) * funding40 / 2 + 1116`. The first row for each route is observed prep plus fight; the others are linear scenarios, **not** gameplay observations.
+
+| Route | Target tonics | Prep + fight ticks | Nominal minutes | Remaining ticks within 60 minutes for every other stage |
+|---|---:|---:|---:|---:|
+| Torren | 32 (observed) | 8,449 | 84.49 | -2,449 |
+| Torren | 24 (scenario) | 6,477 | 64.77 | -477 |
+| Torren | 20 (scenario) | 5,491 | 54.91 | 509 |
+| Nessa | 32 (observed) | 8,179 | 81.79 | -2,179 |
+| Nessa | 24 (scenario) | 6,267 | 62.67 | -267 |
+| Nessa | 20 (scenario) | 5,311 | 53.11 | 689 |
+
+The #50 roadmap's earlier prepared tutorial return at tick 741 is longer than even the projected 20-tonic remaining allowance. This is an illustrative comparison, not a combined measured journey: the checkpoints, core versions, world resets and replay strategies differ. Fixed movement/tool swaps in the +40-coin probe do not scale linearly; gathering waits, RNG, existing money, equipment and player decisions may alter preparation or fight time. The scenarios neither establish a lower bound nor demonstrate that 20 tonics suffice. Do not subtract projected savings from an acceptance receipt or add incompatible checkpoint timings as though they were one run.
+
+**Decision:** lower supply targets are worth executing, but even if they survive, do not assume they solve first-journey pacing. Prioritize a capacity-safe, equal-output funding comparison before proposing a new vendor. Both earned checkpoints had 18 empty slots with the tool equipped. For an isolated +180-coin comparison (90 copper at two coins each), run nine batches of ten against five batches of eighteen. Both sell exactly 90 ore with no remainder; the candidate makes four fewer sales. The static Mara round-trip minimum is 144 steps, so four omitted *complete* trips would represent 576 steps at that idealized distance. This is not a prediction of actual movement savings: initial/final location, selected nodes, respawn waits and occupancy differ.
+
+Reproduce by adapting the existing [native funding control](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7869116737) from 40 to 180 coins consistently in its loop and final assertion, on the same pinned core and fresh earned checkpoint for every route/arm. Verify at least 18 free slots after equipping, zero loose copper at start, no injected items/XP, actual +180 coins, zero remaining copper, restored sword and all original transaction checks. Record attempted and completed batches, all failures, movement and nonmovement ticks, shop approach and sale ticks, tool swaps, XP and ending inventory; confirm exact elapsed total. If capacity changes, explicitly skip that arm rather than silently altering the inventory. Compare same-route arms only, then rerun the full successful supply/style route using the better batch policy if evidence warrants. Do not combine a different boss seed with a funding-policy change in that comparison. Keep existing accepted replay modes unchanged.
+
+Arithmetic reproduced using Python: all six tick/minute/remaining calculations and 90/10 versus 90/18 batch counts checked; no new simulation or native gameplay run. Native git ls-remote failed DNS again. At review GitHub reports #50/#59/#61/#70 mergeable against their respective bases; that is not full combined-tree verification or merge authorization. #51 remains separate proposed lore. No runtime rules, prices, map, CI, master, combined pin or release gates changed. Next obtain the existing six supply results and viable seed runs; quantify batch efficiency and a continuous tutorial-to-story duration before balancing or declaring GAME-005 complete.
+
+
+### 20 December — story and audio integration review candidate
+
+Part of [#52](https://github.com/Adzffs/GameEngine/issues/52), QA-002 / REL-002 / ART-004 / GAME-007. The existing combined ref `review/river-crossing-combined-2026-12-14` remains at `d9f8f035`, because it is the base of [#69](https://github.com/Adzffs/GameEngine/pull/69). Advancing it to #69 would erase that PR's review delta. Instead publish a separate, review-only (not for merge) branch [review/river-crossing-story-audio-2026-12-20](https://github.com/Adzffs/GameEngine/tree/review/river-crossing-story-audio-2026-12-20) at [110fc118](https://github.com/Adzffs/GameEngine/commit/110fc118d413a6cbca7759439a42806764afa664), tree `8d8e9cf23c6c8936a3ea43aceafce0e99c7bb850`. Its sole parent is the native story-tested core `791702e2e71b17a9a201ff93709fe589f7241ff7` (tree `dec427972ced18e8d304850118311054f8cbc08c`), which contains #69's seven-line kill-credit correction.
+
+Reconcile only the five outstanding audio paths from [#64 head e1c05ac](https://github.com/Adzffs/GameEngine/commit/e1c05acddd4694043018136521f080553e2b4aa8). The SDL loader and playback test preimages exactly matched #50, the two new paths were absent, and the audio evidence file is a strict append of the existing content. The other three #64 blobs already match the parent and are not replaced. GitHub compare confirms only these five paths (+92/-1); each published blob was read back and matched.
+
+| Path | New blob |
+|---|---|
+| src/Audio/SdlAudioPlayer.cpp | d0939b46002d244e334f785636fe24e05611a89e |
+| src/Audio/AudioPcmPeak.h | fcfdfabf482614b8089e3c0558c923548a57186b |
+| tests/AudioPlaybackTests.cpp | b4b40111c4476acbd323c486030533c503d56972 |
+| tests/AudioPcmPeakTests.cpp | 6cd2f9adef3ff938ba29e4921449bc076b4e3043 |
+| docs/embervale/06-development/AUDIO_FEEDBACK_IDENTITY_2026-12-14.md | de7641a07eed061233ec769bebe45ba259315b06 |
+
+The new tree is a source reconciliation, **not** a native Git merge, new acceptance receipt, or production release. Native git ls-remote failed DNS on this run. The historical [story receipt](https://github.com/Adzffs/GameEngine/pull/70#issuecomment-7864183185) applies to the exact parent and older story probe; retain it unchanged. The prior #64 standalone peak test remains evidence for those exact helper/test blobs only. No new production compilation or playback was executed.
+
+For a fresh integration sweep, fetch the new review branch and detach at the exact SHA, then from the #61 tooling checkout:
+
+```sh
+git clone --branch review/river-crossing-story-audio-2026-12-20 https://github.com/Adzffs/GameEngine.git embervale-review-story-audio
+git -C embervale-review-story-audio checkout --detach 110fc118d413a6cbca7759439a42806764afa664
+python tools/run_headless_review.py ../embervale-review-story-audio ../embervale-headless-evidence-story-audio 110fc118d413a6cbca7759439a42806764afa664 8d8e9cf23c6c8936a3ea43aceafce0e99c7bb850 --jobs 2
+```
+
+On a freshly configured and built SDL client, require the three audio tests AudioFeedbackTests, AudioPlaybackTests and AudioGraphicsTests in the inventory before executing them and the full suite. Run the standalone peak test as specified in the audio evidence file. Preserve the actual inventory, logs and skips, and distinguish physical-device listening from dummy-driver playback. Do not assume these tests pass on the new tree.
+
+The latest #59 larger-batch probe (blob `ac4094d5c00decc5fcac0b96159f7bec7b576355`, commit `157aeb1337b43e67a187e5eef5475f1889041d7c`) remains a separate opt-in test on the original `791702e2` core. It is not yet natively verified. Do not retarget the exact-pin #70 acceptance runner or mix its results with the new review tree. Run the [paired 24-tonic experiment](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7875553337) on its documented pins first. #59's persistence codec and codec test differ from the combined parent; do not wholesale replace them with sibling blobs. #51 remains excluded as proposed lore.
+
+Reviewed master `756d207d`, both roadmap versions, all 19 open PR file inventories and heads, both open issues, and recent #51/#59/#61/#64/#69/#70 discussions. All 19 reported mergeable against their own recorded bases at review; that does not establish a combined merge or test result. Decision: consolidate compatible source without opening a duplicate audio PR or changing #69's base, while leaving the ongoing balance experiment independent. Next: native fresh integration sweep, paired funding results and continuous starter-to-story journey; Windows, human pacing, actual audio and release gates stay open. No master, CI, paid assets, public announcements, canon or deployment changes.
+
+
+### 20 December — require the PCM regression in the successor review receipt
+
+Part of #52 / QA-002 / ART-004. [#71](https://github.com/Adzffs/GameEngine/pull/71) is now mergeable against its review-only base and registers AudioPcmPeakTests as headless/audio. Its exact successor source is commit `d4072b822878dde4d821a2cd5544a793324289b9`, tree `232748e995dd7af16bc1e6cc04f4910adf54329b`. The existing headless runner only required AudioFeedbackTests; a future missing PCM registration could therefore be silently omitted from a successful inventory. Add repeatable `--require-test NAME` and persist the complete sorted required set in the receipt. Additional names are unioned with the baseline, not substituted for it. Missing names stop before execution; disabled/skipped/failing tests remain nonpassing through the existing JUnit gate. Historical commands retain their baseline requirements.
+
+From the #61 tooling checkout, use a fresh clone and a new evidence directory:
+
+```sh
+git clone --branch test/river-crossing-integrated-audio-peak-registration https://github.com/Adzffs/GameEngine.git embervale-review-pcm
+git -C embervale-review-pcm checkout --detach d4072b822878dde4d821a2cd5544a793324289b9
+python tools/run_headless_review.py ../embervale-review-pcm ../embervale-headless-evidence-pcm d4072b822878dde4d821a2cd5544a793324289b9 232748e995dd7af16bc1e6cc04f4910adf54329b --jobs 2 --require-test AudioPcmPeakTests
+```
+
+Require AudioPcmPeakTests in the receipt's required_tests, a blank missing_required list, and a passing named JUnit case before accepting this headless evidence. This does not establish SDL, Windows, human playthrough or production balance acceptance. Native fixture suite ran 25/25 with Git/CMake/CTest on Linux in normal Python (including missing, disabled, and repeated CLI extra names); the two exact modified file blob hashes match those published in [runner](https://github.com/Adzffs/GameEngine/commit/46ba7ae423627f4dd40fa9906ed8a70464b6bb26) and [tests](https://github.com/Adzffs/GameEngine/commit/24f0690548f0115ef03667c0b38f8e89b93f5e5a). The optimized repeat did not complete in the available execution window. Fresh native GitHub checkout still fails DNS, so full production build/test and new larger-batch Warden replays are pending. Reviewed master 756d207d, both roadmaps, all 20 open PR path inventories, #52/#53 and #51/#59/#61/#70/#71 discussions; no new Warden batch results. Preserve #51 proposed lore, #59 and #70 historical pins and #71 review delta. No runtime, CI, master or release changes.
+
+
+### 20 December — retain real Python discovery evidence
+
+Part of #52 / QA-002. On Python 3.13.5, an empty discovery returns nonzero, but a suite consisting solely of skipped tests returns zero. Older Python versions can also return zero for empty discovery. The headless acceptance runner now invokes the same unittest discovery pattern using a fresh interpreter and a counting TextTestResult. A passing Python step requires at least one actually successful test method as well as wasSuccessful(); legitimate mixed skips remain visible and do not alone fail the gate. A separate python-tests.json records discovered, run, successful, skipped, failures, errors, expected failures and unexpected successes. It is retained in the receipt when available; a zero exit without the evidence is refused. Skip counts may include subtests or class fixtures, so they are not subtracted from testsRun. This is an execution floor, not proof of complete Python test inventory or a sandbox against hostile test code.
+
+[Runner](https://github.com/Adzffs/GameEngine/commit/b9a994675826371a3152fd7cbbba8011765e8702) and [regression additions](https://github.com/Adzffs/GameEngine/commit/2c44ca80db109d9e3f533447f5c8560ca01d4839) extend the existing #61 branch. Native disposable Git/CMake/CTest fixtures using the exact published runner blob 178200bcaa1c85bfdbc100a3d644248ba563bb78 passed five cases under normal and five under optimized Python: empty discovery, entirely skipped, mixed success/skip, ordinary failure with counts, and inherited optimization with an assertion failure. The fixture suite was a locally reconstructed focused subset; the complete published suite and actual game build were not executed here. The runner and test file replacements were read back. Native GitHub checkout still fails DNS. #59 larger-batch Warden evidence and #71 combined production regression remain outstanding; no roadmap gate closed. Master, runtime gameplay, CI and #51 proposed lore remain unchanged.
+
+
+### 20 December — proposed story-clue footprint screen (not canon)
+
+Part of #52, roadmap order 4 / W1–W2 (GAME-005, ART-002). The six locations in [#51's proposal](https://github.com/Adzffs/GameEngine/pull/51) are **review pins only**, not accepted lore, props, or quest changes. The proposal branch, tooling branch and [combined successor](https://github.com/Adzffs/GameEngine/commit/d4072b822878dde4d821a2cd5544a793324289b9) share exactly the same River Crossing map blob `7b6bb74b8fed3b92117cd38a50b89ec84d0aa508`. Use the existing geography plan and [read-only map](../../../content/worlds/river-crossing.blockout.json) before considering any decorative draft.
+
+Run from the #61 checkout:
+
+```sh
+node tools/audit_story_clues.js content/worlds/river-crossing.blockout.json
+node tests/test_story_clue_geography.js
+```
+
+The script checks each proposal pin, its centred 3×3 inspection square, and possible single-tile grass offsets within Manhattan distance two. It reserves authored entities, the player spawn, the full built workshop footprint and cardinal access to NPCs, resources and stations. Dirt/stone is a deliberately conservative road/yard warning, not a collision or route classification. No object is placed or moved.
+
+| Pin | Exact terrain | Dirt/stone tiles in 3×3 | Reserved tiles in 3×3 | Review disposition |
+|---|---|---:|---:|---|
+| A (36,28) | Grass | 6 | 3 | Single-tile or wall-side visual only; keep Elia and bank access clear. |
+| B (43,40) | Grass | 0 | 0 | First disposable landing cue candidate; water begins at x=45 on this row. No new crossing. |
+| C (47,63) | Dirt | 9 | 0 | On the three-tile south approach: use surface wear or inspect single-tile grass offsets (47,61)/(47,65); do not block the causeway. |
+| D (20,54) | Grass | 3 | 0 | Keep managed-woodland clutter off the nearby work path. |
+| E (72,55) | Dirt | 9 | 0 | No eligible grass offset within two tiles; prefer surface soot or inspect an existing facade, not freestanding yard clutter. |
+| F (82,73) | Dirt | 3 | 0 | Inspect off-trail grass at (81,73)/(83,73); avoid inducing an encounter just to read a clue. |
+
+All six exact pins are free of the static reservations used by this screen. A centred 3×3 prop at A would overlap three protected tiles. C and E are entirely dirt/stone within the inspection square. These are design findings, not a proposal to change the coordinates or approve a particular artwork footprint.
+
+The [NPC catalogue](https://github.com/Adzffs/GameEngine/blob/d4072b822878dde4d821a2cd5544a793324289b9/src/NPC/NpcDefinitionDatabase.cpp) specifies Ashfang/Stoneback/Warden detection radii 4/3/5; [Distance.h](https://github.com/Adzffs/GameEngine/blob/d4072b822878dde4d821a2cd5544a793324289b9/src/World/Distance.h) uses Manhattan distance. At F the static Ashfang anchor is 11 tiles away, giving seven tiles of clearance beyond its idle detection radius. The conservative screen includes each authored wander square; it does not simulate pursuit, line of sight, timing or a live player route. Detection values are pinned design inputs and must be reviewed against the catalogue if it changes. Do not use the result as a guarantee of safety.
+
+Verification: 11 isolated JavaScript checks on the exact fetched map and the same function bodies published in [audit](https://github.com/Adzffs/GameEngine/commit/6705a3858d9b96b7ec80e438094313733b643146) and [tests](https://github.com/Adzffs/GameEngine/commit/4f6d3ebc1270f27775c81395af900c20c99bd07c). Checks include authored reservations and terrain, an approaching hostile, a new service conflict, map-edge clipping, duplicate/invalid pins and missing hazard rejection. Both files read back exactly. Native Node CLI and production Studio walkthrough remain unexecuted here; git ls-remote still fails DNS. Use a disposable no-save Studio draft only if the proposal is approved. Keep collision unchanged, run the existing geography audit and runtime validator, then observe return-to-bank recognition, crossing distinction and unintended aggro during uncoached navigation.
+
+Reviewed master 756d207d, both roadmaps, all 20 open PR path inventories (including #51), #52/#53 and recent #59/#61/#71 evidence. Decision: add independent, read-only feasibility evidence to #61 rather than alter Burger's proposal or generate art during the pending integrated build. No new lore, assets, map, economy, quest, CI, master or release changes. The P0 combined native sweep, continuous starter-to-story replay and larger-batch Warden results remain outstanding. No roadmap task is closed by this screen.
+
+
+### 20 December — native successor evidence and full SDL review command
+
+Part of #52 / QA-002 / QA-003 / GAME-005 / ART-004 / REL-002. Supersedes the *pending native headless* statements above for the exact successor only. The contributor's [native #71 receipt](https://github.com/Adzffs/GameEngine/pull/71#issuecomment-7883798971) records commit `d4072b822878dde4d821a2cd5544a793324289b9`, tree `232748e995dd7af16bc1e6cc04f4910adf54329b`, with the earlier #61 runner `0a0845a`: 110/110 headless tests, 25 required names, 92/92 Python checks, 159 Markdown files / 2,323 links. The registered PCM test passed 65,536 encoding and six buffer checks. Five focused SDL checks (including the unavailable-driver test separately) passed on SDL 3.4.20. This is contributor-reported native evidence, not a rerun by this author; it does not cover the full SDL inventory, the newer Python-counting runner, Windows or listening on a physical device.
+
+The [continuous starter-to-Fangs diagnostic](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7883762502) on the same core reached Heart active/0 on both normal tutorial routes without an interim reload: Torren 2,594 ticks / 25.94 nominal minutes; Nessa 3,166 / 31.66. Both were repeated with identical stage logs and private endpoint save/reload checks. This scratch-only continuation is not yet a committed replay or part of #70's exact historical acceptance. Nessa's supply-preparation interval was 676 ticks versus 193 for Torren (483 of the 572 total extra ticks). The result supports *measuring* Fangs plus the Heart handoff as a first-session endpoint, not silently changing #52's intended scope. Continuous Warden completion, larger-batch Warden experiments, human pacing and tutorial readability remain open; do not add disconnected timings to these totals.
+
+**Decision:** prioritize the full automated SDL sweep before additional feature work. Extend the existing #61 runner with opt-in `--sdl-dir` rather than create another competing script or change CI. In client mode enable both SDL build options, remove the headless label restriction from discovery and execution, require 13 additional exact client/graphics names, and preserve the same inventory/JUnit identity and skip gates. Record the requested SDL config directory, test scope and dummy-driver environment; default headless mode remains unchanged. The SDL config path is not a cryptographic dependency pin. CTest's [JSON inventory and JUnit documentation](https://cmake.org/cmake/help/latest/manual/ctest.1.html) supports this approach. The [SDL migration guide](https://wiki.libsdl.org/SDL3/README-migration) explains legacy driver names as fallbacks: clear inherited renamed variables, set the legacy dummy variables, and preserve the existing per-test legacy AudioUnavailableTests override. This is deliberately a software/dummy test run, not a real-device claim.
+
+From the updated #61 tools checkout, with a preinstalled SDL3 3.4.20 CMake package and Ninja on PATH (replace the example config path):
+
+```sh
+CMAKE_GENERATOR=Ninja python tools/run_headless_review.py ../embervale-review-pcm ../embervale-sdl-evidence-pcm d4072b822878dde4d821a2cd5544a793324289b9 232748e995dd7af16bc1e6cc04f4910adf54329b --jobs 2 --sdl-dir /absolute/path/to/SDL3/cmake --require-test AudioPcmPeakTests --require-test WorldArtPackagingIntegration
+```
+
+Use a clean detached checkout and create-only evidence directory. The packaging test is conditional on the Ninja generator; the extra required name prevents silently omitting it in this review. Preserve the build cache, exact dependency/compiler versions, full inventory, XML, Python counts and logs. If a registered test skips, report that scope as failed/incomplete instead of weakening the gate. This command is not a replacement for a separate native Windows Release extraction and recovery check.
+
+Verification here: the exact [runner blob](https://github.com/Adzffs/GameEngine/commit/4c7e3b81b819d7f3960ec1f137240c0b4afd862c) `147fb8573f3a33f90ac8d5c3c1bde8bbfeb71760` was reconstructed locally and matched using git hash-object; Python syntax passed. Five focused native disposable Git/CMake/CTest fixture methods passed (four new methods from [test commit](https://github.com/Adzffs/GameEngine/commit/bf2440780c9bb8ee8d91f503c3b86746cf384b05), plus the existing headless success case): all labels and inherited-driver override, missing client registration, disabled registration, invalid SDL path, unchanged headless mode. Fixtures use fake package config and no SDL library. The full published fixture suite and actual production SDL command have not run here. Both updated blobs read back, all 13 names checked against pinned production CMake source. Native git ls-remote still fails DNS.
+
+Reviewed master `756d207d`, #50 roadmap `aad4cfaa`, all 20 open PR path inventories and #52/#53, #51/#59/#61/#71 discussions. #61 reported not mergeable at review; do not merge or interpret this runner update as resolving mergeability. #51 remains separate proposed lore. No gameplay, map, canon, CI, spending, master or release changes. Next: obtain the full client receipt, reconcile conflicting sibling changes, integrate the continuous replay under review, and measure the Warden larger-batch route. Keep all roadmap and release gates open.
+
+
+### 20 December — require the complete client presentation inventory
+
+Part of #52 / QA-003 / GAME-005 / ART-003 / QA-005. Review of the pinned [successor CMake registrations](https://github.com/Adzffs/GameEngine/blob/d4072b822878dde4d821a2cd5544a793324289b9/CMakeLists.txt) found that the full SDL gate explicitly required 13 names but could accept an inventory missing any of 18 other client/graphics checks. Checking reported JUnit names against the registered inventory alone cannot reveal a test never registered.
+
+The [runner change](https://github.com/Adzffs/GameEngine/commit/0deb5c4ad2dff2f75c8e10d8c66fcf3c5ecbf8ac) now requires 31 client-specific names in addition to the 24 unchanged baseline headless requirements and explicitly requested extra names. The additional 18 cover:
+
+- Player save presentation, usability, animation, woodcutting, mining, world art, melee, monsters, combat feedback, camera, retaliation, quest and crafting presentation (14 named graphics checks).
+- All three character capture groups (cardinal, diagonal, actions); the production preview target requires SDL >= 3.4 with content tools and the client enabled.
+- PublishedWorldClientLaunchTests, covering the published-world client handoff.
+
+A missing preview target is now a failed full-client inventory rather than a silently narrower sweep. The previous full SDL command above still applies, including the explicit AudioPcmPeakTests and WorldArtPackagingIntegration requirements; the packaging check is Ninja-dependent. Use the pinned SDL 3.4.20 package or a compatible version meeting the preview requirement. Default headless mode, CI and historical receipts are unchanged. Correction to the earlier driver explanation: the pinned CMake unavailable-driver test uses SDL_AUDIODRIVER, the same key used for the runner's dummy audio default; the per-test environment replaces that default. The runner clears inherited alternate spellings.
+
+Verification: all 18 added names matched the pinned CMake registrations, including the three generated group names, and the resulting set contains 31 distinct names. Four independently reconstructed native CMake/CTest 3.31.6 fixtures passed: complete inventory and JUnit, missing diagonal group, missing published-world launch, and disabled save graphics (CTest returned zero, but JUnit showed nonpassing). These were isolated fixtures, not execution of the complete published runner. Three corresponding [new regression methods](https://github.com/Adzffs/GameEngine/commit/fda44e042278e09942bb24e8f1433cc4f126247f) are committed but not yet run against the exact full runner. Both published files matched readback. Fresh git ls-remote still fails DNS; no new production headless/SDL results, Windows or human acceptance claimed.
+
+Reviewed master 756d207d, both roadmaps, #50 status/backlog, all 20 open PR path inventories, #52/#53 and recent #51/#59/#61/#64/#70/#71 discussions. #61 was mergeable before this increment and GitHub reported non-mergeable immediately after the two writes; recheck before integration. Existing continuous replay and larger-batch Warden evidence remain the priority gameplay work, #51 proposed lore remains untouched. No runtime, master, CI, canon, economy or release changes; no gate closed.
+
+
+### 20 December — isolate build and CTest concurrency for full SDL acceptance
+
+Part of #52, roadmap order 1 / QA-002, QA-003, REL-002. The [new native Linux SDL receipt](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7890779468) on successor `d4072b822878dde4d821a2cd5544a793324289b9`, tree `232748e995dd7af16bc1e6cc04f4910adf54329b`, ran with SDL 3.4.20, build parallelism 8 and CTest parallelism 3. 141/142 passed, all 57 required names passed, but StarterJourneyReplayCliTests timed out at 90.02 s. **Correction:** the required-name inventory was complete; the timed-out starter test was itself required, so the complete required set was not passing. An isolated retry passed in 51.24 s on the same binaries. Python passed 92/92 and documentation checked 159 pages/2,323 links. All three character capture groups passed at the stock limit (146.78, 129.57, 71.46 s). Preserve the original failed full receipt and separate retry; do not combine them into a 142/142 pass or infer a proven timeout cause.
+
+The [runner update](https://github.com/Adzffs/GameEngine/commit/66b53c3b6a2cd594c5a636938c132e40f6e7dad0) separates `--jobs` (build) from `--test-jobs` (CTest; default 1). Both must be positive and are recorded in the receipt; inherited CTEST_PARALLEL_LEVEL is removed from subprocess environments without mutating the parent. The CTest command explicitly supplies --parallel; see the [CTest CLI reference](https://cmake.org/cmake/help/latest/manual/ctest.1.html#run-tests). This makes the intended concurrency reproducible and reduces competing tests by default, not a guarantee against external CPU contention. No timeout, expected-name, skip or pass/fail rule changes. No automatic retry.
+
+Use a new evidence directory with the preceding full SDL command and explicit `--test-jobs 1`. Keep the same source/dependency pins and required names; keep the earlier failed receipt intact. A clean single-run pass is still needed. If a serial full run times out, investigate that test and retain its logs rather than increase timeouts solely to obtain green status.
+
+Verification: native CMake/CTest 3.31.6 disposable four-test fixture used an exclusive-directory contention probe. Inherited CTEST_PARALLEL_LEVEL=8 with the previous invocation failed (3/4 tests failed); removing the variable and passing --parallel 1 passed all 4; explicit --parallel 2 reproduced contention (1/4 failed). This demonstrates the scheduling control on a synthetic fixture, not the cause of the production timeout. [Three regression methods](https://github.com/Adzffs/GameEngine/commit/dc25cb363d2c51ae554246ec90e232f009b00063) cover inherited environment/serial defaults, explicit CLI parallelism, and nonpositive test-job rejection. They have not been executed against the complete runner in this environment. Both published code/test files matched readback. Fresh native git ls-remote still fails DNS; production compile and full SDL rerun not performed here.
+
+Reviewed master 756d207d, both roadmap versions, #52/#53, 21 open PR changed-file inventories and recent #51/#59/#61/#72 discussions. Continue on the existing #61 tooling branch; #72's replay files and Burger's #51 lore remain untouched. The next P0 actions are an uninterrupted full client sweep, committed continuous replay and pinned integration reconciliation. No runtime, CI, economy, master, canon, spending or release gate changes.
