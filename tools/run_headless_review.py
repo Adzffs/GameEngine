@@ -30,6 +30,15 @@ CLIENT_REQUIRED_TESTS = {
     'GameEngineStartupCliTests', 'PlayerSaveRecoveryCliTests',
     'EnginePlayerPersistenceLifecycleTests', 'ClientDialogueIntegrationTests',
     'ClientShopIntegrationTests', 'ClientCraftingIntegrationTests', 'ClientBankIntegrationTests',
+    # Full client evidence must include rendering, published-world launch and
+    # each independent character capture group (SDL >= 3.4 on this candidate).
+    'PlayerSaveGraphicsTests', 'UsabilityGraphicsTests', 'PlayerAnimationTests',
+    'WoodcuttingGraphicsTests', 'MiningGraphicsTests', 'WorldArtResourceGraphicsTests',
+    'MeleeGraphicsTests', 'MonsterGraphicsTests', 'MeleeClickIntegrationTests',
+    'CombatFeedbackTests', 'CameraPresentationTests', 'MonsterRetaliationTests',
+    'QuestGraphicsTests', 'CraftingTableGraphicsTests', 'PublishedWorldClientLaunchTests',
+    'CharacterFitPreviewTests.cardinal', 'CharacterFitPreviewTests.diagonal',
+    'CharacterFitPreviewTests.actions',
 }
 
 
@@ -138,8 +147,8 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
         env = {**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}
         env.pop('PYTHONOPTIMIZE', None)
         if client:
-            # SDL3 checks renamed variables first; remove them so the existing
-            # AudioUnavailableTests legacy-name override remains effective.
+            # Clear inherited alternate spellings; the pinned CMake tests use
+            # SDL_AUDIODRIVER for both dummy playback and unavailable-driver overrides.
             env.pop('SDL_VIDEO_DRIVER', None)
             env.pop('SDL_AUDIO_DRIVER', None)
             env.update(receipt['sdl_environment'])
