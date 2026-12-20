@@ -42,3 +42,16 @@ g++ -std=c++20 -O2 -DNDEBUG -Wall -Wextra -Werror tests/AudioPcmPeakTests.cpp -o
 ~~~
 
 Reviewed master 756d207d, both roadmap versions, all 19 open PR path lists, #52/#53 and latest #59/#61/#70/#51 records. No sibling changes the new four code/test paths; this extends the existing audio branch rather than adding a competing PR. #51 proposed worldbuilding remains untouched. #59's native Warden proof is valid for its recorded pins; new style experiments and balance remain outstanding. Next include this audio change in the combined build, run the existing SDL playback/graphics suites, and obtain physical-device listening during the continuous starter journey. ART-004, QA-002 and the #52 release gates remain open. No CI, paid assets, deployment or master changes.
+
+
+## 20 December — register the PCM regression in the integrated review candidate
+
+QA-002 / ART-004, supporting #52. The earlier #64 change deliberately left the exhaustive PCM test standalone to avoid concurrent CMake changes in #62 and #68. The new review-only story/audio candidate `110fc118d413a6cbca7759439a42806764afa664` already contains their integrated CMake work and both PCM files, but still had no CTest registration for the peak test. Thus a normal headless sweep could pass without executing it.
+
+Add a standalone executable and CTest entry labelled `headless;audio` under the existing BUILD_TESTING guard; do not link SDL or GameEngineCore for a header-only check. Existing targets, labels, audio assets, gameplay and CI are unchanged. The previous review candidate and historical receipts remain pinned; this branch is a review delta against that candidate, not a second audio implementation or a proposed direct merge to master.
+
+Evidence: reproduced both existing PCM source files locally, verifying their exact Git blob IDs (fcfdfabf482614b8089e3c0558c923548a57186b and 6cd2f9adef3ff938ba29e4921449bc076b4e3043). In a minimal independent CMake/CTest fixture with the same three registration statements, C++20 Debug and Release each passed the registered headless test (65,536 encodings plus six buffer checks per execution). The audio-labelled JSON inventory included precisely this test with both labels; BUILD_TESTING=OFF registered no tests. This is native fixture evidence, not a complete Embervale configure/build, SDL run or new acceptance receipt. Fresh git ls-remote failed DNS.
+
+Next, on a fresh checkout of the reviewed successor, configure with BUILD_TESTING=ON, build normally and verify AudioPcmPeakTests appears exactly once in the headless inventory before running the full headless sweep. Run the SDL playback/unavailable/graphics targets and actual listening separately. Keep the earlier #70 receipt pinned to its original core. #59 larger-batch combat experiment and continuous journey remain outstanding; neither balance nor release gates are closed.
+
+Reviewed master 756d207d, both roadmap versions, all 19 open PR path inventories, #52/#53 and recent #59/#61/#64/#69/#70 discussions. #51 proposed lore remains untouched. No master, CI, deployment, canon or paid asset changes.
