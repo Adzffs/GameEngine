@@ -161,6 +161,46 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(next(x for x in result['steps'] if x['name'] == 'documentation')['exit_code'], 0)
         return result
 
+    def test_default_test_jobs_ignores_inherited_parallelism(self):
+        commit, tree = self.fixture()
+        with (self.source / 'CMakeLists.txt').open('a') as cmake:
+            cmake.write('add_test(NAME ParallelEnvironment COMMAND "${Python3_EXECUTABLE}" '
+                        '-c "import os; assert \'CTEST_PARALLEL_LEVEL\' not in os.environ")\n'
+                        'set_tests_properties(ParallelEnvironment PROPERTIES LABELS headless)\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'Check concurrency environment')
+        commit, tree = self.git('rev-parse', 'HEAD'), self.git('rev-parse', 'HEAD^{tree}')
+        with patch.dict(os.environ, {'CTEST_PARALLEL_LEVEL': '8'}):
+            result = runner.review(self.source, self.output, commit, tree, 2)
+            self.assertEqual(os.environ['CTEST_PARALLEL_LEVEL'], '8')
+        self.assertEqual(result['status'], 'commands_passed')
+        self.assertEqual(result['build_jobs'], 2)
+        self.assertEqual(result['test_jobs'], 1)
+        command = next(x['command'] for x in result['steps'] if x['name'] == 'ctest')
+        self.assertEqual(command[-2:], ['--parallel', '1'])
+
+    def test_explicit_test_jobs_cli(self):
+        commit, tree = self.fixture()
+        process = subprocess.run([os.sys.executable, str(Path(runner.__file__)),
+                                  str(self.source), str(self.output), commit, tree,
+                                  '--jobs', '1', '--test-jobs', '2'],
+                                 capture_output=True, text=True)
+        self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
+        result = json.loads((self.output / 'receipt.json').read_text())
+        self.assertEqual(result['status'], 'commands_passed')
+        self.assertEqual(result['build_jobs'], 1)
+        self.assertEqual(result['test_jobs'], 2)
+        command = next(x['command'] for x in result['steps'] if x['name'] == 'ctest')
+        self.assertEqual(command[-2:], ['--parallel', '2'])
+
+    def test_nonpositive_test_jobs_refused(self):
+        commit, tree = self.fixture()
+        for jobs in (0, -1):
+            with self.subTest(jobs=jobs):
+                with self.assertRaisesRegex(ValueError, 'Test jobs must be positive'):
+                    runner.review(self.source, self.output, commit, tree, 1, test_jobs=jobs)
+                self.assertFalse(self.output.exists())
+
     def test_empty_python_discovery_refused(self):
         result = self.review_python_fixture('import unittest\n')
         self.assertEqual(result['status'], 'failed')
