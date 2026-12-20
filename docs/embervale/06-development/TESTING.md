@@ -1065,3 +1065,33 @@ Part of #52 / QA-002. On Python 3.13.5, an empty discovery returns nonzero, but 
 
 [Runner](https://github.com/Adzffs/GameEngine/commit/b9a994675826371a3152fd7cbbba8011765e8702) and [regression additions](https://github.com/Adzffs/GameEngine/commit/2c44ca80db109d9e3f533447f5c8560ca01d4839) extend the existing #61 branch. Native disposable Git/CMake/CTest fixtures using the exact published runner blob 178200bcaa1c85bfdbc100a3d644248ba563bb78 passed five cases under normal and five under optimized Python: empty discovery, entirely skipped, mixed success/skip, ordinary failure with counts, and inherited optimization with an assertion failure. The fixture suite was a locally reconstructed focused subset; the complete published suite and actual game build were not executed here. The runner and test file replacements were read back. Native GitHub checkout still fails DNS. #59 larger-batch Warden evidence and #71 combined production regression remain outstanding; no roadmap gate closed. Master, runtime gameplay, CI and #51 proposed lore remain unchanged.
 
+
+### 20 December — proposed story-clue footprint screen (not canon)
+
+Part of #52, roadmap order 4 / W1–W2 (GAME-005, ART-002). The six locations in [#51's proposal](https://github.com/Adzffs/GameEngine/pull/51) are **review pins only**, not accepted lore, props, or quest changes. The proposal branch, tooling branch and [combined successor](https://github.com/Adzffs/GameEngine/commit/d4072b822878dde4d821a2cd5544a793324289b9) share exactly the same River Crossing map blob `7b6bb74b8fed3b92117cd38a50b89ec84d0aa508`. Use the existing geography plan and [read-only map](../../../content/worlds/river-crossing.blockout.json) before considering any decorative draft.
+
+Run from the #61 checkout:
+
+```sh
+node tools/audit_story_clues.js content/worlds/river-crossing.blockout.json
+node tests/test_story_clue_geography.js
+```
+
+The script checks each proposal pin, its centred 3×3 inspection square, and possible single-tile grass offsets within Manhattan distance two. It reserves authored entities, the player spawn, the full built workshop footprint and cardinal access to NPCs, resources and stations. Dirt/stone is a deliberately conservative road/yard warning, not a collision or route classification. No object is placed or moved.
+
+| Pin | Exact terrain | Dirt/stone tiles in 3×3 | Reserved tiles in 3×3 | Review disposition |
+|---|---|---:|---:|---|
+| A (36,28) | Grass | 6 | 3 | Single-tile or wall-side visual only; keep Elia and bank access clear. |
+| B (43,40) | Grass | 0 | 0 | First disposable landing cue candidate; water begins at x=45 on this row. No new crossing. |
+| C (47,63) | Dirt | 9 | 0 | On the three-tile south approach: use surface wear or inspect single-tile grass offsets (47,61)/(47,65); do not block the causeway. |
+| D (20,54) | Grass | 3 | 0 | Keep managed-woodland clutter off the nearby work path. |
+| E (72,55) | Dirt | 9 | 0 | No eligible grass offset within two tiles; prefer surface soot or inspect an existing facade, not freestanding yard clutter. |
+| F (82,73) | Dirt | 3 | 0 | Inspect off-trail grass at (81,73)/(83,73); avoid inducing an encounter just to read a clue. |
+
+All six exact pins are free of the static reservations used by this screen. A centred 3×3 prop at A would overlap three protected tiles. C and E are entirely dirt/stone within the inspection square. These are design findings, not a proposal to change the coordinates or approve a particular artwork footprint.
+
+The [NPC catalogue](https://github.com/Adzffs/GameEngine/blob/d4072b822878dde4d821a2cd5544a793324289b9/src/NPC/NpcDefinitionDatabase.cpp) specifies Ashfang/Stoneback/Warden detection radii 4/3/5; [Distance.h](https://github.com/Adzffs/GameEngine/blob/d4072b822878dde4d821a2cd5544a793324289b9/src/World/Distance.h) uses Manhattan distance. At F the static Ashfang anchor is 11 tiles away, giving seven tiles of clearance beyond its idle detection radius. The conservative screen includes each authored wander square; it does not simulate pursuit, line of sight, timing or a live player route. Detection values are pinned design inputs and must be reviewed against the catalogue if it changes. Do not use the result as a guarantee of safety.
+
+Verification: 11 isolated JavaScript checks on the exact fetched map and the same function bodies published in [audit](https://github.com/Adzffs/GameEngine/commit/6705a3858d9b96b7ec80e438094313733b643146) and [tests](https://github.com/Adzffs/GameEngine/commit/4f6d3ebc1270f27775c81395af900c20c99bd07c). Checks include authored reservations and terrain, an approaching hostile, a new service conflict, map-edge clipping, duplicate/invalid pins and missing hazard rejection. Both files read back exactly. Native Node CLI and production Studio walkthrough remain unexecuted here; git ls-remote still fails DNS. Use a disposable no-save Studio draft only if the proposal is approved. Keep collision unchanged, run the existing geography audit and runtime validator, then observe return-to-bank recognition, crossing distinction and unintended aggro during uncoached navigation.
+
+Reviewed master 756d207d, both roadmaps, all 20 open PR path inventories (including #51), #52/#53 and recent #59/#61/#71 evidence. Decision: add independent, read-only feasibility evidence to #61 rather than alter Burger's proposal or generate art during the pending integrated build. No new lore, assets, map, economy, quest, CI, master or release changes. The P0 combined native sweep, continuous starter-to-story replay and larger-batch Warden results remain outstanding. No roadmap task is closed by this screen.
