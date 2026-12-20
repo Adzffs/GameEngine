@@ -1,4 +1,5 @@
 #include "SdlAudioPlayer.h"
+#include "AudioPcmPeak.h"
 #include "../Core/Logger.h"
 #include <algorithm>
 #include <string>
@@ -73,7 +74,8 @@ bool SdlAudioPlayer::Initialize(const std::filesystem::path &assetDirectory)
             Uint32 bytes = 0;
             const bool loaded = SDL_LoadWAV(file.string().c_str(), &format, &data, &bytes);
             if (loaded && format.format == input.format && format.channels == 1 &&
-                format.freq == 48000 && bytes >= 2 && bytes <= 96000 && bytes % 2 == 0)
+                format.freq == 48000 && bytes >= 2 && bytes <= 96000 && bytes % 2 == 0 &&
+                HasBoundedEffectPcmPeak(data, bytes))
                 clips[cue][variant].samples.assign(data, data + bytes);
             else ++unavailable;
             SDL_free(data);
