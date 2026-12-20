@@ -24,6 +24,37 @@ REQUIRED_TESTS = {
 }
 
 
+# Run in a fresh, non-optimized interpreter with the reviewed source as cwd.
+# Count actual successful methods, not testsRun minus skips (subtests and
+# class fixtures can contribute skip records without a matching testsRun).
+PYTHON_DISCOVERY = """\
+import json
+from pathlib import Path
+import sys
+import unittest
+
+class ReviewResult(unittest.TextTestResult):
+    successful = 0
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self.successful += 1
+
+suite = unittest.defaultTestLoader.discover('tests', pattern='test_*.py')
+discovered = suite.countTestCases()
+result = unittest.TextTestRunner(verbosity=2, resultclass=ReviewResult).run(suite)
+evidence = {'discovered': discovered, 'run': result.testsRun,
+            'successful': result.successful, 'skipped': len(result.skipped),
+            'failures': len(result.failures), 'errors': len(result.errors),
+            'expected_failures': len(result.expectedFailures),
+            'unexpected_successes': len(result.unexpectedSuccesses)}
+Path(sys.argv[1]).write_text(json.dumps(evidence, indent=2) + '\\n', encoding='utf-8')
+if not result.successful:
+    print('Python discovery produced no successful test methods', file=sys.stderr)
+sys.exit(0 if result.wasSuccessful() and result.successful else 1)
+"""
+
+
 def git(source, *args):
     return subprocess.check_output(['git', '--no-replace-objects', '-C', str(source),
                                     *args], text=True).strip()
@@ -125,13 +156,17 @@ def review(source, output, commit, tree, jobs, additional_required=()):
         if missing:
             raise ValueError('Required headless tests not registered: ' + ', '.join(missing))
         junit = output / 'ctest.junit.xml'
+        python_report = output / 'python-tests.json'
         results = [run('ctest', ['ctest', '--test-dir', build, '-C', 'Debug', '-L', 'headless',
                                  '--no-tests=error', '--output-on-failure', '--output-junit', str(junit)]),
-                   run('python-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests',
-                                        '-p', 'test_*.py', '-v']),
+                   run('python-tests', [sys.executable, '-c', PYTHON_DISCOVERY, str(python_report)]),
                    run('documentation', [sys.executable, 'tools/check_documentation.py'])]
         verify_source()
         receipt.update(ctest_evidence(junit, names))
+        if python_report.is_file():
+            receipt['python_tests'] = json.loads(python_report.read_text(encoding='utf-8'))
+        elif results[1]:
+            raise ValueError('Python discovery returned zero without execution evidence')
         receipt['status'] = 'commands_passed' if all(results) and not receipt['ctest_nonpassing'] else 'failed'
     except (OSError, ValueError, KeyError, ET.ParseError, subprocess.SubprocessError) as exc:
         receipt.update({'status': 'failed', 'error': str(exc)})
