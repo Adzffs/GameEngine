@@ -1011,3 +1011,34 @@ The #50 roadmap's earlier prepared tutorial return at tick 741 is longer than ev
 Reproduce by adapting the existing [native funding control](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7869116737) from 40 to 180 coins consistently in its loop and final assertion, on the same pinned core and fresh earned checkpoint for every route/arm. Verify at least 18 free slots after equipping, zero loose copper at start, no injected items/XP, actual +180 coins, zero remaining copper, restored sword and all original transaction checks. Record attempted and completed batches, all failures, movement and nonmovement ticks, shop approach and sale ticks, tool swaps, XP and ending inventory; confirm exact elapsed total. If capacity changes, explicitly skip that arm rather than silently altering the inventory. Compare same-route arms only, then rerun the full successful supply/style route using the better batch policy if evidence warrants. Do not combine a different boss seed with a funding-policy change in that comparison. Keep existing accepted replay modes unchanged.
 
 Arithmetic reproduced using Python: all six tick/minute/remaining calculations and 90/10 versus 90/18 batch counts checked; no new simulation or native gameplay run. Native git ls-remote failed DNS again. At review GitHub reports #50/#59/#61/#70 mergeable against their respective bases; that is not full combined-tree verification or merge authorization. #51 remains separate proposed lore. No runtime rules, prices, map, CI, master, combined pin or release gates changed. Next obtain the existing six supply results and viable seed runs; quantify batch efficiency and a continuous tutorial-to-story duration before balancing or declaring GAME-005 complete.
+
+
+### 20 December — story and audio integration review candidate
+
+Part of [#52](https://github.com/Adzffs/GameEngine/issues/52), QA-002 / REL-002 / ART-004 / GAME-007. The existing combined ref `review/river-crossing-combined-2026-12-14` remains at `d9f8f035`, because it is the base of [#69](https://github.com/Adzffs/GameEngine/pull/69). Advancing it to #69 would erase that PR's review delta. Instead publish a separate, review-only (not for merge) branch [review/river-crossing-story-audio-2026-12-20](https://github.com/Adzffs/GameEngine/tree/review/river-crossing-story-audio-2026-12-20) at [110fc118](https://github.com/Adzffs/GameEngine/commit/110fc118d413a6cbca7759439a42806764afa664), tree `8d8e9cf23c6c8936a3ea43aceafce0e99c7bb850`. Its sole parent is the native story-tested core `791702e2e71b17a9a201ff93709fe589f7241ff7` (tree `dec427972ced18e8d304850118311054f8cbc08c`), which contains #69's seven-line kill-credit correction.
+
+Reconcile only the five outstanding audio paths from [#64 head e1c05ac](https://github.com/Adzffs/GameEngine/commit/e1c05acddd4694043018136521f080553e2b4aa8). The SDL loader and playback test preimages exactly matched #50, the two new paths were absent, and the audio evidence file is a strict append of the existing content. The other three #64 blobs already match the parent and are not replaced. GitHub compare confirms only these five paths (+92/-1); each published blob was read back and matched.
+
+| Path | New blob |
+|---|---|
+| src/Audio/SdlAudioPlayer.cpp | d0939b46002d244e334f785636fe24e05611a89e |
+| src/Audio/AudioPcmPeak.h | fcfdfabf482614b8089e3c0558c923548a57186b |
+| tests/AudioPlaybackTests.cpp | b4b40111c4476acbd323c486030533c503d56972 |
+| tests/AudioPcmPeakTests.cpp | 6cd2f9adef3ff938ba29e4921449bc076b4e3043 |
+| docs/embervale/06-development/AUDIO_FEEDBACK_IDENTITY_2026-12-14.md | de7641a07eed061233ec769bebe45ba259315b06 |
+
+The new tree is a source reconciliation, **not** a native Git merge, new acceptance receipt, or production release. Native git ls-remote failed DNS on this run. The historical [story receipt](https://github.com/Adzffs/GameEngine/pull/70#issuecomment-7864183185) applies to the exact parent and older story probe; retain it unchanged. The prior #64 standalone peak test remains evidence for those exact helper/test blobs only. No new production compilation or playback was executed.
+
+For a fresh integration sweep, fetch the new review branch and detach at the exact SHA, then from the #61 tooling checkout:
+
+```sh
+git clone --branch review/river-crossing-story-audio-2026-12-20 https://github.com/Adzffs/GameEngine.git embervale-review-story-audio
+git -C embervale-review-story-audio checkout --detach 110fc118d413a6cbca7759439a42806764afa664
+python tools/run_headless_review.py ../embervale-review-story-audio ../embervale-headless-evidence-story-audio 110fc118d413a6cbca7759439a42806764afa664 8d8e9cf23c6c8936a3ea43aceafce0e99c7bb850 --jobs 2
+```
+
+On a freshly configured and built SDL client, require the three audio tests AudioFeedbackTests, AudioPlaybackTests and AudioGraphicsTests in the inventory before executing them and the full suite. Run the standalone peak test as specified in the audio evidence file. Preserve the actual inventory, logs and skips, and distinguish physical-device listening from dummy-driver playback. Do not assume these tests pass on the new tree.
+
+The latest #59 larger-batch probe (blob `ac4094d5c00decc5fcac0b96159f7bec7b576355`, commit `157aeb1337b43e67a187e5eef5475f1889041d7c`) remains a separate opt-in test on the original `791702e2` core. It is not yet natively verified. Do not retarget the exact-pin #70 acceptance runner or mix its results with the new review tree. Run the [paired 24-tonic experiment](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7875553337) on its documented pins first. #59's persistence codec and codec test differ from the combined parent; do not wholesale replace them with sibling blobs. #51 remains excluded as proposed lore.
+
+Reviewed master `756d207d`, both roadmap versions, all 19 open PR file inventories and heads, both open issues, and recent #51/#59/#61/#64/#69/#70 discussions. All 19 reported mergeable against their own recorded bases at review; that does not establish a combined merge or test result. Decision: consolidate compatible source without opening a duplicate audio PR or changing #69's base, while leaving the ongoing balance experiment independent. Next: native fresh integration sweep, paired funding results and continuous starter-to-story journey; Windows, human pacing, actual audio and release gates stay open. No master, CI, paid assets, public announcements, canon or deployment changes.
