@@ -167,6 +167,13 @@ def checked_build_assets(build, root, stage=None):
     return sorted(expected)
 
 
+def stage_notice(prefix, stage, name):
+    target = stage / 'licenses' / name
+    shutil.copytree(prefix / 'share/licenses' / name, target)
+    if not any(path.is_file() and path.stat().st_size > 0 for path in target.rglob('*')):
+        raise RuntimeError(f'Missing nonempty licence notice: {name}')
+
+
 def package(build, prefix, output):
     if output.exists():
         raise FileExistsError(output)
@@ -202,7 +209,7 @@ def package(build, prefix, output):
                     if not (Path(os.environ['SystemRoot']) / 'System32' / name).is_file():
                         raise RuntimeError(f'Missing dependency: {name}')
         for name in ('SDL3', 'gcc-libs', 'libwinpthread', 'zlib'):
-            shutil.copytree(prefix / 'share/licenses' / name, stage / 'licenses' / name)
+            stage_notice(prefix, stage, name)
         archive = Path(temp) / 'package.zip'
         with ZipFile(archive, 'x', ZIP_DEFLATED, compresslevel=7) as z:
             for path in sorted(stage.rglob('*')):
