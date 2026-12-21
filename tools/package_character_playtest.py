@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
+from playtest_archive import verify_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 WORLD = Path('content/worlds/river-crossing.blockout.json')
 GUIDE = """Embervale  /  River Crossing
@@ -206,9 +208,9 @@ def package(build, prefix, output):
             for path in sorted(stage.rglob('*')):
                 if path.is_file():
                     z.write(path, path.relative_to(stage))
-        with ZipFile(archive) as z:
-            if z.testzip() is not None or z.read('GameEngine.exe') != (build/'GameEngine.exe').read_bytes():
-                raise RuntimeError('Package integrity check failed')
+        verify_archive(archive, stage)
+        if (stage / 'GameEngine.exe').read_bytes() != (build / 'GameEngine.exe').read_bytes():
+            raise RuntimeError('Package executable differs from build')
         archive.rename(output)
     print(output.name, output.stat().st_size, sha256(output.read_bytes()).hexdigest())
 
