@@ -98,6 +98,26 @@ class PlaytestPackageTransactionTests(unittest.TestCase):
             self.package()
         self.assertFalse(self.output.exists())
 
+    def test_empty_notice_tree_prevents_publication(self):
+        (self.prefix / 'share/licenses/zlib/NOTICE').unlink()
+        with self.assertRaisesRegex(RuntimeError, 'Missing nonempty licence notice: zlib'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
+    def test_zero_byte_notice_prevents_publication(self):
+        (self.prefix / 'share/licenses/zlib/NOTICE').write_bytes(b'')
+        with self.assertRaisesRegex(RuntimeError, 'Missing nonempty licence notice: zlib'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
+    def test_nested_nonempty_notice_is_packaged(self):
+        notice = self.prefix / 'share/licenses/zlib/NOTICE'
+        notice.unlink()
+        self.write(notice.parent / 'nested/LICENSE', b'notice')
+        self.package()
+        with ZipFile(self.output) as archive:
+            self.assertEqual(archive.read('licenses/zlib/nested/LICENSE'), b'notice')
+
     def test_bad_build_asset_prevents_publication(self):
         (self.build / self.asset).write_bytes(b'wrong')
         with self.assertRaisesRegex(RuntimeError, 'Output differs from source'):
