@@ -26,3 +26,23 @@ Use the baseline configure/build commands. Substitute continuous-warden.cpp for 
 Base review candidate 64780c14 (full Linux receipt [reported on #74](https://github.com/Adzffs/GameEngine/pull/74#issuecomment-7916836162)); the actual runtime for this diagnostic is the historical baseline pin, not a fresh consolidated build. Both roadmaps, backlog, 25 open PR summaries, two issues, #59/#72/#74/#77/#78 evidence and #51 proposed lore reviewed. The [matched Nessa experiment](https://github.com/Adzffs/GameEngine/pull/77#issuecomment-7916246658) found no trip reduction for bigger Fangs batches; keep the original Fangs source unchanged. Warden funding has a separate policy so failure due to insufficient bag space is explicit rather than silently banking, discarding, or injecting items. No production balance, quest, map, save, CI or lore changes. Windows clean extraction/recovery remains the first release gate; #78 owns package work.
 
 Verification in this worker: native git ls-remote failed DNS; exact historical starter blob 86e966616fd970970165937ea52998291b806b0e read through GitHub, all five original patch hunks applied with exact context and counts in an in-memory source check; second patch has three targeted line replacements only. No C++ compilation, native Warden execution, actual reward outcome, human pacing or full documentation checker claimed. Next run the four fresh native attempts; if capacity, combat, reward, or tick bounds fail, retain the failing stage and diagnose without altering the baseline. Do not close #52 or release gates on source inspection.
+
+## 21 December — Warden-specific repeat receipt
+
+After all four attempts finish, use the new checker from any working directory:
+
+```sh
+python3 "$TOOL/check_warden_receipt.py" "$WORK" > "$WORK/warden-receipt.json"
+```
+
+The checker consumes Torren-1/2 and Nessa-1/2 .log and .exit files, requires 11 ordered stage records on each run, zero exit, constant replay/world offset, live health and legal bag capacity, and rejects failure/old reload markers, missing or duplicate evidence. Preparation and fight durations must agree with stage tick deltas, sales and purchased tonics must stay within the diagnostic bounds, player damage and minimum health must be positive, exactly one Warden kill must be recorded, and the named reward contact must match the route. The two repetitions of each route must agree on all recorded stages and metrics. It outputs no success JSON on rejection. Preserve complete raw output; this is a local consistency check, not independent proof of runtime provenance, reward deltas, a playable build or human pacing. The existing Heart-only checker remains untouched.
+
+Normal test discovery:
+```sh
+python -B -m unittest discover -s tests -p 'test_warden_receipt.py' -v
+python -B -O -m unittest discover -s tests -p 'test_warden_receipt.py' -v
+```
+
+Independent local synthetic tests: 3/3 in each mode, including a valid four-log CLI fixture, 12 malformed-marker/metric variants plus timeout status, inconsistent repeated food use, and missing log. The exact tested checker and test blobs are `3443a969c0a169c8f015383a8968c27e049e1e93` and `81ab879e88f4d9e8c8d8424d268b9c06d837bcf4`; both matched GitHub readback. Verified marker order and field spelling against the committed wrapper, baseline continuation, historical FightWarden helper and endpoint patch. This does not exercise native output, so validate the contract against the first actual replay before promoting the diagnostic.
+
+Coordination: master remains `756d207d2715360289841c0b59c1b92e35f62670`; reviewed both roadmap/backlog versions, 26 open PR summaries, issues #52/#53, #74 corrected Linux receipt, #77 matched-budget result, #78 and #79 status and #51 proposed lore. #79 is now mergeable as of initial review, with no native receipt yet. Extend the existing diagnostic PR instead of opening another branch. A fresh local git ls-remote still failed DNS; no native or complete repository Python suite, Windows, human playtest, CI or production changes. GAME-004/005/007 and QA-002 remain in progress, REL-002 remains planned. Next: compile and run the four native attempts, compare the receipts and use actual preparation and combat cost to decide whether balance tuning is needed. No spending, release or canon decision.
