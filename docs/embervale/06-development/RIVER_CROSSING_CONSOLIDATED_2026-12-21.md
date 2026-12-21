@@ -1,0 +1,36 @@
+# River Crossing consolidated review candidate — 21 December 2026
+
+Scope: [#52](https://github.com/Adzffs/GameEngine/issues/52), QA-002 / REL-002 / GAME-004/005/007, roadmap order 1–4. **Review only, not a release or a direct master merge.**
+
+## Decision and exact inputs
+
+Default branch remains `756d207d2715360289841c0b59c1b92e35f62670`; workshop #50 remains `aad4cfaa9417199308292e3c44545c8e47769544`. Reviewed both roadmaps, workshop backlog, all 22 open PR titles and changed-file inventories, two open issues, recent #59/#61/#72 native receipts and Burger's #51 proposal. #51 remains proposed, not canon; excluded from the runtime candidate. No balance, spending, CI, release or master changes.
+
+| Input | Exact head |
+|---|---|
+| [#73](https://github.com/Adzffs/GameEngine/pull/73), reconciled runtime and historical evidence | `5b7580b225fdbcd38319c11fad6b9d4863004f4c` |
+| [#61](https://github.com/Adzffs/GameEngine/pull/61), latest integration tooling | `35575129a14881e94181eeb865ab88aa4edff53f` |
+| [#70](https://github.com/Adzffs/GameEngine/pull/70), story receipt checks | `0e386a9dcbd77d3e17cde838c2571e137b90cf46` |
+| [#72](https://github.com/Adzffs/GameEngine/pull/72), continuous replay | `e7864b412615b92fd17f7cf5235f015232ab2e2b` |
+
+Combined these four heads with an explicit four-parent Git commit, [6d5519d](https://github.com/Adzffs/GameEngine/commit/6d5519d7040e19bbc026ae885897648318a622f4), tree `3357f83fd9e59db8c798bf807c4117cc437321df`. The shared tooling ancestor for #70/#72 is `4cbf90e680efab305a735fbc94d38956f2756931`. Both child deltas were disjoint; the latest #61 added only its audit document relative to that ancestor. Compared exact non-tree entries (path, mode, object type, blob SHA) with the #50 and tooling ancestor trees before applying any changes. No conflicting path changes required manual resolution. No force pushes or old sibling overwrites.
+
+## Evidence
+
+- The combined tree contains 1,240 non-tree entries, each checked by exact readback against the constructed union. Relative to #73: 21 changed paths (20 added, one modified). All four parent SHAs and resulting tree verified by GitHub commit readback.
+- Relative to the historically tested runtime `d4072b822878dde4d821a2cd5544a793324289b9` / tree `232748e995dd7af16bc1e6cc04f4910adf54329b`, exactly 23 paths differ before this additional documentation: documentation, review scripts and their tests only. No production C++ source, CMake registration, content, asset, map or workflow changes. The subsequent record adds this Markdown file.
+- [Full Linux SDL 142/142 and Python 92/92 receipt](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7894864150) and [four repeated continuous journey receipts](https://github.com/Adzffs/GameEngine/pull/72#issuecomment-7894364272) remain evidence for their exact original runtime and tooling pins, **not** new test results on this combined branch. Python discovery and documentation counts may increase.
+- Fresh native `git ls-remote` failed DNS. No native checkout, production compilation, gameplay run, documentation link sweep or Windows/device acceptance was performed in this run. Remote tree verification is not a behavioral test.
+
+## Reproduce and advance
+
+Use a separate clean checkout of the consolidated branch for review tooling. Keep the exact historical runtime in a separate detached checkout for the existing strict-pin acceptance commands in [TESTING.md](TESTING.md) and [continuous story README](../../../tools/continuous_story/README.md). Do not loosen the replay's runtime/probe identity checks or claim results for a different tree. The external story probe remains explicitly pinned by the README, not copied into normal production or registered as CTest. The combined branch's added review tests should be exercised separately as well as a fresh complete native suite on the new candidate; preserve both sets of receipts with their own commit and tree IDs.
+
+| Priority | Remaining work |
+|---|---|
+| P0 | Fresh native build, serial full SDL and Python discovery on combined candidate; run new review tooling tests and link checks |
+| P0 | Verify clean Windows package, launcher, owned saves and recovery (REL-002 / QA-002) |
+| P1 | Capacity-bounded earned supply batches, then continuous Warden completion for both routes (GAME-004/005/007) |
+| P1 | Human usability, sound device, presentation and environmental polish evidence |
+
+The combined review snapshot is not an integration approval for older runtime PRs, not a replacement for the separate #51 worldbuilding review and not a release candidate approval. No roadmap status or release gate is closed.
