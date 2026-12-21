@@ -4,7 +4,7 @@
 
 ## Run
 
-Follow the baseline README's exact CORE, TREE and PROBE pins, clean checkout, scratch directory setup and first patch application. Before compiling, copy this directory's continuous-warden.cpp into WORK alongside continuous-story.cpp and pinned-story.cpp. Apply the second patch only to the already patched scratch starter:
+Follow the baseline README's exact CORE, TREE and PROBE pins, clean checkout, scratch directory setup and first patch application. Before compiling, copy this directory's continuous-warden.cpp into WORK alongside continuous-story.cpp and pinned-story.cpp. Apply the second patch only in WORK: it adjusts the already patched scratch starter endpoint and the verified scratch copy of pinned-story.cpp (Warden diagnostic output only):
 
 ```bash
 cp "$TOOL/continuous-warden.cpp" "$WORK/continuous-warden.cpp"
@@ -46,3 +46,27 @@ python -B -O -m unittest discover -s tests -p 'test_warden_receipt.py' -v
 Independent local synthetic tests: 3/3 in each mode, including a valid four-log CLI fixture, 12 malformed-marker/metric variants plus timeout status, inconsistent repeated food use, and missing log. The exact tested checker and test blobs are `3443a969c0a169c8f015383a8968c27e049e1e93` and `81ab879e88f4d9e8c8d8424d268b9c06d837bcf4`; both matched GitHub readback. Verified marker order and field spelling against the committed wrapper, baseline continuation, historical FightWarden helper and endpoint patch. This does not exercise native output, so validate the contract against the first actual replay before promoting the diagnostic.
 
 Coordination: master remains `756d207d2715360289841c0b59c1b92e35f62670`; reviewed both roadmap/backlog versions, 26 open PR summaries, issues #52/#53, #74 corrected Linux receipt, #77 matched-budget result, #78 and #79 status and #51 proposed lore. #79 is now mergeable as of initial review, with no native receipt yet. Extend the existing diagnostic PR instead of opening another branch. A fresh local git ls-remote still failed DNS; no native or complete repository Python suite, Windows, human playtest, CI or production changes. GAME-004/005/007 and QA-002 remain in progress, REL-002 remains planned. Next: compile and run the four native attempts, compare the receipts and use actual preparation and combat cost to decide whether balance tuning is needed. No spending, release or canon decision.
+
+
+## 21 December — native observation and quiet-stream correction
+
+The [contributor's native report](https://github.com/Adzffs/GameEngine/pull/79#issuecomment-7926272575) ran tooling `08cef45e7f2b41ba0bbdf9d17000cd7363692e20` on the historical CORE/TREE/PROBE pins above. All four stock attempts completed and reloaded, but the unchanged checker rejected them because StarterReplay's QuietRuntime diverts stdout, including FightWarden's metrics. Four additional observation-control runs removed that stdout diversion in a scratch main; all passed the unchanged checker and matched the stock checkpoint fields. Preserve the original failed receipt; do not call it a stock acceptance pass.
+
+| Measurement | Torren | Nessa |
+|---|---:|---:|
+| Heart accepted (ticks) | 2594 | 3166 |
+| Earned supply preparation (ticks) | 7248 | 7014 |
+| Copper sale visits / tonics purchased | 32 / 32 | 31 / 32 |
+| Fight incl. approach (ticks) | 1368 | 1368 |
+| Damage taken / dealt | 269 / 140 | 269 / 140 |
+| Minimum HP / food uses | 58 / 29 | 73 / 28 |
+| Heart claimed (ticks) | 11296 | 11587 |
+| Total nominal simulation minutes at 600 ms/tick | 112.96 | 115.87 |
+
+This is one fixed conservative policy and seed; ~70–72 minutes of nominal preparation dominates the route. Do not equate it with human elapsed time or minimum required supplies. The observation traces reported three steel bars and 24 coins from boss loot separately from the quest reward; full-bag and alternate loot remain untested. No production reward or balance change.
+
+Correction: [aeacee09](https://github.com/Adzffs/GameEngine/commit/aeacee093860758ac9a0cc8febf422b4792800b5) extends the existing Warden-only endpoint patch with two exact hunks for pinned-story.cpp. Only three stream expressions change from stdout to stderr, preserving all six fight metrics and the failure marker while leaving QuietRuntime enabled. The historical probe, base replay, checker and ordinary stdout contract remain unchanged. The Run instructions above already apply this patch in the private scratch directory, after checking the original probe blob.
+
+Verification by this worker: both new preimage hunks and line counts matched the fetched historical blob ac4094d5c00decc5fcac0b96159f7bec7b576355 exactly; the patch applied with git apply --no-index to an isolated reconstructed excerpt. A C++20 harness compiled the patched reporting statements with stdout diverted: success produced five fight values plus kill on stderr, the simulated failure produced the failure marker and five partial values without a kill, and both retained clean stdout JSON. These are isolated output checks, not a compiled full FightWarden function or native game acceptance. Published patch readback matched exactly. Native Git checkout again failed DNS.
+
+Coordination: master 756d207d, both roadmap versions, consolidated backlog, 26 open PR summaries, #52/#53, #74 native receipt, #79 native report and #51 proposed lore reviewed. #74 and #78 remain separate. GAME-004/005/007 and QA-002 remain in progress; REL-002 remains planned. Next: rerun all four attempts using the corrected patch with stock QuietRuntime, compare both routes to the observation control and only then design a lower-cost supply experiment. Windows extraction/recovery remains first release gate. No canon, CI, deployment or spending changes.
