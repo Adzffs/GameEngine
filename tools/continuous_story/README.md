@@ -85,3 +85,21 @@ Next: run the committed fixture on the pinned Linux core, compare both routes ag
 Self-check: `python3 tools/continuous_story/check_receipt.py --self-test` and repeat with `python3 -O`. All four unittest methods passed in each mode using synthetic logs, covering wrong route, missing/duplicate/incorrect markers, invalid clock and inventory data, nonzero/timeout exit, mismatched repeats and missing evidence. Published checker blob matches the locally tested file (`6b3762a3bed99ea56b22b6856c2b796b247ab472`). Native checkout again failed DNS resolution; no actual replay was executed. This is QA-002 tooling only, not a milestone status change.
 
 The [15:09 UTC Nessa diagnostic](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7889069914) is a separate contributor experiment: three tonics plus earned meat reached Heart at tick 2862 versus the earlier four-tonic control at 3166 (304 ticks / 3.04 nominal minutes less); all three purchased tonics were consumed. The proposed 18-ore batch exceeded the actual 11 empty slots plus two held ore; the instrumented four-tonic control timed out. A single 13-ore batch remains untested. Keep these arms separate from the deterministic four-tonic baseline here; no change to game balance, reward choices or story canon. Next: execute the committed baseline and checker on the exact core, then compare capacity-bounded funding with matched supply budgets on the continuous route and separately on the Warden replay. Full SDL, human and Windows acceptance stay open.
+
+## 21 December — include receipt checks in consolidated Python discovery
+
+The [native reproduction on #72](https://github.com/Adzffs/GameEngine/pull/72#issuecomment-7894364272) supersedes the earlier pending baseline replay status for the exact runtime `d4072b822878dde4d821a2cd5544a793324289b9` and tooling `e7864b412615b92fd17f7cf5235f015232ab2e2b` only: both routes repeated successfully, with four endpoint reloads. It does not establish a new consolidated runtime result.
+
+QA-002 / GAME-005 / GAME-007: the four checker self-tests were previously outside the regular `tests/test_*.py` discovery used by the acceptance runner. [The discovery adapter](../../tests/test_continuous_story_receipt.py) loads them without copying their assertions and adds five subprocess tests for the public checker CLI. These check JSON output and both distinct route timings on synthetic inputs, paths with spaces and invocation outside the source, missing exit files, timeout exit despite complete markers, wrong route and inconsistent repeated records. A rejected receipt must return nonzero and emit no success JSON. The checker and historical replay remain unchanged.
+
+From the repository root:
+
+```sh
+python -m unittest discover -s tests -p 'test_continuous_story_receipt.py' -v
+python -O -m unittest discover -s tests -p 'test_continuous_story_receipt.py' -v
+python tools/continuous_story/check_receipt.py --self-test
+```
+
+Local isolated verification (Python 3.13.5, Linux): 9/9 normal discovery, 9/9 optimized discovery, 4/4 standalone self-test. The reconstructed checker matches pinned blob `6b3762a3bed99ea56b22b6856c2b796b247ab472`; the new test file matches `36db78e73dfb8b3c311251085ea1b64a3bbc3860`. These are synthetic tests, not new gameplay or human pacing measurements. Native Git checkout again failed DNS; the complete repository Python discovery, fresh consolidated C++/SDL build and Windows package/recovery remain unexecuted here.
+
+Decision: close the test-discovery gap rather than alter the proven replay or start a competing balance experiment. Base #74 at `a0fff34dda86994787077607931e5c961310d98e`; #75 packaging is a separate sibling. Master `756d207d`, both roadmap versions, workshop backlog, 24 open PR inventories, #52/#53 and recent #59/#61/#72/#74/#75 discussions reviewed. #51 is separate proposed lore. No milestone or release gate closed. Next run consolidated full native acceptance with the new test inventory, then Windows extraction/save recovery and the capacity-bounded supply and Warden experiments. No runtime, CI, spending, canon or deployment changes.
