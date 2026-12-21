@@ -19,3 +19,31 @@
 +        std::cerr << "post_clock_warden_reload_pass=1\n";
          return {"{}", true};
      }
+--- a/pinned-story.cpp
++++ b/pinned-story.cpp
+@@ -400,9 +400,9 @@
+     };
+     const auto report = [&]()
+     {
+-        std::cout << "warden_fight_phase_ticks=" << run.ticks - start
++        std::cerr << "warden_fight_phase_ticks=" << run.ticks - start
+             << "\nwarden_damage_taken=" << damageTaken
+             << "\nwarden_damage_dealt=" << damageDealt
+             << "\nwarden_minimum_health=" << minimumHealth
+             << "\nwarden_food_used=" << foodUsed << std::endl;
+     };
+@@ -436,12 +436,12 @@
+     catch (...)
+     {
+         // The last throwing tick may not have reached observe(); these are partial metrics.
+         minimumHealth = std::min(minimumHealth, actor.GetCurrentHealth());
+-        std::cout << "warden_attempt_failed=1\n";
++        std::cerr << "warden_attempt_failed=1\n";
+         report();
+         throw;
+     }
+     report();
+-    std::cout << "warden_kills=1\n";
++    std::cerr << "warden_kills=1\n";
+ }
+ 
