@@ -85,6 +85,10 @@ def check_log(log, status, route, target_tonics=32):
         before, meat, after, meat_after = map(int, match.groups())
         if before < target_tonics or before < metrics[PREP[2]]:
             raise ValueError(f'{route}: inconsistent starting supplies')
+        # The pinned Warden fight grants no healing items; each food action consumes one.
+        if (after > before or meat_after > meat or
+                (before - after) + (meat - meat_after) != metrics['warden_food_used']):
+            raise ValueError(f'{route}: inconsistent healing consumption')
         supplies = dict(tonics_before=before, meat_before=meat,
                         tonics_after=after, meat_after=meat_after)
     return dict(stages=stages, metrics=metrics, reward_contact=contact, supplies=supplies,

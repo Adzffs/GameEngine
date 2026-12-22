@@ -41,7 +41,7 @@ for i, stage in enumerate(c.STAGES):
         print('continuous_warden_sales=1 continuous_warden_prep_ticks=10 continuous_warden_tonics_purchased=1')
     if i == 9:
         for k, v in zip(c.FIGHT, [10, 30, 100, 12, 2, 1]): print(f'{{k}}={{v}}')
-        if {supplies!r}: print(f'continuous_warden_supplies=tonics_before:{{{target!r} or 32}} meat_before:3 tonics_after:1 meat_after:2')
+        if {supplies!r}: print(f'continuous_warden_supplies=tonics_before:{{{target!r} or 32}} meat_before:3 tonics_after:{{({target!r} or 32) - 1}} meat_after:2')
     if i == 10: print('continuous_heart_reward_contact=' + ('Mara' if route == 'Torren' else 'Brann'))
     print(f'{{stage}}_ticks={{100+i*10}} world={{97+i*10}} hp=50 coins=5 free=18')
 print('post_clock_warden_reload_pass=1')

@@ -48,6 +48,28 @@ class SupplyTests(unittest.TestCase):
             for attempt in (1, 2):
                 (root / f'Nessa-{attempt}.log').write_text(fixture('Nessa'), encoding='utf-8')
             self.assertTrue(c.check_directory(root, 24)['log_checks_passed'])
-            (root / 'Nessa-2.log').write_text(fixture('Nessa', MARKER.replace('tonics_after:23', 'tonics_after:24')), encoding='utf-8')
+            (root / 'Nessa-2.log').write_text(fixture('Nessa', MARKER.replace('tonics_after:23 meat_after:2', 'tonics_after:24 meat_after:1')), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'repeated records differ'):
                 c.check_directory(root, 24)
+
+    def test_uniformly_inconsistent_inventory(self):
+        # Matching repeated logs alone cannot establish conservation.
+        for after, meat_after in ((25, 2), (25, 0), (21, 4), (22, 2), (24, 2)):
+            with self.subTest(after=after, meat_after=meat_after), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                marker = MARKER.replace('tonics_after:23 meat_after:2',
+                                        f'tonics_after:{after} meat_after:{meat_after}')
+                for route in ('Torren', 'Nessa'):
+                    for attempt in (1, 2):
+                        (root / f'{route}-{attempt}.log').write_text(fixture(route, marker), encoding='utf-8')
+                        (root / f'{route}-{attempt}.exit').write_text('0', encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'inconsistent healing consumption'):
+                    c.check_directory(root, 24)
+
+    def test_valid_consumption_boundaries(self):
+        for after, meat_after, used in ((24, 3, 0), (22, 3, 2), (24, 1, 2), (0, 0, 27)):
+            with self.subTest(after=after, meat_after=meat_after, used=used):
+                marker = MARKER.replace('tonics_after:23 meat_after:2',
+                                        f'tonics_after:{after} meat_after:{meat_after}')
+                log = fixture('Torren', marker).replace('warden_food_used=2', f'warden_food_used={used}')
+                self.assertEqual(c.check_log(log, '0', 'Torren', 24)['supplies']['tonics_after'], after)
