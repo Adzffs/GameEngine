@@ -102,6 +102,19 @@ The [corrected #74 receipt](https://github.com/Adzffs/GameEngine/pull/74#issueco
 
 Isolated Linux tests of the new helper passed 4/4 in each of normal and optimized Python: successful publication, existing file preservation, dangling link preservation, and simultaneous two-writer contention with exactly one winner. Two new transaction methods inject a competitor after successful archive verification and reject a pre-existing dangling output link before dependency scanning. Full transaction suite and native Windows behaviour remain unverified here (Git checkout DNS failure). Run the transaction suite described above, then build/extract on Windows and verify save/recovery; do not close REL-002, QA-002 or #52 on this evidence. #74, #79, #80 and proposed #51 lore remain separate; no production gameplay or CI change.
 
+**22 December — exact-source packaging regression replay (#78).** The full two focused test modules now pass with exact Git blob copies from [the exclusive-publication candidate](https://github.com/Adzffs/GameEngine/commit/e82cc3e3217b4be7b0ef047994a57a5d29d353d0), not transcribed subsets or a replacement guide. Linux x86_64, Python 3.13.5. Git clone/ls-remote remains unavailable (DNS), so reconstructed only these four UTF-8 files and checked each with `git hash-object` against the GitHub blob SHA before execution:
+
+| Path | Git blob SHA |
+|---|---|
+| tools/package_character_playtest.py | `e361d86488db89ccd149ccc827c2f8f17d92c584` |
+| tools/playtest_archive.py | `8cc489a72a2f30943a736da09d6a81c2c81173da` |
+| tests/test_playtest_package_transaction.py | `07f1d7ec765ea232987f8a299bd2115c912285ba` |
+| tests/test_playtest_archive.py | `1a4e8bdd50a8c594bc9c58b0c547003077938b04` |
+
+In that four-file scratch directory, `python -B -m unittest discover -s tests -p 'test_playtest*.py' -v` passed 19/19 (0.126 s), and the same command with `python -OB` passed 19/19 (0.121 s). No skips. Both runs comprise 12 transaction and seven archive methods. This independently exercises the formerly pending empty/zero-byte/nested licence cases, post-verification competitor preservation and dangling-link refusal through the actual package function; it also rechecks the exact archive verifier, including multi-chunk comparison. The tests themselves mock the dependency listing and expected manifest inventory, using synthetic files; this is not an actual game package or a complete repository run. The POSIX publication branch was exercised, not the Windows rename branch.
+
+**Decision and handoff:** leave the package implementation unchanged after the focused green replay. Keep #74's native Linux receipt at its existing pin. Before REL-002 acceptance, run the two focused modules in the complete #78 checkout, then the actual UCRT64 build/package with its real assets, DLLs and notices. Record the archive SHA-256, clean extraction and startup (without relying on the build machine's PATH), each of the three included CMD launchers, saved appearance and progress after normal relaunch, separate-slot recovery and unchanged source/developer save bytes. Use disposable saves and keep the original package and backups; no real player data in public evidence. Preserve any failed logs rather than treating the Linux fixture as Windows acceptance. QA-001/002 and REL-002/#52 remain open; no roadmap status, production code, CI, release or proposed lore changes. #80 still has no native shield-arm result in its PR body or discussion as of this review.
+
 ## 6. Publish a traceable result
 
 After the candidate meets its chosen gates, publish through the authorised project workflow and record the exact tag/commit and artifact identifiers. Release notes should explain concrete player/developer changes, compatibility implications, important fixes, known issues and upgrade instructions. Separate documentation-only changes from implemented gameplay/tool features.
