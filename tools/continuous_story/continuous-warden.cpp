@@ -79,8 +79,15 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
     std::cerr << "continuous_warden_sales=" << sales
         << " continuous_warden_prep_ticks=" << run.ticks - prepStart
         << " continuous_warden_tonics_purchased=" << needed << std::endl;
+    const int tonicsBeforeFight = Amount(p, ItemType::HEALING_TONIC);
+    const int meatBeforeFight = Amount(p, ItemType::COOKED_MEAT);
     mark("warden_prepared");
     FightWarden(run);
+    // Snapshot before the separate quest reward, without spending a tick.
+    std::cerr << "continuous_warden_supplies=tonics_before:" << tonicsBeforeFight
+        << " meat_before:" << meatBeforeFight
+        << " tonics_after:" << Amount(p, ItemType::HEALING_TONIC)
+        << " meat_after:" << Amount(p, ItemType::COOKED_MEAT) << std::endl;
     mark("warden_defeated");
 
     // One reward contact per fresh journey; the disconnected probe covers
