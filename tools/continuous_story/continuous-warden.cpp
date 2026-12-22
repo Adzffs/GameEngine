@@ -39,6 +39,59 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
     int sales = 0;
     if (Amount(p, ItemType::COINS) < budget)
     {
+#ifdef EMBERVALE_WARDEN_SHIELD_FUNDING
+        // Gather ordinary logs, then sell only newly crafted surplus shields.
+        // Preserve the equipped shield and all pre-existing bag materials.
+        run.Equip(ItemType::BRONZE_AXE);
+        const std::array<ItemType, 9> shieldGrid{
+            ItemType::WOODEN_PLANKS, ItemType::NONE, ItemType::WOODEN_PLANKS,
+            ItemType::WOODEN_PLANKS, ItemType::WOODEN_PLANKS, ItemType::WOODEN_PLANKS,
+            ItemType::NONE, ItemType::WOODEN_PLANKS, ItemType::NONE};
+        std::array<ItemType, 9> plankGrid{};
+        plankGrid[4] = ItemType::LOG;
+        while (Amount(p, ItemType::COINS) < budget)
+        {
+            Need(sales < 64, "continuous Warden shield funding exceeded trip bound");
+            const int coins = Amount(p, ItemType::COINS);
+            const int logs = Amount(p, ItemType::LOG);
+            const int planks = Amount(p, ItemType::WOODEN_PLANKS);
+            const int shields = Amount(p, ItemType::WOODEN_SHIELD);
+            const auto &slots = p.GetInventory().GetSlots();
+            const int free = static_cast<int>(std::count_if(slots.begin(), slots.end(),
+                [](const auto &slot){ return slot.IsEmpty(); }));
+            const int shortfall = budget - coins;
+            const int pairs = std::min({4, std::max(0, free - 1) / 3, (shortfall + 23) / 24});
+            Need(pairs > 0, "no earned capacity for Warden shield funding");
+            const int start = run.ticks;
+            run.Gather(ResourceType::NORMAL_TREE, ItemType::LOG, logs + 3 * pairs);
+            Need(Amount(p, ItemType::LOG) == logs + 3 * pairs, "shield funding log delta mismatch");
+            const int gathered = run.ticks;
+            run.OpenStation(Table(world));
+            for (int i = 0; i < 3 * pairs; ++i) run.Craft(plankGrid);
+            Need(Amount(p, ItemType::LOG) == logs &&
+                Amount(p, ItemType::WOODEN_PLANKS) == planks + 12 * pairs,
+                "shield funding plank delta mismatch");
+            for (int i = 0; i < 2 * pairs; ++i) run.Craft(shieldGrid);
+            run.Submit(CloseStationCommand{id});
+            Need(Amount(p, ItemType::WOODEN_PLANKS) == planks &&
+                Amount(p, ItemType::WOODEN_SHIELD) == shields + 2 * pairs &&
+                p.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD),
+                "shield funding craft delta mismatch");
+            const int crafted = run.ticks;
+            const auto shop = run.OpenShop(mara);
+            Need(Amount(p, ItemType::COINS) == coins, "unexpected coins before shield sale");
+            run.Submit(ShopSellCommand{id, shop, ItemType::WOODEN_SHIELD, 2 * pairs});
+            Need(Amount(p, ItemType::COINS) == coins + 24 * pairs &&
+                Amount(p, ItemType::WOODEN_SHIELD) == shields &&
+                p.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD),
+                "shield funding sale mismatch");
+            run.Submit(ShopCloseCommand{id, shop});
+            ++sales;
+            std::cerr << "shield_funding_batch=" << sales << " pairs=" << pairs
+                << " gather_ticks=" << gathered - start << " craft_ticks=" << crafted - gathered
+                << " sale_ticks=" << run.ticks - crafted << std::endl;
+        }
+#else
         run.Equip(ItemType::BRONZE_PICKAXE);
         while (Amount(p, ItemType::COINS) < budget)
         {
@@ -59,6 +112,7 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
             run.Submit(ShopCloseCommand{id, shop});
             ++sales;
         }
+#endif
     }
     if (needed > 0)
     {
@@ -75,6 +129,9 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
     Need(p.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD), "Warden shield missing");
     run.Submit(SetCombatStyleCommand{id, CombatStyle::AGGRESSIVE});
     Need(p.GetCombatStyle() == CombatStyle::AGGRESSIVE, "Warden style did not apply");
+#ifdef EMBERVALE_WARDEN_SHIELD_FUNDING
+    std::cerr << "continuous_warden_funding=shields" << std::endl;
+#endif
     std::cerr << "continuous_warden_target_tonics=" << targetTonics << '\n';
     std::cerr << "continuous_warden_sales=" << sales
         << " continuous_warden_prep_ticks=" << run.ticks - prepStart
