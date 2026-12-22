@@ -1,0 +1,94 @@
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+TOOL = Path(__file__).resolve().parents[1] / 'tools/continuous_story'
+sys.path.insert(0, str(TOOL))
+import run_warden_arm as runner
+
+
+@unittest.skipUnless(os.name == 'posix', 'Linux diagnostic runner')
+class WardenArmTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix='warden test ')
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.world = self.root / 'world.json'
+        self.world.write_text('{}', encoding='utf-8')
+        self.binary = self.root / 'fake replay'
+        self.evidence = self.root / 'evidence'
+
+    def fake(self, target=24, fail_route=False, delay=False):
+        self.binary.write_text(f'#!{sys.executable}\n' + f'''
+import os, sys, time
+from pathlib import Path
+sys.path.insert(0, {str(TOOL)!r})
+import check_warden_receipt as c
+route = 'Nessa' if os.environ.get('EMBERVALE_NESSA') == '1' else 'Torren'
+assert sys.argv[1:] == ['--replay-starter-short-journey', '--world', {str(self.world)!r}]
+assert Path.cwd().name.startswith(route + '-')
+print('continuous_route=' + route, flush=True)
+if {delay!r}: time.sleep(10)
+for i, stage in enumerate(c.STAGES):
+    if i == 8:
+        if {target!r} is not None: print('continuous_warden_target_tonics=' + str({target!r}))
+        print('continuous_warden_sales=1 continuous_warden_prep_ticks=10 continuous_warden_tonics_purchased=1')
+    if i == 9:
+        for k, v in zip(c.FIGHT, [10, 30, 100, 12, 2, 1]): print(f'{{k}}={{v}}')
+    if i == 10: print('continuous_heart_reward_contact=' + ('Mara' if route == 'Torren' else 'Brann'))
+    print(f'{{stage}}_ticks={{100+i*10}} world={{97+i*10}} hp=50 coins=5 free=18')
+print('post_clock_warden_reload_pass=1')
+if {fail_route!r} and route == 'Nessa': sys.exit(3)
+''', encoding='utf-8')
+        self.binary.chmod(0o700)
+
+    def run_arm(self, target=24, timeout=5):
+        return runner.run_arm(self.binary, self.world, self.evidence, target, timeout)
+
+    def test_success_and_no_overwrite(self):
+        self.fake()
+        with patch.dict(os.environ, {'EMBERVALE_NESSA': '1'}):
+            self.assertTrue(self.run_arm()['log_checks_passed'])
+        manifest = json.loads((self.evidence / 'inputs.json').read_text())
+        self.assertEqual(manifest['sha256'][str(self.binary)], runner.digest(self.binary))
+        self.assertEqual(len(list(self.evidence.glob('*.exit'))), 4)
+        saved = (self.evidence / 'warden-receipt.json').read_bytes()
+        with self.assertRaises(FileExistsError):
+            self.run_arm()
+        self.assertEqual((self.evidence / 'warden-receipt.json').read_bytes(), saved)
+
+    def test_wrong_or_historical_target(self):
+        self.fake(target=28)
+        with self.assertRaises(ValueError):
+            self.run_arm()
+        self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+        self.evidence = self.root / 'historical'
+        self.fake(target=None)
+        with self.assertRaisesRegex(ValueError, 'explicit target'):
+            self.run_arm(target=32)
+        self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+
+    def test_failure_keeps_all_four_attempts(self):
+        self.fake(fail_route=True)
+        with self.assertRaises(ValueError):
+            self.run_arm()
+        self.assertEqual(sorted(p.read_text().strip() for p in self.evidence.glob('*.exit')), ['0', '0', '3', '3'])
+        self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+
+    def test_timeout_preserves_partial_output(self):
+        self.fake(delay=True)
+        with self.assertRaises(ValueError):
+            self.run_arm(timeout=1)
+        for log in self.evidence.glob('*.log'):
+            self.assertIn('runner_timeout=1', log.read_text())
+            self.assertIn('continuous_route=', log.read_text())
+        self.assertEqual([p.read_text().strip() for p in self.evidence.glob('*.exit')], ['124'] * 4)
+        self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
