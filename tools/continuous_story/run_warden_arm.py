@@ -55,6 +55,8 @@ def run_arm(binary, world, root, target, timeout):
     receipt = check_directory(root, target)
     if not all(record['tonic_target_explicit'] for record in receipt['routes'].values()):
         raise ValueError('new arms require explicit target markers, including control')
+    if any(record['supplies'] is None for record in receipt['routes'].values()):
+        raise ValueError('new arms require supply inventory evidence for both routes')
     (root / 'warden-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
     return receipt
 
