@@ -22,7 +22,7 @@ class WardenArmTests(unittest.TestCase):
         self.binary = self.root / 'fake replay'
         self.evidence = self.root / 'evidence'
 
-    def fake(self, target=24, fail_route=False, delay=False):
+    def fake(self, target=24, fail_route=False, delay=False, supplies=True, mutate_world=False):
         self.binary.write_text(f'#!{sys.executable}\n' + f'''
 import os, sys, time
 from pathlib import Path
@@ -33,12 +33,14 @@ assert sys.argv[1:] == ['--replay-starter-short-journey', '--world', {str(self.w
 assert Path.cwd().name.startswith(route + '-')
 print('continuous_route=' + route, flush=True)
 if {delay!r}: time.sleep(10)
+if {mutate_world!r}: Path(sys.argv[-1]).write_text('changed', encoding='utf-8')
 for i, stage in enumerate(c.STAGES):
     if i == 8:
         if {target!r} is not None: print('continuous_warden_target_tonics=' + str({target!r}))
         print('continuous_warden_sales=1 continuous_warden_prep_ticks=10 continuous_warden_tonics_purchased=1')
     if i == 9:
         for k, v in zip(c.FIGHT, [10, 30, 100, 12, 2, 1]): print(f'{{k}}={{v}}')
+        if {supplies!r}: print(f'continuous_warden_supplies=tonics_before:{{{target!r} or 32}} meat_before:3 tonics_after:1 meat_after:2')
     if i == 10: print('continuous_heart_reward_contact=' + ('Mara' if route == 'Torren' else 'Brann'))
     print(f'{{stage}}_ticks={{100+i*10}} world={{97+i*10}} hp=50 coins=5 free=18')
 print('post_clock_warden_reload_pass=1')
@@ -77,6 +79,31 @@ if {fail_route!r} and route == 'Nessa': sys.exit(3)
         with self.assertRaises(ValueError):
             self.run_arm()
         self.assertEqual(sorted(p.read_text().strip() for p in self.evidence.glob('*.exit')), ['0', '0', '3', '3'])
+        self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+
+    def test_new_arm_requires_inventory_evidence(self):
+        self.fake(supplies=False)
+        with self.assertRaisesRegex(ValueError, 'supply inventory'):
+            self.run_arm()
+        self.assertEqual(len(list(self.evidence.glob('*.exit'))), 4)
+        self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+
+    def test_world_mutation_rejects_successful_logs(self):
+        self.fake(mutate_world=True)
+        with self.assertRaisesRegex(ValueError, 'changed during arm'):
+            self.run_arm()
+        self.assertEqual([p.read_text().strip() for p in self.evidence.glob('*.exit')], ['0'] * 4)
+        self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+
+    def test_launch_failure_preserves_all_attempts(self):
+        self.fake()
+        self.binary.chmod(0o600)
+        with self.assertRaises(ValueError):
+            self.run_arm()
+        self.assertEqual([p.read_text().strip() for p in self.evidence.glob('*.exit')], ['127'] * 4)
+        self.assertEqual(len(list(self.evidence.glob('*.log'))), 4)
+        for log in self.evidence.glob('*.log'):
+            self.assertIn('runner_launch_error=', log.read_text())
         self.assertFalse((self.evidence / 'warden-receipt.json').exists())
 
     def test_timeout_preserves_partial_output(self):
