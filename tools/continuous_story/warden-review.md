@@ -87,3 +87,25 @@ The marker `continuous_warden_target_tonics` precedes preparation metrics. The r
 Local isolated checks: 4/4 new policy unittest methods passed in each of normal and optimized Python (including all 33 bounded targets, over-purchase rejection, mismatched/duplicate/misplaced markers, and mixed-policy CLI rejection). Exact tested checker blob 6b5d5b0fc38fa9a73a0ba3d63e70c5027f623559; exact test blob 301117123076dc1046e06689288c32fdd08fc0aa. Isolated C++20 smoke harness emitted default 32 and explicit 0/24/28/32; -1/33 failed compilation. Full C++ wrapper, historical test suite and actual experiment remain unexecuted in this worker (fresh git ls-remote failed DNS).
 
 Coordination: master 756d207d, consolidated base 64780c14, prior #79 head 91937377, both roadmap/backlog versions, 26 open PR summaries and both issues reviewed. #74 full Linux receipt stays pinned; #78 owns Windows packaging; #77 matched Nessa budget concluded no trip savings; #51 proposed lore untouched. No production gameplay, map, canon, CI or release change. GAME-004/005/007 and QA-002 remain in progress; REL-002 and human/Windows gates remain open. Next: tagged control and lower-budget runs on native Linux, preserve negative results and use measured outcomes before balance changes.
+
+
+## 22 December — isolated supply-arm runner
+
+GAME-004/005/007 and QA-002: reduce manual evidence handling before changing balance. Compile the tagged control and experimental executables as documented above, with the exact pins and separate build commands. Instead of the manual four-attempt loop, invoke the new optional runner once per prebuilt arm, using a new directory (parent must already exist):
+
+```sh
+python3 "$TOOL/run_warden_arm.py" "$WORK/continuous" \
+  "$SOURCE/content/worlds/river-crossing.blockout.json" "$WORK/evidence-32" \
+  --target-tonics 32
+```
+
+Use the separately compiled 28 and 24 executables and distinct new evidence directories for those arms; compare only after the corrected 32 control passes. The runner does not compile or select a build, and does not replace the source/tree/blob checks above. It captures the exact invocation and SHA-256 of the executable and world file before execution, checks those files again at the end, explicitly sets or removes EMBERVALE_NESSA, and uses a separate working directory for each of the four fresh child processes. Each attempt retains merged stdout/stderr and an exit file, even when another attempt fails. The default cap is 600 seconds per process (bounded override 1–600); timeout is recorded as 124, launch failure as 127. Existing evidence directories are refused, not cleared. Only four consistent, successful, explicitly tagged logs can create warden-receipt.json. Historical untagged control records remain accepted by the standalone checker but not by this new runner. A successful receipt is a local consistency check, not a provenance attestation, process-tree sandbox, Windows acceptance or human pacing result. Preserve the exact compile command, source pins and complete evidence separately; hashes cannot establish build provenance or detect every transient file change. If a process or worker is externally interrupted, retain the partial directory without treating it as a complete arm.
+
+Independent local Linux verification: exact checker blob 6b5d5b0fc38fa9a73a0ba3d63e70c5027f623559 reconstructed; four synthetic subprocess test methods passed in normal Python and four passed in optimized Python. Covered fresh directories, paths with spaces, route environment isolation, executable hash, refusal to overwrite, wrong target and untagged control, nonzero exit with all four attempts retained, and actual child timeout with partial output. Published runner blob 53c66a61c44d2bc90557974798a7afa48477c7b1 and test blob a153757caa0821666c143e3c9ff1a46b786825ed match the local tested files exactly. The new tests target POSIX and skip Windows; native game execution, full repository suite, and untested error branches (e.g. input mutation and launch failure) are not claimed as verified.
+
+```sh
+python -B -m unittest discover -s tests -p 'test_warden_arm.py' -v
+python -B -O -m unittest discover -s tests -p 'test_warden_arm.py' -v
+```
+
+Coordination: default master 756d207d, consolidated base 64780c14, prior #79 head 824488c9; master and consolidated roadmaps/backlogs, 26 open PR summaries, both open issues, #74/#77/#78/#79 recent evidence and #51 proposed worldbuilding reviewed. #74 retains its contributor Linux acceptance pin; #77 did not improve matched-budget Fangs preparation; #78 owns Windows packaging. #79 was mergeable at initial review. No production, map, canon, CI, spending or release changes. Native Git checkout again failed DNS. GAME-004/005/007 and QA-002 remain in progress; REL-002 remains planned. Next: build and execute the tagged control, then lower-budget arms, compare measured costs and remaining supplies before tuning; Windows extraction/recovery is still first release gate.
