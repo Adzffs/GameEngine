@@ -33,6 +33,17 @@ class WardenReceiptTests(unittest.TestCase):
             self.assertEqual(len(result['stages']), 11)
             self.assertEqual(result['metrics']['warden_kills'], 1)
 
+    def test_funding_policy_isolation(self):
+        base = fixture('Torren')
+        tagged = base.replace('continuous_warden_sales=', 'continuous_warden_funding=shields\ncontinuous_warden_sales=')
+        checker.check_log(base, '0', 'Torren')
+        checker.check_log(tagged, '0', 'Torren', funding='shields')
+        for log, policy in ((base, 'shields'), (tagged, 'copper'),
+                            (tagged.replace('=shields', '=unknown'), 'shields'),
+                            (tagged.replace('=shields', '=shields\ncontinuous_warden_funding=shields'), 'shields')):
+            with self.subTest(policy=policy, log=log), self.assertRaises(ValueError):
+                checker.check_log(log, '0', 'Torren', funding=policy)
+
     def test_reject_invalid_records(self):
         base = fixture('Torren')
         for old, new in (('warden_kills=1', 'warden_kills=0'),
