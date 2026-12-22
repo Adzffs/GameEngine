@@ -338,19 +338,38 @@ void ContentValidator::AppendQuestDefinitionValidation(
     if (!QuestDefinitionDatabase::IsValidDefinition(definition))
         report.AddError("QuestDefinition", contentID,
             "quest definition fields are invalid");
-    const NpcDefinition *giver =
-        NpcDefinitionDatabase::TryGet(definition.giver.npcType);
-    const DialogueDefinition *dialogue =
-        DialogueDefinitionDatabase::TryGet(definition.giver.dialogueId);
-    if (giver == nullptr || giver->kind != NpcKind::FRIENDLY)
+    const auto isTalkable = [](const NpcDefinition *npc)
+    {
+        return npc != nullptr && npc->kind == NpcKind::FRIENDLY &&
+            std::find(npc->interactions.begin(), npc->interactions.end(),
+                NpcInteractionType::TALK) != npc->interactions.end() &&
+            DialogueDefinitionDatabase::TryGet(npc->dialogueId) != nullptr;
+    };
+    const auto validateRecipient = [&](NpcType type, DialogueId dialogueId,
+        DialogueNodeId nodeId, const std::string &role)
+    {
+        const NpcDefinition *npc = NpcDefinitionDatabase::TryGet(type);
+        if (!isTalkable(npc))
+            report.AddError("QuestDefinition", contentID,
+                role + " must be a known friendly NPC with dialogue");
+        if (npc != nullptr && npc->dialogueId != dialogueId)
+            report.AddError("QuestDefinition", contentID,
+                role + " dialogue must match the NPC's registered dialogue");
+        if (DialogueDefinitionDatabase::TryGet(dialogueId) == nullptr ||
+            DialogueDefinitionDatabase::TryGetNode(dialogueId, nodeId) == nullptr)
+            report.AddError("QuestDefinition", contentID,
+                role + " dialogue node must resolve");
+    };
+    validateRecipient(definition.giver.npcType, definition.giver.dialogueId,
+        definition.giver.interactionNodeId, "quest giver");
+    const auto &alternate = definition.alternateCompletion;
+    if (alternate.npcType != NpcType::NONE)
+        validateRecipient(alternate.npcType, alternate.dialogueId,
+            alternate.interactionNodeId, "alternate quest recipient");
+    if (definition.objectiveType == QuestObjectiveType::TALK_TO_CHARACTER &&
+        !isTalkable(NpcDefinitionDatabase::TryGet(definition.objectiveNpc)))
         report.AddError("QuestDefinition", contentID,
-            "quest giver must be a known friendly NPC");
-    if (dialogue == nullptr ||
-        DialogueDefinitionDatabase::TryGetNode(
-            definition.giver.dialogueId,
-            definition.giver.interactionNodeId) == nullptr)
-        report.AddError("QuestDefinition", contentID,
-            "quest giver dialogue node must resolve");
+            "talk objective must target a known friendly NPC with dialogue");
 }
 
 ContentValidationReport ContentValidator::ValidateItemDefinition(

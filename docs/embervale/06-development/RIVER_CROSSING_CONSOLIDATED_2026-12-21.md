@@ -34,3 +34,11 @@ Use a separate clean checkout of the consolidated branch for review tooling. Kee
 | P1 | Human usability, sound device, presentation and environmental polish evidence |
 
 The combined review snapshot is not an integration approval for older runtime PRs, not a replacement for the separate #51 worldbuilding review and not a release candidate approval. No roadmap status or release gate is closed.
+
+## 22 December follow-up: quest dialogue reference integrity
+
+Scope: #52 / GAME-007, QA-002 and the future STUDIO-071 authoring contract. Child of the integrated package candidate `a5f297d0751d503e7dda5f58c3bab3384737661a`; no game catalogue, narrative, rewards, balance, map, saves, CI or Burger #51 lore changes.
+
+Source review found a cross-reference gap in `ContentValidator::AppendQuestDefinitionValidation`: the primary recipient could reference a different NPC's valid dialogue; alternate reward recipients did not receive equivalent dialogue-node/ownership validation; TALK_TO_CHARACTER could target a monster. Such authored definitions can pass field validation but cannot be completed through the expected NPC interaction. Validate both recipient contexts against the registered friendly TALK interaction and dialogue, and require a talkable friendly objective target. Preserve the existing field-validation layer and combat objective behavior.
+
+The six registered quests are unchanged. Extend the existing QuestDefinitionTests executable with eight positive/negative cases. An isolated GCC C++20 probe using the exact replacement method with mocked catalogues and field validation passed 10 scenarios with strict warnings and fatal UBSan (including non-talkable friendly NPCs). This does not execute the production catalogue, game, new integrated test cases or the full repository. Fresh native Git checkout failed DNS. Run QuestDefinitionTests, QuestDialogueIntegrationTests, QuestWorldIntegrationTests and the full pinned acceptance before integrating the child; retain older Linux receipts on their original commits. No roadmap status or gate is closed.
