@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -29,8 +30,8 @@ from pathlib import Path
 sys.path.insert(0, {str(TOOL)!r})
 import check_warden_receipt as c
 route = 'Nessa' if os.environ.get('EMBERVALE_NESSA') == '1' else 'Torren'
-assert sys.argv[1:] == ['--replay-starter-short-journey', '--world', {str(self.world)!r}]
-assert Path.cwd().name.startswith(route + '-')
+if sys.argv[1:] != ['--replay-starter-short-journey', '--world', {str(self.world)!r}]: sys.exit(91)
+if not Path.cwd().name.startswith(route + '-'): sys.exit(92)
 print('continuous_route=' + route, flush=True)
 if {delay!r}: time.sleep(10)
 if {mutate_world!r}: Path(sys.argv[-1]).write_text('changed', encoding='utf-8')
@@ -106,14 +107,31 @@ if {fail_route!r} and route == 'Nessa': sys.exit(3)
             self.assertIn('runner_launch_error=', log.read_text())
         self.assertFalse((self.evidence / 'warden-receipt.json').exists())
 
-    def test_timeout_preserves_partial_output(self):
+    def test_real_timeout_keeps_all_attempts(self):
         self.fake(delay=True)
         with self.assertRaises(ValueError):
             self.run_arm(timeout=1)
+        self.assertEqual(len(list(self.evidence.glob('*.log'))), 4)
         for log in self.evidence.glob('*.log'):
             self.assertIn('runner_timeout=1', log.read_text())
-            self.assertIn('continuous_route=', log.read_text())
         self.assertEqual([p.read_text().strip() for p in self.evidence.glob('*.exit')], ['124'] * 4)
+        self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+
+    def test_timeout_preserves_partial_output(self):
+        self.fake()
+
+        def timed_out(command, *, cwd, stdout, timeout, **kwargs):
+            stdout.write(f'partial {cwd.name}\n'.encode('utf-8'))
+            raise subprocess.TimeoutExpired(command, timeout)
+
+        with patch.object(runner.subprocess, 'run', side_effect=timed_out) as run:
+            with self.assertRaises(ValueError):
+                self.run_arm(timeout=1)
+        self.assertEqual(run.call_count, 4)
+        for name in ('Torren-1', 'Nessa-1', 'Torren-2', 'Nessa-2'):
+            self.assertEqual((self.evidence / f'{name}.log').read_text(),
+                             f'partial {name}\n\nrunner_timeout=1\n')
+            self.assertEqual((self.evidence / f'{name}.exit').read_text(), '124\n')
         self.assertFalse((self.evidence / 'warden-receipt.json').exists())
 
 
