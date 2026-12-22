@@ -18,6 +18,31 @@ The [11 December follow-up](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) 
 
 This ledger is the factual boundary for the documentation pack. A roadmap can describe ambitious future work while this file remains conservative about what exists and what was verified.
 
+## 22 December 2026 — River Crossing review evidence and remaining acceptance
+
+This is a cross-branch evidence index, not a new test receipt or a release decision. Default branch remains `756d207d2715360289841c0b59c1b92e35f62670`. The following results are contributor reports inspected on 22 December; the exact tested source is not interchangeable with a newer PR head.
+
+| Work | Tested source and evidence | Boundary / next check |
+|---|---|---|
+| Consolidated Linux review (#74) | `64780c14a442e08aa33d1a8cc96eec7b65eb8da9`, tree `62638d2177827cb30a6e2f0a7be0a3288839a3d4`: [native receipt](https://github.com/Adzffs/GameEngine/pull/74#issuecomment-7916836162), 142/142 CTest, 57 required names, 181/181 Python, documentation 163 Markdown files / 2,502 links / 102 tasks. | Dummy SDL, Linux only. Keep the [earlier failed receipt](https://github.com/Adzffs/GameEngine/pull/74#issuecomment-7907157576) at its own pin; do not transfer the pass to descendants. |
+| Packaging safety (#78) | [Focused exact-source replay](https://github.com/Adzffs/GameEngine/pull/78#issuecomment-7961858474) against `e82cc3e3217b4be7b0ef047994a57a5d29d353d0`: 19/19 normal and 19/19 optimized Python tests, synthetic build files, mocked manifest and dependency discovery. | Actual Windows DLL resolution, no-replace publication, extraction, both launchers and isolated slot recovery remain required. |
+| Continuous Warden supply study (#79) | [Native report](https://github.com/Adzffs/GameEngine/pull/79#issuecomment-7944150223): historical runtime `d4072b822878dde4d821a2cd5544a793324289b9`, tooling `51345673f846bcbaf196c2672bd49ce48432afa1`, twelve successful deterministic attempts and reloads across 32/28/24 tonics. | Not the consolidated runtime, not a human playtest, and not evidence for alternate combat styles, full-bag loot, or a safe production supply budget. Recheck retained logs against the subsequently hardened inventory checker. |
+| Matched shield funding (#80) | [Draft comparison](https://github.com/Adzffs/GameEngine/pull/80), inspected head `f42d28edcac73c573f3c34c94a814375b8e7bbbf`: source and synthetic tests only; no native shield result found. | Compare both 28-tonic arms on the same historical runtime, with two attempts per route and complete evidence. No production price or recipe change. |
+| Proposed lore (#51) | [Worldbuilding proposal](https://github.com/Adzffs/GameEngine/pull/51), separate from the playable map. | Not approved canon. Leave runtime geography and lore unchanged. |
+
+### Pacing decision boundary
+
+The reported copper-funded 28-tonic control took 10,400 / 10,691 total ticks (Torren / Nessa), of which 6,352 / 6,118 were preparation. At 0.6 seconds per tick the 60-minute upper design target is 6,000 ticks. Holding other phases constant leaves 1,952 / 1,427 preparation ticks respectively; this requires about 69% / 77% less preparation than the control. These are diagnostic budgets, not measured player times or a prediction that crafting achieves them. The 24-tonic arm still takes 94.86 / 97.82 nominal minutes and leaves only one / two tonics and no meat. Do not lower healing further solely to satisfy the clock. Compare funding throughput before deciding whether to tune the economy or make Warden a later optional milestone.
+
+### Roadmap order and ownership
+
+- Order 1: REL-002 remains planned; QA-002 remains in progress. Verify a clean Windows package and recovery on a pinned candidate using the [release process](../06-development/RELEASE_PROCESS.md).
+- Order 2: GAME-004/005/007 remain in progress. Native matched funding evidence is the next actionable experiment; preserve distinct source pins and receipts.
+- Orders 3–4: QA-003, GAME-002, ART-002/004 and QA-005 still require the [observed journey and hardware checks](../06-development/playtest-research-2026-12-10/validation.md). Do not equate a scripted route with uncoached acceptance.
+- [Issues #52](https://github.com/Adzffs/GameEngine/issues/52) and [#53](https://github.com/Adzffs/GameEngine/issues/53) stay open. Avoid new sibling tooling until existing evidence is obtained; no release, CI or production changes.
+
+Coordination: reviewed the latest default branch, consolidated roadmap/backlog and release gates, 27 open PR summaries, both outstanding issues and the current #51/#74/#78/#79/#80 evidence. Native Git access failed DNS again; no new local build or test run. This ledger update preserves the previously accepted source pin and does not assert a pass for the documentation successor.
+
 ## 1. Status vocabulary
 
 | Status | Meaning | Evidence required to use it |
