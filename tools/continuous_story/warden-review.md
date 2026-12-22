@@ -174,3 +174,19 @@ Compare preparation ticks, visits, total journey, gathering/crafting XP, remaini
 Isolated Linux C++20 batch arithmetic probe (-Wall -Wextra -Werror -fsanitize=undefined): 18,560 cases (free slots 0..28, shortfall 1..640) passed capacity, overshoot, pair bounds and progress assertions. This tests the exact batch expression, not the World, inventory, station, sale or combat logic. New Python funding-tag regression supplied but not yet executed here. Native git ls-remote failed DNS; no complete compilation, native experiment, full tests or human pacing claimed. Reproduce the new checker regression with `python -B -m unittest discover -s tests -p 'test_warden_receipt.py' -v`.
 
 Coordination: master 756d207d, consolidated #74 64780c14, #79 081dc99d; reviewed both roadmap/backlog versions, 26 open PR summaries, #52/#53 and latest #79 native report; #51 Burger proposal remains untouched. #77 Fangs capacity experiment and #78 Windows packaging remain separate. GAME-004/005/007 and QA-002 remain in progress; REL-002 remains planned. Windows installation/recovery remains first release gate. No master, production balancing, canon, CI, release, spending or deployment changes.
+
+
+## 22 December — matched funding arm runner
+
+The preceding manual shield procedure remains valid; the copper-only runner limitation is superseded on this branch. Build two separate scratch executables at the same historical CORE/TREE/PROBE and tooling pin, both with target 28; only the shield executable uses `-DEMBERVALE_WARDEN_SHIELD_FUNDING`. Run them against the same unchanged world file in separate new evidence directories (parent must exist):
+
+```sh
+python -B "$TOOL/run_warden_arm.py" "$COPPER_BINARY" "$WORLD" "$EVIDENCE/copper-28" --target-tonics 28 --funding copper
+python -B "$TOOL/run_warden_arm.py" "$SHIELD_BINARY" "$WORLD" "$EVIDENCE/shields-28" --target-tonics 28 --funding shields
+```
+
+The runner records the requested funding policy in inputs.json, forwards it to the existing checker, and still requires explicit target tags and complete healing inventories for both routes. Copper remains the default; shield output is never accepted as copper (or vice versa). All four raw logs and exits survive a mismatch; no successful receipt is written. Unknown policies are refused before creating a directory. The executable/world hashes, no-overwrite rule and timeout behavior remain unchanged. This checks consistency, not a cryptographic proof of executable semantics. The per-batch shield phase lines remain observational and require manual review as above; the runner does not establish gathering XP or economic improvement.
+
+Verification: 4/4 focused synthetic methods passed in normal Python and 4/4 under -O, including both policy receipts, three mismatch/mixed-arm cases, invalid policy and CLI forwarding. Subprocess calls were mocked for these new tests. Tested runner blob 03b6b85e1fefe53394a81fc2428d37c2d009e4e9, unchanged checker 5251d5ba667df138402320dc19106b2a1dc1ee96 and test 92a032b398d61d3f4bbcafb31fb679e2c98771a2. Reproduce: `python -B -m unittest discover -s tests -p 'test_warden_funding_arm.py' -v` (repeat with -O). No full suite or native gameplay run; fresh git ls-remote failed DNS in this worker.
+
+Coordination: master 756d207d, #50 aad4cfaa, prior #80 head 91b6135a; reviewed both roadmap/backlog versions and release gates, 27 open PR summaries, two open issues, recent master history and #74/#79/#80 evidence. No new shield native evidence in #80 discussion. #51 proposed lore unchanged; #78 retains Windows packaging work. GAME-004/005/007 and QA-002 remain in progress; REL-002 remains planned. Next: execute the two matched arms, preserve failures, compare preparation and total ticks, healing margin and per-batch evidence before any production balancing. No master, runtime, canon, CI, spending or release changes.
