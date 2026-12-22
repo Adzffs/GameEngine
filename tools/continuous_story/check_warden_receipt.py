@@ -15,6 +15,7 @@ FIGHT = ('warden_fight_phase_ticks', 'warden_damage_taken', 'warden_damage_dealt
 CONTACT = 'continuous_heart_reward_contact'
 RELOAD = 'post_clock_warden_reload_pass'
 TARGET = 'continuous_warden_target_tonics'
+SUPPLY = 'continuous_warden_supplies'
 ORDER = ('continuous_route', *(s + '_ticks' for s in STAGES[:8]), PREP[0],
          'warden_prepared_ticks', *FIGHT, 'warden_defeated_ticks', CONTACT,
          'heart_claimed_ticks', RELOAD)
@@ -30,10 +31,14 @@ def check_log(log, status, route, target_tonics=32):
     for line in log.splitlines():
         if line.lstrip().startswith(FORBIDDEN):
             raise ValueError(f'{route}: failure or obsolete reload marker')
-        if line.lstrip().startswith((*ORDER, *PREP, TARGET)):
+        if line.lstrip().startswith((*ORDER, *PREP, TARGET, SUPPLY)):
             lines.append(line)
     tagged = any(line.lstrip().startswith(TARGET) for line in lines)
     order = ORDER[:9] + (TARGET,) + ORDER[9:] if tagged else ORDER
+    has_supply = any(line.lstrip().startswith(SUPPLY) for line in lines)
+    if has_supply:
+        i = order.index('warden_defeated_ticks')
+        order = order[:i] + (SUPPLY,) + order[i:]
     if len(lines) != len(order) or any(not line.startswith(key + '=')
                                       for key, line in zip(order, lines)):
         raise ValueError(f'{route}: missing, repeated or out-of-order markers')
@@ -72,7 +77,17 @@ def check_log(log, status, route, target_tonics=32):
             metrics['warden_damage_dealt'] <= 0 or metrics['warden_kills'] != 1 or
             not 0 < metrics['warden_minimum_health'] <= min(stages[s]['hp'] for s in ('warden_prepared', 'warden_defeated'))):
         raise ValueError(f'{route}: inconsistent Warden metrics')
-    return dict(stages=stages, metrics=metrics, reward_contact=contact,
+    supplies = None
+    if has_supply:
+        match = re.fullmatch(SUPPLY + r'=tonics_before:(\d+) meat_before:(\d+) tonics_after:(\d+) meat_after:(\d+)', values[SUPPLY])
+        if not match:
+            raise ValueError(f'{route}: malformed supply inventory')
+        before, meat, after, meat_after = map(int, match.groups())
+        if before < target_tonics or before < metrics[PREP[2]]:
+            raise ValueError(f'{route}: inconsistent starting supplies')
+        supplies = dict(tonics_before=before, meat_before=meat,
+                        tonics_after=after, meat_after=meat_after)
+    return dict(stages=stages, metrics=metrics, reward_contact=contact, supplies=supplies,
                 tonic_target=target_tonics, tonic_target_explicit=tagged)
 
 
@@ -89,6 +104,8 @@ def check_directory(root, target_tonics=32):
         routes[route] = attempts[0]
     if len({record['tonic_target_explicit'] for record in routes.values()}) != 1:
         raise ValueError('mixed historical and explicit tonic target records')
+    if len({record['supplies'] is None for record in routes.values()}) != 1:
+        raise ValueError('mixed supply inventory evidence')
     return dict(log_checks_passed=True, routes=routes, tonic_target=target_tonics,
                 native_execution_performed_by_checker=False, human_pacing_measured=False)
 
