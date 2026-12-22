@@ -85,6 +85,31 @@ class PlaytestPackageTransactionTests(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), b'previous candidate')
         self.assertEqual(self.scanned, [])
 
+    def test_competing_candidate_created_after_verification_is_preserved(self):
+        verify = packager.verify_archive
+
+        def publish_competitor(archive, stage):
+            verify(archive, stage)
+            self.output.write_bytes(b'competing candidate')
+
+        with patch.object(packager, 'verify_archive', side_effect=publish_competitor):
+            with self.assertRaises(FileExistsError):
+                self.package()
+        self.assertEqual(self.output.read_bytes(), b'competing candidate')
+        self.assertEqual(list(self.root.glob('tmp*')), [])
+
+    def test_dangling_output_link_is_preserved(self):
+        target = self.root / 'absent.zip'
+        try:
+            self.output.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest('Creating symlinks is unavailable on this platform')
+        with self.assertRaises(FileExistsError):
+            self.package()
+        self.assertTrue(self.output.is_symlink())
+        self.assertFalse(target.exists())
+        self.assertEqual(self.scanned, [])
+
     def test_missing_transitive_dependency_prevents_publication(self):
         (self.prefix / 'bin/zlib1.dll').unlink()
         with self.assertRaisesRegex(RuntimeError, 'Missing dependency: zlib1.dll'):
