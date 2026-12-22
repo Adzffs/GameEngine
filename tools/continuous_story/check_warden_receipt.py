@@ -14,25 +14,32 @@ FIGHT = ('warden_fight_phase_ticks', 'warden_damage_taken', 'warden_damage_dealt
          'warden_minimum_health', 'warden_food_used', 'warden_kills')
 CONTACT = 'continuous_heart_reward_contact'
 RELOAD = 'post_clock_warden_reload_pass'
+TARGET = 'continuous_warden_target_tonics'
 ORDER = ('continuous_route', *(s + '_ticks' for s in STAGES[:8]), PREP[0],
          'warden_prepared_ticks', *FIGHT, 'warden_defeated_ticks', CONTACT,
          'heart_claimed_ticks', RELOAD)
 FORBIDDEN = ('warden_attempt_failed', 'post_clock_reload_pass')
 
 
-def check_log(log, status, route):
+def check_log(log, status, route, target_tonics=32):
+    if not 0 <= target_tonics <= 32:
+        raise ValueError('target tonics must be between 0 and 32')
     if route not in ('Torren', 'Nessa') or status.strip() != '0':
         raise ValueError(f'{route}: invalid route or nonzero process exit')
     lines = []
     for line in log.splitlines():
         if line.lstrip().startswith(FORBIDDEN):
             raise ValueError(f'{route}: failure or obsolete reload marker')
-        if line.lstrip().startswith((*ORDER, *PREP)):
+        if line.lstrip().startswith((*ORDER, *PREP, TARGET)):
             lines.append(line)
-    if len(lines) != len(ORDER) or any(not line.startswith(key + '=')
-                                      for key, line in zip(ORDER, lines)):
+    tagged = any(line.lstrip().startswith(TARGET) for line in lines)
+    order = ORDER[:9] + (TARGET,) + ORDER[9:] if tagged else ORDER
+    if len(lines) != len(order) or any(not line.startswith(key + '=')
+                                      for key, line in zip(order, lines)):
         raise ValueError(f'{route}: missing, repeated or out-of-order markers')
-    values = dict(zip(ORDER, lines))
+    values = dict(zip(order, lines))
+    if (tagged and values[TARGET] != f'{TARGET}={target_tonics}') or (not tagged and target_tonics != 32):
+        raise ValueError(f'{route}: tonic target mismatch or missing experiment marker')
     contact = 'Mara' if route == 'Torren' else 'Brann'
     if (lines[0] != f'continuous_route={route}' or values[CONTACT] != f'{CONTACT}={contact}'
             or lines[-1] != f'{RELOAD}=1'):
@@ -59,36 +66,40 @@ def check_log(log, status, route):
         if not match:
             raise ValueError(f'{route}: malformed {key}')
         metrics[key] = int(match[1])
-    if (metrics[PREP[0]] > 64 or metrics[PREP[2]] > 32 or
+    if (metrics[PREP[0]] > 64 or metrics[PREP[2]] > target_tonics or
             metrics[PREP[1]] != stages['warden_prepared']['ticks'] - stages['heart_accepted']['ticks'] or
             metrics[FIGHT[0]] != stages['warden_defeated']['ticks'] - stages['warden_prepared']['ticks'] or
             metrics['warden_damage_dealt'] <= 0 or metrics['warden_kills'] != 1 or
             not 0 < metrics['warden_minimum_health'] <= min(stages[s]['hp'] for s in ('warden_prepared', 'warden_defeated'))):
         raise ValueError(f'{route}: inconsistent Warden metrics')
-    return dict(stages=stages, metrics=metrics, reward_contact=contact)
+    return dict(stages=stages, metrics=metrics, reward_contact=contact,
+                tonic_target=target_tonics, tonic_target_explicit=tagged)
 
 
-def check_directory(root):
+def check_directory(root, target_tonics=32):
     routes = {}
     for route in ('Torren', 'Nessa'):
         attempts = []
         for attempt in (1, 2):
             stem = root / f'{route}-{attempt}'
             attempts.append(check_log(stem.with_suffix('.log').read_text(encoding='utf-8'),
-                                      stem.with_suffix('.exit').read_text(encoding='utf-8'), route))
+                                      stem.with_suffix('.exit').read_text(encoding='utf-8'), route, target_tonics))
         if attempts[0] != attempts[1]:
             raise ValueError(f'{route}: repeated records differ')
         routes[route] = attempts[0]
-    return dict(log_checks_passed=True, routes=routes,
+    if len({record['tonic_target_explicit'] for record in routes.values()}) != 1:
+        raise ValueError('mixed historical and explicit tonic target records')
+    return dict(log_checks_passed=True, routes=routes, tonic_target=target_tonics,
                 native_execution_performed_by_checker=False, human_pacing_measured=False)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path)
+    parser.add_argument('--target-tonics', type=int, choices=range(33), default=32)
     args = parser.parse_args()
     try:
-        receipt = check_directory(args.directory)
+        receipt = check_directory(args.directory, args.target_tonics)
     except (OSError, ValueError) as exc:
         print(f'Warden receipt rejected: {exc}', file=sys.stderr)
         return 1

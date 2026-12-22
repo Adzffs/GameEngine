@@ -3,6 +3,10 @@
 #include "continuous-story.cpp"
 #undef ContinueEarnedStory
 
+#ifndef EMBERVALE_WARDEN_TARGET_TONICS
+#define EMBERVALE_WARDEN_TARGET_TONICS 32
+#endif
+
 bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
 {
     Need(ContinueEarnedStoryToHeart(run, alternate), "Heart acceptance failed");
@@ -26,7 +30,8 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
     State(p, QuestId::HEART_OF_THE_ASH, QuestState::ACTIVE, 0);
     // Use the stock probe's conservative 32-tonic target, but fund it on the
     // continuous actor. Ore is nonstackable; never assume a fixed bag capacity.
-    constexpr int targetTonics = 32;
+    constexpr int targetTonics = EMBERVALE_WARDEN_TARGET_TONICS;
+    static_assert(targetTonics >= 0 && targetTonics <= 32, "Warden tonic target outside diagnostic bounds");
     const int initialTonics = Amount(p, ItemType::HEALING_TONIC);
     const int needed = std::max(0, targetTonics - initialTonics);
     const int budget = needed * 20;
@@ -70,6 +75,7 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
     Need(p.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD), "Warden shield missing");
     run.Submit(SetCombatStyleCommand{id, CombatStyle::AGGRESSIVE});
     Need(p.GetCombatStyle() == CombatStyle::AGGRESSIVE, "Warden style did not apply");
+    std::cerr << "continuous_warden_target_tonics=" << targetTonics << '\n';
     std::cerr << "continuous_warden_sales=" << sales
         << " continuous_warden_prep_ticks=" << run.ticks - prepStart
         << " continuous_warden_tonics_purchased=" << needed << std::endl;
