@@ -2,12 +2,47 @@
 
 function auditRiverCrossing(snapshot) {
     // Design diagnostic for this exact flat River Crossing schema, not a runtime validator.
-    const {width, height} = snapshot.size;
-    if (snapshot.schema_version !== 4 || width !== 100 || height !== 100 ||
-        snapshot.surfaces.length !== 1 || snapshot.surfaces[0].id !== "ground" ||
-        snapshot.terrain.encoding !== "rows" || snapshot.terrain.rows.length !== height ||
-        snapshot.terrain.rows.some(row => row.length !== width || /[^GDSW]/.test(row)))
+    const {width, height} = snapshot?.size ?? {};
+    if (snapshot?.schema_version !== 4 || width !== 100 || height !== 100 ||
+        !Array.isArray(snapshot.surfaces) || snapshot.surfaces.length !== 1 ||
+        snapshot.surfaces[0]?.id !== "ground" ||
+        snapshot.terrain?.encoding !== "rows" || !Array.isArray(snapshot.terrain.rows) ||
+        snapshot.terrain.rows.length !== height ||
+        snapshot.terrain.rows.some(row => typeof row !== "string" ||
+            row.length !== width || /[^GDSW]/.test(row)))
         throw new Error("Expected the flat 100x100 River Crossing v4 snapshot");
+
+    // Reject malformed geometry before flattening coordinates or entering any
+    // footprint/path loops. These limits match the bounded starter authoring
+    // contract; this diagnostic still does not replace the runtime validator.
+    const groundPosition = p => p?.surface_id === "ground" &&
+        Number.isInteger(p.x) && Number.isInteger(p.y) &&
+        p.x >= 0 && p.x < width && p.y >= 0 && p.y < height;
+    if (!groundPosition(snapshot.player_spawn))
+        throw new Error("Invalid player spawn position");
+    if (!Array.isArray(snapshot.placements) || snapshot.placements.length > 4096)
+        throw new Error("Invalid placement list or count");
+    if (!Array.isArray(snapshot.buildings) || snapshot.buildings.length > 64)
+        throw new Error("Invalid building list or count");
+    const ids = new Set();
+    for (const p of snapshot.placements) {
+        if (typeof p?.id !== "string" || !p.id || ids.has(p.id))
+            throw new Error("Invalid or duplicate placement ID");
+        ids.add(p.id);
+        if (!groundPosition(p.position))
+            throw new Error("Invalid placement position: " + p.id);
+    }
+    for (const b of snapshot.buildings) {
+        if (typeof b?.id !== "string" || !b.id || ids.has(b.id))
+            throw new Error("Invalid or duplicate building ID");
+        ids.add(b.id);
+        if (![b.x,b.y,b.width,b.height,b.door_offset].every(Number.isInteger) ||
+            b.x < 1 || b.y < 1 || b.width < 5 || b.width > 16 ||
+            b.height < 4 || b.height > 12 || b.x + b.width >= width ||
+            b.y + b.height >= height || b.door_offset < 1 ||
+            b.door_offset >= b.width - 1)
+            throw new Error("Invalid building geometry: " + b.id);
+    }
     const key = (x, y) => y * width + x;
     const blocked = new Set(), occupied = new Set();
     for (const p of snapshot.placements) {
