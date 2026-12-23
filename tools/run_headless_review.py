@@ -21,6 +21,8 @@ REQUIRED_TESTS = {
     'ProgressionIntegerLimitsTests', 'StatIntegerLimitsTests',
     'EquipmentIntegerLimitsTests', 'CombatStyleIntegerLimitsTests',
     'PlayerStatTotalTests', 'InventoryStackOperationsTests', 'AudioFeedbackTests',
+    # Protect the authored-content and PCM gates in both build modes.
+    'ContentValidationTests', 'QuestDefinitionTests', 'AudioPcmPeakTests',
 }
 
 

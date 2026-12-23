@@ -64,8 +64,8 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result, json.loads((self.output / 'receipt.json').read_text()))
         return result
 
-    def client_fixture(self, missing=None, disabled=None):
-        commit, tree = self.fixture()
+    def client_fixture(self, missing=None, disabled=None, missing_headless=None):
+        commit, tree = self.fixture(missing=missing_headless)
         sdl_dir = self.root / 'sdl'
         sdl_dir.mkdir()
         (sdl_dir / 'SDL3Config.cmake').write_text('# fixture, not an SDL library\n')
@@ -237,21 +237,40 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['missing_required'], ['StarterJourneyReplayCliTests'])
         self.assertNotIn('ctest', [x['name'] for x in result['steps']])
 
-    def test_additional_required_registration_missing(self):
-        result = self.run_review(additional_required=['AudioPcmPeakTests'])
+    def test_missing_content_validation_registration(self):
+        self.assertIn('ContentValidationTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('ContentValidationTests')
+
+    def test_missing_quest_definition_registration(self):
+        self.assertIn('QuestDefinitionTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('QuestDefinitionTests')
+
+    def test_missing_pcm_peak_registration(self):
+        self.assertIn('AudioPcmPeakTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('AudioPcmPeakTests')
+
+    def test_client_mode_missing_headless_pcm_peak_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing_headless='AudioPcmPeakTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
         self.assertEqual(result['status'], 'failed')
-        self.assertEqual(result['required_tests'], sorted(runner.REQUIRED_TESTS | {'AudioPcmPeakTests'}))
         self.assertEqual(result['missing_required'], ['AudioPcmPeakTests'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_additional_required_registration_missing(self):
+        result = self.run_review(additional_required=['OptionalFutureTest'])
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['required_tests'], sorted(runner.REQUIRED_TESTS | {'OptionalFutureTest'}))
+        self.assertEqual(result['missing_required'], ['OptionalFutureTest'])
         self.assertNotIn('ctest', [x['name'] for x in result['steps']])
 
     def test_additional_required_cli_passes_and_deduplicates(self):
-        extra = {'AudioPcmPeakTests', 'FutureRegression'}
+        extra = {'OptionalFutureTest', 'FutureRegression'}
         commit, tree = self.fixture(extra_tests=extra)
         process = subprocess.run([os.sys.executable, str(Path(runner.__file__)),
                                   str(self.source), str(self.output), commit, tree,
-                                  '--jobs', '1', '--require-test', 'AudioPcmPeakTests',
+                                  '--jobs', '1', '--require-test', 'OptionalFutureTest',
                                   '--require-test', 'FutureRegression',
-                                  '--require-test', 'AudioPcmPeakTests'],
+                                  '--require-test', 'OptionalFutureTest'],
                                  capture_output=True, text=True)
         self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
         result = json.loads((self.output / 'receipt.json').read_text())
@@ -260,11 +279,11 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS | extra))
 
     def test_additional_required_disabled_is_not_a_pass(self):
-        result = self.run_review(additional_required=['AudioPcmPeakTests'],
-                                 extra_tests=['AudioPcmPeakTests'], disabled='AudioPcmPeakTests')
+        result = self.run_review(additional_required=['OptionalFutureTest'],
+                                 extra_tests=['OptionalFutureTest'], disabled='OptionalFutureTest')
         self.assertEqual(result['status'], 'failed')
         self.assertEqual(result['missing_required'], [])
-        self.assertEqual(result['ctest_nonpassing'], ['AudioPcmPeakTests'])
+        self.assertEqual(result['ctest_nonpassing'], ['OptionalFutureTest'])
 
     def test_failure_retains_other_check_results(self):
         result = self.run_review(failing='AudioFeedbackTests')

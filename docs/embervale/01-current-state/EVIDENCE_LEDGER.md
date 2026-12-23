@@ -71,6 +71,14 @@ Method: compared paginated changed-path inventories of the seven lanes (counting
 
 Native `git ls-remote` returned exit 128 (Could not resolve host: github.com) this session. GitHub connector readback and tree comparison succeeded; no new native build, full test run, gameplay, Windows or device acceptance was performed. No paid credits, CI, master, deployment, balance or canon changes.
 
+## 23 December 2026 — mandatory native acceptance inventory
+
+QA-002 / GAME-007 / ART-004, issue #52, existing #74 review lane. At reviewed head `7a9449b63edd22b0aa28d0aeb481d35227d10cec`, the pinned runner only required the PCM peak regression when the caller supplied an explicit flag; it also did not require the registered content and quest definition checks. A missing registration could therefore yield a green command receipt. The CMake source registers all three as headless tests even without SDL. Require `ContentValidationTests`, `QuestDefinitionTests` and `AudioPcmPeakTests` by default in both headless and client modes, independent of optional flags. The Ninja-only `WorldArtPackagingIntegration` remains an explicit requirement of the full acceptance handoff; no generator, CMake or CI changes.
+
+Evidence: copied the exact original runner (Git blob `01ca8d928ac929ee1867bc68afef45f85129a8a4`) into an isolated Linux directory and verified its object hash; patched runner blob `a1b2f00f82c03865a9e69e28af351fb336f6e01b`. Exercised both with real Git, Ninja, CMake, CTest and Python on disposable synthetic repositories. All six old-runner omission scenarios returned commands_passed (one missing name at a time in headless and client modes); all six corresponding patched cases failed before CTest execution and recorded the missing name. Two complete-inventory patched controls passed (27 and 58 synthetic CTest cases). Client fixtures use a stub SDL package config, not actual SDL. Added four repository regression methods, including a client missing-headless check; the full repository test module and actual game suite were not run. Updated existing optional-registration fixtures to use a genuinely optional name.
+
+Coordination: master unchanged at `756d207d2715360289841c0b59c1b92e35f62670`; reviewed 29 open PRs, issues #52/#53, both master and #74 roadmap/backlog versions and #51 proposal. No new sibling PR; #81 changes runtime content validation and #82 changes world/capture tooling, neither edits this runner/test pair. #51 remains proposed lore. Native Git fetch still failed DNS. Fresh full candidate acceptance, native Windows package/recovery, human journey and physical audio remain open; no promotion of historical receipts or roadmap statuses. Continue with the pinned serial command in the [acceptance handoff](../06-development/RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md), including the explicit Ninja packaging requirement.
+
 ## 1. Status vocabulary
 
 | Status | Meaning | Evidence required to use it |
