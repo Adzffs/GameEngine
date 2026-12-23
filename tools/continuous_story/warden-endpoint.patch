@@ -1,0 +1,49 @@
+--- a/src/Tools/StarterJourneyReplay.cpp
++++ b/src/Tools/StarterJourneyReplay.cpp
+@@ -484,15 +484,15 @@
+             "continuous story did not complete");
+         const int timedEndpoint = replay.ticks;
+-        auto check = RoundTrip(replay, "after-heart-accepted", snapshot, saves, saveChecks);
++        auto check = RoundTrip(replay, "after-heart-claimed", snapshot, saves, saveChecks);
+         auto &loaded = Actor(*check.world, check.actorID);
+         Require(replay.ticks == timedEndpoint && loaded.IsAlive() &&
+             loaded.GetTutorialState().IsCompleted() && !loaded.GetTutorialState().IsSkipped() &&
+             loaded.GetCurrentHealth() == replay.player.GetCurrentHealth() &&
+             loaded.GetEquipment().IsEquipped(ItemType::BRONZE_SWORD) &&
+             loaded.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD) &&
+             questProgress(loaded, QuestId::FANGS_AT_THE_GATE, QuestState::COMPLETED) == 3 &&
+-            questProgress(loaded, QuestId::HEART_OF_THE_ASH, QuestState::ACTIVE) == 0,
++            questProgress(loaded, QuestId::HEART_OF_THE_ASH, QuestState::COMPLETED) == 1,
+             "post-clock reload changed tutorial, gear or story progress");
+-        std::cerr << "post_clock_reload_pass=1\n";
++        std::cerr << "post_clock_warden_reload_pass=1\n";
+         return {"{}", true};
+     }
+--- a/pinned-story.cpp
++++ b/pinned-story.cpp
+@@ -400,9 +400,9 @@
+     };
+     const auto report = [&]()
+     {
+-        std::cout << "warden_fight_phase_ticks=" << run.ticks - start
++        std::cerr << "warden_fight_phase_ticks=" << run.ticks - start
+             << "\nwarden_damage_taken=" << damageTaken
+             << "\nwarden_damage_dealt=" << damageDealt
+             << "\nwarden_minimum_health=" << minimumHealth
+             << "\nwarden_food_used=" << foodUsed << std::endl;
+     };
+@@ -436,12 +436,12 @@
+     catch (...)
+     {
+         // The last throwing tick may not have reached observe(); these are partial metrics.
+         minimumHealth = std::min(minimumHealth, actor.GetCurrentHealth());
+-        std::cout << "warden_attempt_failed=1\n";
++        std::cerr << "warden_attempt_failed=1\n";
+         report();
+         throw;
+     }
+     report();
+-    std::cout << "warden_kills=1\n";
++    std::cerr << "warden_kills=1\n";
+ }
+ 

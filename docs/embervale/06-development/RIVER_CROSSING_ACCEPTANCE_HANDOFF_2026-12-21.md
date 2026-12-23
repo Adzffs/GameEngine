@@ -30,3 +30,7 @@ Both explicit names are required because the PCM addition and Ninja-only package
 - Previous four continuous replay attempts: [original native receipt](https://github.com/Adzffs/GameEngine/pull/72#issuecomment-7894364272), not this successor.
 - #75 and #76 retain their individual fixture evidence. Current native `git ls-remote` failed to resolve github.com; no production build, full Python suite, Windows package execution, human playtest or physical audio acceptance in this run.
 - Next: run the fresh exact-pin consolidated native acceptance above, then Windows clean extraction/owned-save recovery. After that, capacity-bounded earned supply experiments and continuous Warden completion for both routes. No roadmap or release status is promoted by this integration.
+
+## 21 December — continuous boss diagnostic
+
+The [corrected #74 receipt](https://github.com/Adzffs/GameEngine/pull/74#issuecomment-7916836162) reports complete Linux acceptance on 64780c14, not Windows. The separate [continuous Warden diagnostic](../../../tools/continuous_story/warden-review.md) is an uncompiled source candidate for the remaining end-to-end story gate; keep the historical baseline and #78 packaging work separate. No release or roadmap gate is promoted.
