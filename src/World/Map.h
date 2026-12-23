@@ -12,6 +12,8 @@ public:
 
     bool IsValidPosition(int x, int y);
     bool IsInBounds(int x, int y) const;
+    // Walkability on a newly constructed map, without allocating its tiles.
+    static bool IsInitialPositionWalkable(int width, int height, int x, int y);
     int GetWidth() const;
     int GetHeight() const;
 
@@ -25,6 +27,7 @@ public:
     std::uint64_t GetRevision() const { return revision; }
 
 private:
+    static constexpr int InitialPondCoordinate = 10;
     int width;
 
     int height;

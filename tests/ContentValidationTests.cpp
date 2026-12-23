@@ -1,5 +1,6 @@
 #include "TestSupport.h"
 
+#include <limits>
 #include <type_traits>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "../src/Reward/RewardTableRegistry.h"
 #include "../src/Reward/WeightedRewardEntry.h"
 #include "../src/World/Development/DevelopmentWorldContent.h"
+#include "../src/World/Map.h"
 #include "../src/World/Object/Resource/ResourceDatabase.h"
 #include "../src/NPC/NpcDefinitionDatabase.h"
 #include "../src/NPC/NpcSpawnDatabase.h"
@@ -1183,6 +1185,41 @@ int main()
                  false)
                  .IsValid(),
             "Blocked-tile monster spawn is rejected");
+
+        // Initial map semantics must agree with actual small maps, including
+        // the seeded pond and positions just outside their boundaries.
+        bool initialWalkabilityMatches = true;
+        for (int width = 1; width <= 12; ++width)
+            for (int height = 1; height <= 12; ++height)
+            {
+                Map map(width, height);
+                for (int x = -1; x <= width; ++x)
+                    for (int y = -1; y <= height; ++y)
+                        if (map.IsValidPosition(x, y) !=
+                            Map::IsInitialPositionWalkable(width, height, x, y))
+                            initialWalkabilityMatches = false;
+            }
+        test.Expect(initialWalkabilityMatches,
+                    "Initial walkability agrees with constructed maps");
+        const int largest = std::numeric_limits<int>::max();
+        NpcSpawnDefinition extremeSpawn = validSpawn;
+        extremeSpawn.spawnPosition.SetPosition(largest - 1, largest - 1);
+        test.Expect(ContentValidator::ValidateNpcSpawnDefinition(
+                        extremeSpawn, largest, largest, false).IsValid(),
+                    "Point validation does not allocate a map of the given dimensions");
+        extremeSpawn.spawnPosition.SetPosition(largest, 0);
+        test.Expect(!ContentValidator::ValidateNpcSpawnDefinition(
+                        extremeSpawn, largest, largest, false).IsValid(),
+                    "Point on extreme upper bound rejects without allocation");
+        test.Expect(!ContentValidator::ValidateNpcSpawnDefinition(
+                        blockedTileSpawn, largest, largest, false).IsValid(),
+                    "Seeded pond remains blocked at extreme dimensions");
+        test.Expect(!ContentValidator::ValidateNpcSpawnDefinition(
+                        validSpawn, 0, largest, false).IsValid(),
+                    "Zero dimension remains invalid");
+        test.Expect(!ContentValidator::ValidateNpcSpawnDefinition(
+                        validSpawn, largest, -1, false).IsValid(),
+                    "Negative dimension remains invalid");
 
         NpcDefinition invalidHealth =
             *NpcDefinitionDatabase::TryGet(validSpawn.npcType);

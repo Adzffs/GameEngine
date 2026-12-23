@@ -2015,9 +2015,8 @@ void ContentValidator::AppendNpcSpawnValidation(
         return;
     }
 
-    Map map(mapWidth, mapHeight);
-
-    if (!map.IsValidPosition(
+    if (!Map::IsInitialPositionWalkable(
+            mapWidth, mapHeight,
             definition.spawnPosition.GetX(),
             definition.spawnPosition.GetY()))
     {
