@@ -31,3 +31,32 @@ try { auditRiverCrossing(noOre); }
 catch (error) { rejected = error.message === "Missing copper funding resource"; }
 check(rejected, "missing copper catalogue must not silently become a zero-distance route");
 console.log("River Crossing funding geography: 5 checks passed");
+
+const safety = auditRiverCrossing(clone()).safeRoutes;
+const scenario = (result,name) => result.scenarios.find(s=>s.name===name);
+const target = (s,id) => s.targets.find(p=>p.id===id);
+check(safety.excludedTiles > 0 && safety.scenarios.length===4, "report leash envelope and four crossing scenarios");
+for (const name of ["open","northClosed","southClosed"]) {
+    const s=scenario(safety,name);
+    check(s.spawnSafe && s.targets.length===27 && s.reachable===27, "all 27 services reachable outside leash: "+name);
+    check(s.targets.every(t=>t.safeSteps>=t.ordinarySteps && t.ordinarySteps!==null), "safe route cannot beat ordinary route: "+name);
+}
+const both=scenario(safety,"bothClosed");
+check(target(both,"station.furnace.001").safeSteps===null &&
+    target(both,"npc.development_guide.001").safeSteps!==null, "both crossings separate eastern services");
+const threatened=clone();
+threatened.placements.find(p=>p.id==="monster.aggressive_development.001").position={x:14,y:25,surface_id:"ground"};
+const guide=target(scenario(auditRiverCrossing(threatened).safeRoutes,"open"),"npc.development_guide.001");
+check(guide.ordinarySteps!==null && guide.safeSteps===null, "walkable service inside leash is not a safe destination");
+const threatenedSpawn=clone();
+threatenedSpawn.placements.find(p=>p.id==="monster.aggressive_development.001").position={...threatenedSpawn.player_spawn};
+const unsafe=scenario(auditRiverCrossing(threatenedSpawn).safeRoutes,"open");
+check(!unsafe.spawnSafe && unsafe.reachable===0 && unsafe.targets.every(t=>t.safeSteps===null), "unsafe spawn must not produce safe routes");
+const unknown=clone();
+unknown.placements.find(p=>p.id==="monster.aggressive_development.001").definition_id="npc.unknown";
+let unknownRejected=false;
+try { auditRiverCrossing(unknown); } catch(error) { unknownRejected=error.message.startsWith("Unknown or invalid monster"); }
+check(unknownRejected,"unknown monster must fail closed");
+const publication=require("../content/published/river-crossing-v1/world.json");
+check(JSON.stringify(auditRiverCrossing(publication).safeRoutes)===JSON.stringify(safety), "published world has matching safe routes");
+console.log("River Crossing leash and crossing geography: 12 checks passed");

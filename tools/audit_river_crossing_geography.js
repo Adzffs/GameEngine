@@ -108,6 +108,52 @@ function auditRiverCrossing(snapshot) {
         "station.crafting_table.001","monster.passive_development.001","monster.aggressive_development.001"]
         .map(id=>({id,open:cost(all,byID(id)),northClosed:cost(northClosed,byID(id)),
             southClosed:cost(southClosed,byID(id)),bothClosed:cost(bothClosed,byID(id))}));
+    // Conservative design screen: keep every tile in a hostile home leash
+    // envelope out of the route, even if initial detection would not occur.
+    // Pinned catalogue: NpcDefinitionDatabase.cpp; Manhattan: Distance.h.
+    // This is not an AI simulation and does not account for transient occupancy.
+    const leashByDefinition = new Map([
+        ["npc.aggressive_development_monster",7],
+        ["npc.durable_development_monster",6],
+        ["npc.elite_development_monster",8],
+        ["npc.passive_development_monster",0]
+    ]);
+    const danger = new Set();
+    for (const p of snapshot.placements.filter(p => p.kind === "monster_spawn")) {
+        const leash = leashByDefinition.get(p.definition_id);
+        const {x,y} = p.position;
+        if (leash === undefined || !Number.isInteger(x) || !Number.isInteger(y) ||
+            x < 0 || x >= width || y < 0 || y >= height)
+            throw new Error("Unknown or invalid monster for leash audit: " + p.id);
+        if (!leash) continue;
+        for (let dy=-leash;dy<=leash;dy++) for (let dx=-leash;dx<=leash;dx++) {
+            const tx=x+dx,ty=y+dy;
+            if (Math.abs(dx)+Math.abs(dy)<=leash && tx>=0 && tx<width && ty>=0 && ty<height)
+                danger.add(key(tx,ty));
+        }
+    }
+    const servicePoints = snapshot.placements.filter(p =>
+        ["resource","station","npc_spawn"].includes(p.kind));
+    function safetyScenario(name, crossingClosure, ordinary) {
+        const closed = new Set([...danger,...crossingClosure]);
+        const spawnSafe = walk(...spawn,closed);
+        const safe = spawnSafe ? distances(spawn,closed) : new Map();
+        const targets = servicePoints.map(p => {
+            const ordinarySteps = cost(ordinary,p), safeSteps = cost(safe,p);
+            return {id:p.id, ordinarySteps,safeSteps,
+                detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps};
+        });
+        return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets};
+    }
+    const safeRoutes = {
+        excludedTiles:danger.size,
+        scenarios:[
+            safetyScenario("open",new Set(),all),
+            safetyScenario("northClosed",north,northClosed),
+            safetyScenario("southClosed",south,southClosed),
+            safetyScenario("bothClosed",new Set([...north,...south]),bothClosed)
+        ]
+    };
     // Optimistic one-way movement bound between any cardinal interaction
     // tiles. Do not sum a real journey from independent minima without
     // accounting for actions, occupancy, actual approach selection and RNG.
@@ -134,7 +180,7 @@ function auditRiverCrossing(snapshot) {
     });
     let walkable=0;
     for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(walk(x,y))walkable++;
-    return {walkable,reachable:all.size,points,crossingRows:crossings,routes,fundingTravel,
+    return {walkable,reachable:all.size,points,crossingRows:crossings,routes,fundingTravel,safeRoutes,
         practice:{anchor:[ax,ay],ownerTiles:owners.length,wanderTiles:wander.length,
             scenarios,failures,placementSteps}};
 }
