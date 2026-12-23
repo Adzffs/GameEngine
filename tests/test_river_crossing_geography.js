@@ -90,3 +90,34 @@ rejectsEdit(s => { s.buildings[0].door_offset = 0; }, "Invalid building geometry
 rejectsEdit(s => { s.buildings[0].door_offset = 4.5; }, "Invalid building geometry");
 rejectsEdit(s => { s.buildings.push({...s.buildings[0]}); }, "Invalid or duplicate building ID");
 console.log("River Crossing malformed geometry: 18 checks passed");
+
+
+// Review-only landmark draft: use existing stone terrain to distinguish the
+// northern causeway and workshop frontage, preserving the dirt south crossing.
+const landmark = require("../content/worlds/river-crossing.landmark-draft.json");
+check(landmark.revision === snapshot.revision + 1, "landmark draft advances revision once");
+const withoutTerrainRows = s => {
+    const copy = JSON.parse(JSON.stringify(s));
+    delete copy.revision;
+    delete copy.terrain.rows;
+    return copy;
+};
+check(JSON.stringify(withoutTerrainRows(landmark)) === JSON.stringify(withoutTerrainRows(snapshot)),
+    "landmark draft must preserve every non-visual field");
+let northStone = 0, workshopStone = 0, otherChanges = 0;
+for (let y=0; y<100; y++) for (let x=0; x<100; x++) {
+    const before = snapshot.terrain.rows[y][x], after = landmark.terrain.rows[y][x];
+    if (before === after) continue;
+    if (before !== "D" || after !== "S") { otherChanges++; continue; }
+    if (x>=44 && x<=58 && y>=29 && y<=31) northStone++;
+    else if (x>=66 && x<=75 && y>=52 && y<=54) workshopStone++;
+    else otherChanges++;
+}
+check(northStone === 45, "northern causeway must have 45 stone tiles");
+check(workshopStone === 30, "workshop frontage must have 30 stone tiles");
+check(otherChanges === 0, "all other tiles including southern causeway must be unchanged");
+check(JSON.stringify(auditRiverCrossing(landmark)) === JSON.stringify(auditRiverCrossing(snapshot)),
+    "landmark draft must preserve the entire static geography audit");
+check(JSON.stringify(auditRiverCrossing(landmark)) === JSON.stringify(auditRiverCrossing(publication)),
+    "landmark draft must preserve published-map static geography");
+console.log("River Crossing landmark draft: 7 checks passed");
