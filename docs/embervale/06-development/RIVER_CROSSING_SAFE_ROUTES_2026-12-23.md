@@ -111,3 +111,22 @@ try {
 Keep the exact executable/build commit and assets with the eventual evidence; the generated plan is not a capture receipt. Review pairs at normal size first. Inspect the detail pairs for edge seams, roof/cutaway, clutter and station silhouettes. If crossing or bank cues are still unclear, make a narrowly scoped presentation change and repeat the same fixtures. Static screenshots cannot prove navigation, targeting, GPU performance or recognition by a fresh player.
 
 Evidence: twelve focused check invocations passed in isolated V8 using the exact published script's exported planner, exact test source and both fetched snapshots (baseline blob `7b6bb74b8fed3b92117cd38a50b89ec84d0aa508`; draft blob `8f10150f74bc19f543e64a4483efcf6db0b2aa3a`). All 24 planned output names are unique; all pairs share options; malformed rows, changed geometry and blocked focus probes reject. Both committed source files were read back and matched. Native Git ls-remote again failed DNS. Native Node CLI, actual PNGs, SDL importer, live interactions and visual acceptance were not run. No production art, layout, runtime or lore changes in this follow-up. W1/W2, ART-002/004, GAME-002/003/005 and QA-005 remain open; no release gate closed.
+
+
+## 16:00 tooling follow-up — bounded capture execution and receipts
+
+Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, #74 base `a5f297d0751d503e7dda5f58c3bab3384737661a`, #82 at `d3b0c8e194729091bd8907ef6879f30e161dad25`, 29 open PR summaries, both open issues, default and candidate roadmap/backlog, and #51 (unapproved lore). #80 and #81 remain independent. Roadmap order 1 native recovery is still blocked here by the unavailable checkout; improve the already scoped W1 review workflow without introducing additional draft PRs or changing authored terrain.
+
+The [capture runner](../../../tools/run_river_crossing_captures.js) replaces the manual 24-command loop as an optional review workflow. It invokes the existing planner locally (never executes a supplied saved plan), creates a new output directory exclusively, runs each renderer with a two-minute process timeout and no shell, checks the expected output path and 1280x720 PNG header/footer, and emits a JSON inventory with SHA-256 of the executable, both maps and each image only after all 24 jobs succeed. Inputs are checked before and after collection; files are rechecked at the end. Failures retain the partial directory and emit no success inventory. Run against a trusted, stable local build and asset checkout; hashes do not attest to build provenance or immutable assets. The PNG checks are intentionally shallow, not full decoding, CRC validation or visual acceptance. A receipt does not establish player recognition, performance or gameplay.
+
+From the review checkout, with a built renderer and a new output directory, run:
+
+```powershell
+node tests/test_river_crossing_capture_run.js
+node tools/run_river_crossing_captures.js build-client/EmbervaleRenderPreview.exe river-crossing-art-review-2 > river-crossing-art-review-2.receipt.json
+if ($LASTEXITCODE -ne 0) { throw 'Capture collection failed; retain partial output but do not use the receipt' }
+```
+
+Keep the receipt outside the capture directory. Record the exact checkout, build and assets separately and inspect the paired images; do not promote the draft automatically.
+
+Verification: 12 focused fixtures passed under native Node v22.16.0 in a temporary directory using an injected fake renderer and synthetic PNG header/footer data. The two tested source blob hashes were matched to GitHub before publication. Covered success inventory, existing directory, stale/changed map, wrong output path, nonzero status, timeout, missing output, bad header/size, wrong dimensions, unexpected files and changed earlier image. Git ls-remote again failed DNS. Full checkout, actual planner/runner CLI integration, renderer execution, real PNG decoding, and visual/runtime acceptance remain unverified. GAME-002/005, W1/W2, ART-002 and QA-005 remain open; no gate closed. No changes to CI, production maps, runtime, art, or lore.
