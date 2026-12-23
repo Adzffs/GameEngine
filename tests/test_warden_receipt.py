@@ -35,7 +35,12 @@ class WardenReceiptTests(unittest.TestCase):
 
     def test_funding_policy_isolation(self):
         base = fixture('Torren')
-        tagged = base.replace('continuous_warden_sales=', 'continuous_warden_funding=shields\ncontinuous_warden_sales=')
+        tagged = base.replace('continuous_warden_sales=8 continuous_warden_prep_ticks=10 continuous_warden_tonics_purchased=28',
+                              'shield_funding_batch=1 pairs=1 gather_ticks=2 craft_ticks=3 sale_ticks=2\n'
+                              'continuous_warden_funding=shields\ncontinuous_warden_target_tonics=32\n'
+                              'continuous_warden_sales=1 continuous_warden_prep_ticks=10 continuous_warden_tonics_purchased=1')
+        tagged = tagged.replace('warden_prepared_ticks=180 world=177 hp=50 coins=5',
+                                'warden_prepared_ticks=180 world=177 hp=50 coins=9')
         checker.check_log(base, '0', 'Torren')
         checker.check_log(tagged, '0', 'Torren', funding='shields')
         for log, policy in ((base, 'shields'), (tagged, 'copper'),

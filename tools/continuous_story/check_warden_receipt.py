@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import sys
 
+from warden_shield_batches import check_shield_batches
+
 STAGES = ('tutorial_completed', 'tracks_claimed', 'shield_claimed',
           'fangs_accepted', 'fangs_prepared', 'fangs_killed', 'heart_unlocked',
           'heart_accepted', 'warden_prepared', 'warden_defeated', 'heart_claimed')
@@ -84,6 +86,9 @@ def check_log(log, status, route, target_tonics=32, funding='copper'):
             metrics['warden_damage_dealt'] <= 0 or metrics['warden_kills'] != 1 or
             not 0 < metrics['warden_minimum_health'] <= min(stages[s]['hp'] for s in ('warden_prepared', 'warden_defeated'))):
         raise ValueError(f'{route}: inconsistent Warden metrics')
+    shield_batches = check_shield_batches(
+        log, funding, metrics[PREP[0]], metrics[PREP[1]],
+        stages['heart_accepted']['coins'], stages['warden_prepared']['coins'], metrics[PREP[2]])
     supplies = None
     if has_supply:
         match = re.fullmatch(SUPPLY + r'=tonics_before:(\d+) meat_before:(\d+) tonics_after:(\d+) meat_after:(\d+)', values[SUPPLY])
@@ -99,7 +104,8 @@ def check_log(log, status, route, target_tonics=32, funding='copper'):
         supplies = dict(tonics_before=before, meat_before=meat,
                         tonics_after=after, meat_after=meat_after)
     return dict(stages=stages, metrics=metrics, reward_contact=contact, supplies=supplies,
-                tonic_target=target_tonics, tonic_target_explicit=tagged)
+                tonic_target=target_tonics, tonic_target_explicit=tagged,
+                shield_batches=shield_batches)
 
 
 def check_directory(root, target_tonics=32, funding='copper'):

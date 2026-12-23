@@ -27,11 +27,13 @@ class FundingArmTests(unittest.TestCase):
     def fake_process(self, policy):
         def run(command, *, cwd, env, stdout, **kwargs):
             route = 'Nessa' if env.get('EMBERVALE_NESSA') == '1' else 'Torren'
+            shield = policy(cwd.name) == 'shields'
             lines = [f'continuous_route={route}']
             for i, stage in enumerate(checker.STAGES):
                 if i == 8:
-                    if policy(cwd.name) == 'shields':
-                        lines.append('continuous_warden_funding=shields')
+                    if shield:
+                        lines.extend(('shield_funding_batch=1 pairs=1 gather_ticks=2 craft_ticks=3 sale_ticks=2',
+                                      'continuous_warden_funding=shields'))
                     lines.extend(('continuous_warden_target_tonics=28',
                                   'continuous_warden_sales=1 continuous_warden_prep_ticks=10 continuous_warden_tonics_purchased=1'))
                 if i == 9:
@@ -39,7 +41,8 @@ class FundingArmTests(unittest.TestCase):
                     lines.append('continuous_warden_supplies=tonics_before:28 meat_before:3 tonics_after:27 meat_after:2')
                 if i == 10:
                     lines.append('continuous_heart_reward_contact=' + ('Mara' if route == 'Torren' else 'Brann'))
-                lines.append(f'{stage}_ticks={100+i*10} world={97+i*10} hp=50 coins=5 free=18')
+                coins = 9 if shield and i >= 8 else 5
+                lines.append(f'{stage}_ticks={100+i*10} world={97+i*10} hp=50 coins={coins} free=18')
             lines.append('post_clock_warden_reload_pass=1')
             stdout.write(('\n'.join(lines) + '\n').encode('utf-8'))
             return subprocess.CompletedProcess(command, 0)
@@ -58,6 +61,12 @@ class FundingArmTests(unittest.TestCase):
                 manifest = json.loads((self.evidence / 'inputs.json').read_text())
                 self.assertEqual(manifest['funding'], policy)
                 self.assertEqual(receipt['funding'], policy)
+                batches = receipt['routes']['Torren']['shield_batches']
+                if policy == 'shields':
+                    self.assertEqual(batches['coins_earned'], 24)
+                    self.assertEqual(batches['other_prep_ticks'], 3)
+                else:
+                    self.assertIsNone(batches)
                 self.assertEqual(len(list(self.evidence.glob('*.exit'))), 4)
 
     def test_mismatched_and_mixed_funding_preserve_logs_without_receipt(self):
