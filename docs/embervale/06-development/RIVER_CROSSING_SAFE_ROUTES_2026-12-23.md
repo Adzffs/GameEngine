@@ -28,3 +28,31 @@ Run `node tests/test_river_crossing_geography.js` from a clean candidate and `no
 Reviewed default master `756d207d2715360289841c0b59c1b92e35f62670`, #74 at `a5f297d0751d503e7dda5f58c3bab3384737661a`, 29 open PR summaries and both open issues. #51 remains proposed lore. The prior #82 audit flattened coordinates before checking bounds; e.g. x=100 could alias x=0 on the next row. Oversized building footprints could also enter huge loops before any rejection. Reject malformed geometry up front: exact string terrain rows, integer ground positions, unique nonempty IDs, 4096 placement and 64 building caps, and bounded interior-door building geometry from [starter import](STARTER_WORLD_IMPORT.md) and [ADR-020](../07-decisions/ADR_020_STATIC_BUILDING_SHELLS.md). No collision/map/content changes. The audit intentionally retains overlapping-position synthetic hazard probes; full placement/footprint validity still belongs to the native validator.
 
 Verification: 35 check invocations (5 funding, 12 safety, 18 malformed geometry) passed in isolated V8 using the exact proposed JS source/tests and fetched authored/published inputs. Entire audit output was byte-identical after JSON serialization to the previous implementation for both maps. Native Git ls-remote failed DNS again; native Node, full runtime importer and in-game behavior remain unverified. QA-002 and W1 remain in progress; no gate closed. Next: run native geography regression and runtime world validation on the consolidated candidate, then apply the visual landmark pass without changing essential route access.
+
+## 08:00 environmental identity draft — visible terrain rather than new lore
+
+Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, #74 at `a5f297d0751d503e7dda5f58c3bab3384737661a`, 29 open PR summaries, both issues, both roadmap/backlog versions, and #51. The latter remains unapproved lore. This is a sibling authoring draft, not a replacement for the current canonical or published world.
+
+[Landmark draft](../../../content/worlds/river-crossing.landmark-draft.json) advances the snapshot revision from 1 to 2. It reuses the existing stone ground material to distinguish the northern causeway from the dirt southern causeway and to visually mark the outdoor workshop frontage. The environmental reading is a more maintained northern crossing and a hard-wearing working yard, not established historical canon.
+
+| Area | Inclusive coordinates | Change |
+|---|---|---|
+| North causeway and approaches | x=44..58, y=29..31 | 45 dirt tiles to stone |
+| Workshop frontage | x=66..75, y=52..54 | 30 dirt tiles to stone |
+| South crossing, all other terrain, placements and buildings | unchanged | none |
+
+Both materials are walkable in [Tile.cpp](../../../src/World/Tile/Tile.cpp). No new asset, collision, elevation, prop, NPC, resource, quest, save schema, published manifest or default launcher changes. This is the first small reversible W1 presentation experiment; not a claim of improved player recognition. Do not overwrite the canonical map or share a persistent save with a different world revision.
+
+Open the sibling JSON in Studio, or from a compatible built checkout run:
+
+```powershell
+.\build-client\GameEngine.exe --world content\worlds\river-crossing.landmark-draft.json --profile fresh --no-save
+```
+
+Generate a disposable overview using the existing renderer (choose an unused output path):
+
+```sh
+python tools/render_world_overview.py content/worlds/river-crossing.landmark-draft.json river-crossing-landmark-review.svg --title "River Crossing landmark draft"
+```
+
+Evidence: 7 new checks plus the prior 35 reported check cases passed using exact fetched JS and map inputs in isolated V8. Entire static audit matches both canonical and published inputs, including 9,273/9,273 walkable/reachable tiles, safe service counts 27/27/27/16, funding distances and Mossling placement probes. All 75 changes are dirt-to-stone within the two rectangles, and nonvisual fields are identical except revision. Native Git ls-remote again failed DNS; native Node checkout, importer, actual rendering, recognition and live navigation are not verified. The new sibling is not published. GAME-002/003/005, W1, ART-002 and QA-002 remain open. Next: compare actual visuals at game scale and record whether a fresh player can tell crossings apart; if not, add distinctive existing-kit props only after checking sightlines and approaches. No release gate closed.
