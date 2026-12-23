@@ -70,3 +70,44 @@ Reviewed default master `756d207d2715360289841c0b59c1b92e35f62670`, #74 at `a5f2
 The review-only sibling advances to revision 3: 19 new grass/dirt-to-stone tiles, 94 total changes versus canonical, with all prior crossing changes preserved. This improves the intended visual connection, not movement speed or collision. The bank and station objects retain their exact IDs/positions; water, buildings, actor homes, resources, region identity, quests, canonical and published worlds remain unchanged. The narrow door apron widens into the yard rather than paving the whole district. No new historical interpretation is implied.
 
 Verification: 47 actual check invocations passed in isolated V8 using the exact proposed JS and fetched JSON (5 funding, 12 safety, 18 malformed geometry, 12 landmark). Static audit equality to canonical and published maps includes 9,273 reachable tiles and safe service counts 27/27/27/16. The map JSON was parsed and all nonvisual fields compared; the two new paved connections and exact allowed change counts are checked. Native Git ls-remote still fails DNS; native Node is present but full checkout, importer, live route choice and rendering remain unverified. No release gate closed. GAME-002/003, ART-002, W1, QA-002 remain open. Next: compare actual player-scale screenshots of bank approach and workshop door/yard; check both station interactions and return to the north road from a disposable fresh session. Do not add collision, replace the canonical world, or adopt proposed lore before review.
+
+## 14:00 art review — matched native renderer capture plan
+
+Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, #74 at `a5f297d0751d503e7dda5f58c3bab3384737661a`, 29 open PR summaries, both outstanding issues, both roadmap/backlog versions and #51 (unapproved lore). #80's funding work remains separate. Existing [contextual variation](WORLD_VARIATION_2026-11-19.md) already implements grass, flowers, reeds, leaf litter, worn paths and building condition. Do not duplicate it or add unreviewed props before observing the actual landmark draft. The W1/W2 research calls for cues that work at normal game scale, not just an overview.
+
+Added [capture planner](../../../tools/plan_river_crossing_captures.js) and [focused checks](../../../tests/test_river_crossing_capture_plan.js). The planner produces 24 argument-vector commands (12 matched pairs) for the existing `EmbervaleRenderPreview` executable, using precisely the same focus, zoom and depletion flags for both maps. It checks schema, extent, unchanged non-terrain fields, row symbols and static focus legality for these fixtures. It is a narrow terrain-only comparison, not a native importer or general snapshot validator. It writes no files; its JSON identifies both inputs by SHA-256 and explicitly says planned-not-rendered. The caller creates a new output folder and executes the commands; no existing capture directory is accepted by the planner.
+
+| Scene | Focus | Review criterion |
+|---|---|---|
+| Arrival | 5,28 | First route and guide are visible at normal scale |
+| Bank / detail | 33,29 | Apron, chest, clear approach; compare at 1 and 1.5 zoom |
+| North and south crossings | 51,30 / 51,63 | Surface contrast and continuous bank edges |
+| Workshop yard / interior | 69,51 / 69,47 | Connected door and station yard; inspect roof cutaway and repairs |
+| Woodland / depleted | 23,59 | Existing clustered vegetation and leaf litter, including stump state |
+| Mossling clearing | 27,65 | Visible creature, clear ground and retreat |
+| Quarry / depleted | 87,57 | Distinct rough ground, ore and rubble |
+
+From the pinned candidate checkout (PowerShell example; choose a previously unused output directory and retain the JSON separately):
+
+```powershell
+node tests/test_river_crossing_capture_plan.js
+cmake --build build-client --target EmbervaleRenderPreview
+$plan = node tools/plan_river_crossing_captures.js build-client/EmbervaleRenderPreview.exe river-crossing-art-review | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $plan.status -ne 'planned-not-rendered') { throw 'Capture plan failed' }
+New-Item -ItemType Directory -Path $plan.output -ErrorAction Stop | Out-Null
+Push-Location $plan.cwd
+try {
+    foreach ($job in $plan.commands) {
+        $exe = $job.argv[0]
+        $arguments = @($job.argv | Select-Object -Skip 1)
+        & $exe @arguments
+        if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $job.argv[2] -PathType Leaf)) {
+            throw "Capture failed: $($job.scene) / $($job.variant)"
+        }
+    }
+} finally { Pop-Location }
+```
+
+Keep the exact executable/build commit and assets with the eventual evidence; the generated plan is not a capture receipt. Review pairs at normal size first. Inspect the detail pairs for edge seams, roof/cutaway, clutter and station silhouettes. If crossing or bank cues are still unclear, make a narrowly scoped presentation change and repeat the same fixtures. Static screenshots cannot prove navigation, targeting, GPU performance or recognition by a fresh player.
+
+Evidence: twelve focused check invocations passed in isolated V8 using the exact published script's exported planner, exact test source and both fetched snapshots (baseline blob `7b6bb74b8fed3b92117cd38a50b89ec84d0aa508`; draft blob `8f10150f74bc19f543e64a4483efcf6db0b2aa3a`). All 24 planned output names are unique; all pairs share options; malformed rows, changed geometry and blocked focus probes reject. Both committed source files were read back and matched. Native Git ls-remote again failed DNS. Native Node CLI, actual PNGs, SDL importer, live interactions and visual acceptance were not run. No production art, layout, runtime or lore changes in this follow-up. W1/W2, ART-002/004, GAME-002/003/005 and QA-005 remain open; no release gate closed.
