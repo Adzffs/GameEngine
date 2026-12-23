@@ -56,3 +56,17 @@ python tools/render_world_overview.py content/worlds/river-crossing.landmark-dra
 ```
 
 Evidence: 7 new checks plus the prior 35 reported check cases passed using exact fetched JS and map inputs in isolated V8. Entire static audit matches both canonical and published inputs, including 9,273/9,273 walkable/reachable tiles, safe service counts 27/27/27/16, funding distances and Mossling placement probes. All 75 changes are dirt-to-stone within the two rectangles, and nonvisual fields are identical except revision. Native Git ls-remote again failed DNS; native Node checkout, importer, actual rendering, recognition and live navigation are not verified. The new sibling is not published. GAME-002/003/005, W1, ART-002 and QA-002 remain open. Next: compare actual visuals at game scale and record whether a fresh player can tell crossings apart; if not, add distinctive existing-kit props only after checking sightlines and approaches. No release gate closed.
+
+## 10:00 geography follow-up — connect the working and records frontages
+
+Reviewed default master `756d207d2715360289841c0b59c1b92e35f62670`, #74 at `a5f297d0751d503e7dda5f58c3bab3384737661a`, 29 open PR summaries, both open issues, master and consolidated roadmaps/backlogs, and #51's proposed clue locations. #51 remains separate and unapproved. The existing [W1 research](playtest-research-2026-12-10/interface-and-world.md#w1-make-the-existing-route-readable) specifically calls for a clear bank approach and a connected workshop door, yard and station approaches. The revision-2 draft paved the frontage but left a grass gap between it and the door and two stations. Address these immediate visual connectors using the existing stone tile, not new props or story clues.
+
+| Inclusive coordinates | Additional changes | Purpose |
+|---|---:|---|
+| x=32..34, y=28; (33,27) | 4 | Bank apron meets the dirt north road at (33,29). |
+| x=68..70, y=49 | 3 | Workshop doorway apron south of the existing door (69,48). |
+| x=68..73, y=50..51 | 12 | Connect the station ground and cardinal approach tiles (68,51) and (73,51) to the existing frontage. |
+
+The review-only sibling advances to revision 3: 19 new grass/dirt-to-stone tiles, 94 total changes versus canonical, with all prior crossing changes preserved. This improves the intended visual connection, not movement speed or collision. The bank and station objects retain their exact IDs/positions; water, buildings, actor homes, resources, region identity, quests, canonical and published worlds remain unchanged. The narrow door apron widens into the yard rather than paving the whole district. No new historical interpretation is implied.
+
+Verification: 47 actual check invocations passed in isolated V8 using the exact proposed JS and fetched JSON (5 funding, 12 safety, 18 malformed geometry, 12 landmark). Static audit equality to canonical and published maps includes 9,273 reachable tiles and safe service counts 27/27/27/16. The map JSON was parsed and all nonvisual fields compared; the two new paved connections and exact allowed change counts are checked. Native Git ls-remote still fails DNS; native Node is present but full checkout, importer, live route choice and rendering remain unverified. No release gate closed. GAME-002/003, ART-002, W1, QA-002 remain open. Next: compare actual player-scale screenshots of bank approach and workshop door/yard; check both station interactions and return to the north road from a disposable fresh session. Do not add collision, replace the canonical world, or adopt proposed lore before review.

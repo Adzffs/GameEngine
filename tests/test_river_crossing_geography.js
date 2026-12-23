@@ -92,10 +92,10 @@ rejectsEdit(s => { s.buildings.push({...s.buildings[0]}); }, "Invalid or duplica
 console.log("River Crossing malformed geometry: 18 checks passed");
 
 
-// Review-only landmark draft: use existing stone terrain to distinguish the
-// northern causeway and workshop frontage, preserving the dirt south crossing.
+// Review-only landmark draft: retain the distinct north causeway and connect
+// the bank and workshop frontage with the existing stone terrain.
 const landmark = require("../content/worlds/river-crossing.landmark-draft.json");
-check(landmark.revision === snapshot.revision + 1, "landmark draft advances revision once");
+check(landmark.revision === snapshot.revision + 2, "landmark draft advances revision twice");
 const withoutTerrainRows = s => {
     const copy = JSON.parse(JSON.stringify(s));
     delete copy.revision;
@@ -104,20 +104,32 @@ const withoutTerrainRows = s => {
 };
 check(JSON.stringify(withoutTerrainRows(landmark)) === JSON.stringify(withoutTerrainRows(snapshot)),
     "landmark draft must preserve every non-visual field");
-let northStone = 0, workshopStone = 0, otherChanges = 0;
+let northStone = 0, workshopStone = 0, bankStone = 0, doorStone = 0, yardStone = 0, otherChanges = 0;
 for (let y=0; y<100; y++) for (let x=0; x<100; x++) {
     const before = snapshot.terrain.rows[y][x], after = landmark.terrain.rows[y][x];
     if (before === after) continue;
-    if (before !== "D" || after !== "S") { otherChanges++; continue; }
-    if (x>=44 && x<=58 && y>=29 && y<=31) northStone++;
-    else if (x>=66 && x<=75 && y>=52 && y<=54) workshopStone++;
+    if (!/[GD]/.test(before) || after !== "S") { otherChanges++; continue; }
+    if (before === "D" && x>=44 && x<=58 && y>=29 && y<=31) northStone++;
+    else if (before === "D" && x>=66 && x<=75 && y>=52 && y<=54) workshopStone++;
+    else if ((x>=32 && x<=34 && y===28) || (x===33 && y===27)) bankStone++;
+    else if (x>=68 && x<=70 && y===49) doorStone++;
+    else if (x>=68 && x<=73 && y>=50 && y<=51) yardStone++;
     else otherChanges++;
 }
 check(northStone === 45, "northern causeway must have 45 stone tiles");
 check(workshopStone === 30, "workshop frontage must have 30 stone tiles");
+check(bankStone === 4, "bank frontage must have four new stone tiles");
+check(doorStone === 3, "workshop doorway must have three new stone tiles");
+check(yardStone === 12, "workshop station yard must have twelve new stone tiles");
 check(otherChanges === 0, "all other tiles including southern causeway must be unchanged");
+const stone = ([x,y]) => landmark.terrain.rows[y][x] === "S";
+check([[69,48],[69,49],[69,50],[69,51],[69,52],[68,51],
+    [70,51],[71,51],[72,51],[73,51]].every(stone),
+    "door and both station approach tiles must connect to the stone yard");
+check(landmark.terrain.rows[29][33] === "D" && [[32,28],[33,28],[34,28],[33,27]].every(stone),
+    "bank approach must visibly join the unchanged northern road");
 check(JSON.stringify(auditRiverCrossing(landmark)) === JSON.stringify(auditRiverCrossing(snapshot)),
     "landmark draft must preserve the entire static geography audit");
 check(JSON.stringify(auditRiverCrossing(landmark)) === JSON.stringify(auditRiverCrossing(publication)),
     "landmark draft must preserve published-map static geography");
-console.log("River Crossing landmark draft: 7 checks passed");
+console.log("River Crossing landmark draft: 12 checks passed");
