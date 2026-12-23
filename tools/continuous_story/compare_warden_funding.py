@@ -1,0 +1,92 @@
+"""Compare two successful, matched Warden funding arms without running the game."""
+import argparse
+import json
+from pathlib import Path
+import re
+import sys
+
+from check_warden_receipt import STAGES, check_directory
+
+
+def load_arm(root, funding):
+    manifest = json.loads((root / 'inputs.json').read_text(encoding='utf-8'))
+    if not isinstance(manifest, dict) or manifest.get('funding') != funding:
+        raise ValueError(f'{funding}: invalid manifest funding')
+    target = manifest.get('target_tonics')
+    timeout = manifest.get('timeout_seconds')
+    if type(target) is not int or not 0 <= target <= 32 or type(timeout) is not int or not 1 <= timeout <= 600:
+        raise ValueError(f'{funding}: invalid manifest target or timeout')
+    command = manifest.get('command')
+    if (not isinstance(command, list) or len(command) != 4 or
+            not all(isinstance(arg, str) and arg for arg in command) or
+            command[1:3] != ['--replay-starter-short-journey', '--world'] or
+            command[0] == command[3]):
+        raise ValueError(f'{funding}: invalid manifest command')
+    hashes = manifest.get('sha256')
+    if (not isinstance(hashes, dict) or set(hashes) != {command[0], command[3]} or
+            not all(isinstance(h, str) and re.fullmatch(r'[0-9a-f]{64}', h) for h in hashes.values())):
+        raise ValueError(f'{funding}: invalid manifest hashes')
+    checked = check_directory(root, target, funding)
+    saved = json.loads((root / 'warden-receipt.json').read_text(encoding='utf-8'))
+    if checked != saved:
+        raise ValueError(f'{funding}: saved receipt differs from rechecked logs')
+    if any(not r['tonic_target_explicit'] or r['supplies'] is None for r in checked['routes'].values()):
+        raise ValueError(f'{funding}: explicit target and healing evidence required')
+    return checked, hashes[command[0]], hashes[command[3]], timeout
+
+
+def compare(copper_root, shield_root):
+    copper, copper_binary, world, timeout = load_arm(copper_root, 'copper')
+    shield, shield_binary, shield_world, shield_timeout = load_arm(shield_root, 'shields')
+    if world != shield_world or timeout != shield_timeout or copper['tonic_target'] != shield['tonic_target']:
+        raise ValueError('arms differ in world hash, timeout or tonic target')
+    if copper_binary == shield_binary:
+        raise ValueError('arms must use distinct instrumented binaries')
+    routes = {}
+    for route in ('Torren', 'Nessa'):
+        c, s = copper['routes'][route], shield['routes'][route]
+        if any(c['stages'][stage] != s['stages'][stage] for stage in STAGES[:8]):
+            raise ValueError(f'{route}: pre-funding checkpoints differ')
+        if any(c['supplies'][key] != s['supplies'][key] for key in ('tonics_before', 'meat_before')):
+            raise ValueError(f'{route}: actual starting healing supplies differ')
+        def metrics(r):
+            return dict(preparation_ticks=r['metrics']['continuous_warden_prep_ticks'],
+                        sale_visits=r['metrics']['continuous_warden_sales'],
+                        tonics_purchased=r['metrics']['continuous_warden_tonics_purchased'],
+                        fight_ticks=r['metrics']['warden_fight_phase_ticks'],
+                        total_ticks=r['stages']['heart_claimed']['ticks'],
+                        minimum_health=r['metrics']['warden_minimum_health'],
+                        damage_taken=r['metrics']['warden_damage_taken'],
+                        damage_dealt=r['metrics']['warden_damage_dealt'],
+                        food_used=r['metrics']['warden_food_used'],
+                        prepared_health=r['stages']['warden_prepared']['hp'],
+                        prepared_coins=r['stages']['warden_prepared']['coins'],
+                        final_coins=r['stages']['heart_claimed']['coins'],
+                        tonics_left=r['supplies']['tonics_after'], meat_left=r['supplies']['meat_after'])
+        cm, sm = metrics(c), metrics(s)
+        routes[route] = dict(copper=cm, shields=sm,
+                             shields_minus_copper={key: sm[key] - cm[key] for key in cm},
+                             shield_batch_evidence=s['shield_batches'])
+    return dict(log_comparison_passed=True, tonic_target=copper['tonic_target'],
+                world_sha256=world, copper_binary_sha256=copper_binary,
+                shield_binary_sha256=shield_binary, timeout_seconds=timeout, routes=routes,
+                build_provenance_verified=False, native_execution_performed_by_comparator=False,
+                human_pacing_measured=False, balance_approved=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('copper', type=Path)
+    parser.add_argument('shields', type=Path)
+    args = parser.parse_args()
+    try:
+        result = compare(args.copper, args.shields)
+    except (OSError, ValueError) as exc:
+        print(f'Warden funding comparison rejected: {exc}', file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

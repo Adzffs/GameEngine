@@ -199,3 +199,20 @@ GAME-004/005/007 and QA-002: close the observational gap in #80 before drawing b
 Verification: six focused helper test methods passed in normal and optimized Python 3.13.5. Tested helper blob 4f030b03a6bf38f2f9111512a2d808636634779d, test blob 389388e7f3bbca06bd1e0cd7d7156fb0df410582. The existing receipt and mocked runner fixtures were updated to supply consistent shield evidence; their integrated execution remains pending. Reproduce with python -B -m unittest discover -s tests -p 'test_warden_shield_batches.py' -v and the existing receipt/funding-arm suites, repeating with -O. Native Git checkout failed DNS again. No native shield arm, balance result, human timing or release acceptance claimed.
 
 Coordination: master 756d207d, consolidated #74 a5f297d, prior #80 f42d28ed; reviewed both roadmap versions, consolidated backlog, 29 open PR summaries, two open issues, #77/#79/#82 and Burger #51. Extend #80, not another branch. GAME-004/005/007 and QA-002 remain in progress; REL-002 remains planned. Next: run the two matched native arms, compare verified phase totals and actual survival, and preserve failures. No runtime balance, lore, CI, master, spending or release changes.
+
+
+## 23 December — matched funding comparison (18:00 review)
+
+GAME-004/005/007 and QA-002: compare both funding policies only after rechecking all eight raw attempts against their individual saved receipts. New `compare_warden_funding.py` reads the two runner directories, checks recorded world hashes, target, timeout and distinct executable hashes, requires identical observed pre-funding checkpoints and actual starting healing counts per route, and reports copper/shields values and signed shields-minus-copper deltas for 14 metrics including preparation, sales, fight, total ticks, minimum health, damage, healing, and coin balances. Shield batch details remain available. Reject mismatches instead of reporting an apparently faster but incomparable run. The hashes are recorded manifest claims, not independently authenticated build provenance; equal checkpoints are not proof of complete identical state or RNG. Different combat outcomes must be assessed, not hidden. No recommendation or automatic balance change follows from a passing comparison.
+
+After both matched native arms succeed using the preceding commands, run:
+
+```sh
+python -B "$TOOL/compare_warden_funding.py" "$EVIDENCE/copper-28" "$EVIDENCE/shields-28"
+```
+
+Keep stdout only for a successful comparison; retain original logs, manifests, receipts, build commands and source pins. Do not overwrite evidence or substitute synthetic results. Negative tick deltas indicate a faster shield arm, not real-time player pacing. Assess safety margin, XP (not measured by this comparator), and independent seeds separately.
+
+Verification: Python 3.13.5 on Linux, 11/11 focused unit tests normal and 11/11 with -O; local imported receipt dependency was a stub and every receipt check was mocked. Tests exercise comparison logic and manifest/receipt rejection, not native game execution or integrated raw-log validation. Reproduce with `python -B -m unittest discover -s tests -p 'test_warden_funding_comparison.py' -v` and repeat with -O. Tested comparator blob 0bc5fb6f2d2a6e41441a070d584d0035c3b3834f and test blob fb3fb87f7c66c264f66795b928b78e7182e550a9. Native Git checkout still fails DNS. Integrated comparator, receipt/runner suites and actual shield gameplay remain pending.
+
+Coordination: master 756d207d, consolidated #74 a5f297d, #80 e02e5e7; reviewed both roadmap/backlog versions, 29 open PR summaries, both open issues, recent master commits, #79 native report and #82 visual work. Burger #51 remains proposed lore; no new shield native evidence found in #80. Extend the dedicated #80 branch instead of creating another. GAME-004/005/007 and QA-002 remain in progress; REL-002 remains planned. Next priority: actual matched native comparison and clean Windows installation/recovery, not further price changes based on synthetic evidence. No production balance, lore, CI, master, spending or release changes.
