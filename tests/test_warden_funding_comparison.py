@@ -33,6 +33,7 @@ class FundingComparisonTests(unittest.TestCase):
                                        warden_damage_dealt=100, warden_food_used=2),
                           supplies=dict(tonics_before=28, meat_before=3, tonics_after=27, meat_after=2),
                           tonic_target_explicit=True, shield_batches=None if i == 0 else {'pairs': 1})
+            record['stages']['warden_prepared']['coins'] = 1
             if i:
                 record['metrics']['continuous_warden_prep_ticks'] = 8
                 for stage in comparison.STAGES[8:]:
@@ -64,10 +65,51 @@ class FundingComparisonTests(unittest.TestCase):
         for route in result['routes'].values():
             self.assertEqual(route['shields_minus_copper']['preparation_ticks'], -2)
             self.assertEqual(route['shields_minus_copper']['total_ticks'], -2)
-            self.assertEqual(route['shields_minus_copper']['prepared_coins'], 4)
+            self.assertEqual(route['shields_minus_copper']['prepared_coins'], 8)
+            self.assertEqual(route['funding_budget']['copper']['copper_ore_sold_inferred'], 8)
+            self.assertEqual(route['funding_budget']['shields']['coins_earned'], 24)
         self.assertFalse(result['balance_approved'])
         self.assertFalse(result['build_provenance_verified'])
         self.assertFalse(result['native_execution_performed_by_comparator'])
+
+    def test_impossible_copper_budget(self):
+        self.arms['copper']['routes']['Torren']['stages']['warden_prepared']['coins'] = 5
+        self.save('copper')
+        with self.assertRaisesRegex(ValueError, 'sale budget'):
+            self.compare()
+
+    def test_impossible_visit_count(self):
+        self.arms['copper']['routes']['Torren']['metrics']['continuous_warden_sales'] = 0
+        self.save('copper')
+        with self.assertRaisesRegex(ValueError, 'visit count'):
+            self.compare()
+
+    def test_shield_pair_count(self):
+        self.arms['shields']['routes']['Torren']['shield_batches']['pairs'] = 2
+        self.save('shields')
+        with self.assertRaisesRegex(ValueError, 'pair count'):
+            self.compare()
+
+    def test_matched_overpurchase(self):
+        for policy in ('copper', 'shields'):
+            self.arms[policy]['routes']['Torren']['supplies']['tonics_before'] = 29
+            self.save(policy)
+        with self.assertRaisesRegex(ValueError, 'purchase budget'):
+            self.compare()
+
+    def test_already_funded(self):
+        for policy in ('copper', 'shields'):
+            for record in self.arms[policy]['routes'].values():
+                record['stages']['heart_accepted']['coins'] = 25
+                record['stages']['warden_prepared']['coins'] = 5
+                record['metrics']['continuous_warden_sales'] = 0
+                if policy == 'shields':
+                    record['shield_batches']['pairs'] = 0
+            self.save(policy)
+        result = self.compare()
+        for route in result['routes'].values():
+            self.assertEqual(route['funding_budget']['copper']['coins_earned'], 0)
+            self.assertEqual(route['funding_budget']['shields']['shield_pairs'], 0)
 
     def test_world_mismatch(self):
         self.manifest_change(lambda m: m['sha256'].update({'/shields/world': 'b'*64}))
