@@ -150,6 +150,8 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS))
         self.assertEqual(result['ctest_nonpassing'], [])
         self.assertEqual(result['python_tests']['successful'], 1)
+        self.assertTrue(result['python_tests']['all_discovered_passed'])
+        self.assertTrue(all(not items for items in result['python_tests']['nonpassing_details'].values()))
         self.assertEqual(len(result['steps']), 9)
         self.assertTrue(all((self.output / x['log']).is_file() for x in result['steps']))
 
@@ -223,6 +225,47 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['python_tests']['discovered'], 2)
         self.assertEqual(result['python_tests']['successful'], 1)
         self.assertEqual(result['python_tests']['skipped'], 1)
+        self.assertFalse(result['python_tests']['all_discovered_passed'])
+        self.assertEqual(result['python_tests']['nonpassing_details']['skipped'],
+                         [{'test': 'test_fixture.Test.test_skip', 'reason': 'fixture'}])
+
+    def test_class_fixture_skip_identified_without_inflating_passes(self):
+        result = self.review_python_fixture(
+            'import unittest\nclass Test(unittest.TestCase):\n def test_ok(self): pass\n'
+            'class Skipped(unittest.TestCase):\n @classmethod\n'
+            ' def setUpClass(cls): raise unittest.SkipTest("class fixture")\n'
+            ' def test_a(self): pass\n def test_b(self): pass\n')
+        self.assertEqual(result['status'], 'commands_passed')
+        report = result['python_tests']
+        self.assertEqual((report['discovered'], report['run'], report['successful']), (3, 1, 1))
+        self.assertFalse(report['all_discovered_passed'])
+        self.assertEqual(report['nonpassing_details']['skipped'],
+                         [{'test': 'setUpClass (test_fixture.Skipped)', 'reason': 'class fixture'}])
+
+    def test_python_expected_failure_is_not_complete_coverage(self):
+        result = self.review_python_fixture(
+            'import unittest\nclass Test(unittest.TestCase):\n def test_ok(self): pass\n'
+            ' @unittest.expectedFailure\n def test_xfail(self): self.fail("fixture")\n')
+        self.assertEqual(result['status'], 'commands_passed')
+        report = result['python_tests']
+        self.assertFalse(report['all_discovered_passed'])
+        self.assertEqual(report['nonpassing_details']['expected_failures'],
+                         ['test_fixture.Test.test_xfail'])
+
+    def test_python_nonpassing_ids_include_subtests_errors_and_unexpected_success(self):
+        result = self.review_python_fixture(
+            'import unittest\nclass Test(unittest.TestCase):\n def test_ok(self): pass\n'
+            ' def test_sub(self):\n  with self.subTest(i=1): self.fail("fixture")\n'
+            ' def test_error(self): raise RuntimeError("fixture")\n'
+            ' @unittest.expectedFailure\n def test_xpass(self): pass\n')
+        self.assertEqual(result['status'], 'failed')
+        report = result['python_tests']
+        self.assertFalse(report['all_discovered_passed'])
+        self.assertEqual(report['nonpassing_details']['failures'],
+                         ['test_fixture.Test.test_sub (i=1)'])
+        self.assertEqual(report['nonpassing_details']['errors'], ['test_fixture.Test.test_error'])
+        self.assertEqual(report['nonpassing_details']['unexpected_successes'],
+                         ['test_fixture.Test.test_xpass'])
 
     def test_failing_python_discovery_retains_counts(self):
         result = self.review_python_fixture('import unittest\nclass Test(unittest.TestCase):\n'

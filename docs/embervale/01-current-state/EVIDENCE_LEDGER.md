@@ -18,6 +18,12 @@ The [11 December follow-up](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) 
 
 This ledger is the factual boundary for the documentation pack. A roadmap can describe ambitious future work while this file remains conservative about what exists and what was verified.
 
+## 24 December 2026 — Python acceptance receipt coverage (02:00)
+
+On [PR #74](https://github.com/Adzffs/GameEngine/pull/74), after `2328d3839a94daebf2f73844f78dc18d63e397f1`, extend the existing Python discovery receipt for QA-002 / REL-002. The previous count-only report made it difficult to distinguish an intentional platform skip from missing coverage. Following the [Python unittest TestResult contract](https://docs.python.org/3/library/unittest.html#unittest.TestResult), retain existing counters and exit policy, record skipped IDs and reasons plus failure/error/expected-failure/unexpected-success IDs (including fixture and subtest IDs), and explicitly report `all_discovered_passed`. Mixed skips and expected failures remain allowed by the existing command-status policy, but do not constitute complete discovery coverage. This flag is not a substitute for the full suite or release gates.
+
+Verification: native Python 3.13.5 ran nine disposable discovery scenarios: clean, method skip, class fixture skip, failure, error, expected failure, unexpected success, failed subtest and empty discovery. All nine matched the expected exit code, details and completeness indicator. Three additional full-runner fixture methods and two existing fixture assertions are provided; the complete repository test module and full game suite are not executed here. Native GitHub checkout failed DNS resolution on this run. No gameplay, CI, saves, map or lore changes. Current Windows packaging, full pinned Linux acceptance and human starter acceptance remain open. Review skip identities before any release decision; do not transfer earlier receipts to this revision.
+
 ## 22 December 2026 — River Crossing review evidence and remaining acceptance
 
 This is a cross-branch evidence index, not a new test receipt or a release decision. Default branch remains `756d207d2715360289841c0b59c1b92e35f62670`. The following results are contributor reports inspected on 22 December; the exact tested source is not interchangeable with a newer PR head.

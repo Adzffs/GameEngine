@@ -67,7 +67,18 @@ evidence = {'discovered': discovered, 'run': result.testsRun,
             'successful': result.successful, 'skipped': len(result.skipped),
             'failures': len(result.failures), 'errors': len(result.errors),
             'expected_failures': len(result.expectedFailures),
-            'unexpected_successes': len(result.unexpectedSuccesses)}
+            'unexpected_successes': len(result.unexpectedSuccesses),
+            'nonpassing_details': {
+                'skipped': [{'test': test.id(), 'reason': reason} for test, reason in result.skipped],
+                'failures': [test.id() for test, _ in result.failures],
+                'errors': [test.id() for test, _ in result.errors],
+                'expected_failures': [test.id() for test, _ in result.expectedFailures],
+                'unexpected_successes': [test.id() for test in result.unexpectedSuccesses],
+            },
+            'all_discovered_passed': bool(discovered and result.successful == discovered
+                                          and result.testsRun == discovered
+                                          and result.wasSuccessful()
+                                          and not result.skipped and not result.expectedFailures)}
 Path(sys.argv[1]).write_text(json.dumps(evidence, indent=2) + '\\n', encoding='utf-8')
 if not result.successful:
     print('Python discovery produced no successful test methods', file=sys.stderr)
