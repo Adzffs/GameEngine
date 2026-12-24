@@ -65,15 +65,22 @@ class ReviewTests(unittest.TestCase):
         return result
 
     def client_fixture(self, missing=None, disabled=None, missing_headless=None):
+        if not shutil.which('ninja'):
+            self.skipTest('Ninja required for client acceptance')
         commit, tree = self.fixture(missing=missing_headless)
         sdl_dir = self.root / 'sdl'
         sdl_dir.mkdir()
         (sdl_dir / 'SDL3Config.cmake').write_text('# fixture, not an SDL library\n')
         with (self.source / 'CMakeLists.txt').open('a') as cmake:
             cmake.write('if(GAMEENGINE_BUILD_CLIENT AND GAMEENGINE_BUILD_GRAPHICS_TESTS)\n')
-            for name in sorted(runner.CLIENT_REQUIRED_TESTS - {missing}):
+            for name in sorted(runner.CLIENT_REQUIRED_TESTS - {missing, 'WorldArtPackagingIntegration'}):
                 cmake.write(f'add_test(NAME {name} COMMAND ${{CMAKE_COMMAND}} -E true)\n')
                 cmake.write(f'set_tests_properties({name} PROPERTIES LABELS client)\n')
+            if missing != 'WorldArtPackagingIntegration':
+                cmake.write('if(CMAKE_GENERATOR MATCHES "^Ninja")\n'
+                            'add_test(NAME WorldArtPackagingIntegration COMMAND ${CMAKE_COMMAND} -E true)\n'
+                            'set_tests_properties(WorldArtPackagingIntegration PROPERTIES LABELS client)\n'
+                            'endif()\n')
             if disabled:
                 cmake.write(f'set_tests_properties({disabled} PROPERTIES DISABLED TRUE)\n')
             cmake.write('add_test(NAME DummyEnvironment COMMAND "${Python3_EXECUTABLE}" '
@@ -88,7 +95,8 @@ class ReviewTests(unittest.TestCase):
 
     def test_client_mode_all_labels_and_driver_override(self):
         sdl_dir, commit, tree = self.client_fixture()
-        with patch.dict(os.environ, {'SDL_AUDIO_DRIVER': 'hardware', 'SDL_VIDEO_DRIVER': 'hardware'}):
+        with patch.dict(os.environ, {'SDL_AUDIO_DRIVER': 'hardware', 'SDL_VIDEO_DRIVER': 'hardware',
+                                     'CMAKE_GENERATOR': 'Unix Makefiles'}):
             result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
         self.assertEqual(result['status'], 'commands_passed')
         self.assertEqual(result['registered_all'],
@@ -96,6 +104,9 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['ctest_passed'], result['registered_all'])
         self.assertNotIn('registered_headless', result)
         self.assertEqual(result['sdl_dir'], str(sdl_dir))
+        self.assertIn('WorldArtPackagingIntegration', result['required_tests'])
+        configure = next(step['command'] for step in result['steps'] if step['name'] == 'configure')
+        self.assertEqual(configure[configure.index('-G') + 1], 'Ninja')
         self.assertEqual(result['ctest_nonpassing'], [])
         self.assertEqual(result, json.loads((self.output / 'receipt.json').read_text()))
 
@@ -136,6 +147,19 @@ class ReviewTests(unittest.TestCase):
         result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
         self.assertEqual(result['status'], 'failed')
         self.assertEqual(result['ctest_nonpassing'], [name])
+
+    def test_client_mode_missing_packaging_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing='WorldArtPackagingIntegration')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['WorldArtPackagingIntegration'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_client_mode_disabled_packaging_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(disabled='WorldArtPackagingIntegration')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['ctest_nonpassing'], ['WorldArtPackagingIntegration'])
 
     def test_client_mode_invalid_sdl_path(self):
         commit, tree = self.fixture()
@@ -190,6 +214,9 @@ class ReviewTests(unittest.TestCase):
         result = self.run_review()
         self.assertEqual(result['status'], 'commands_passed')
         self.assertEqual(result['registered_headless'], len(runner.REQUIRED_TESTS))
+        self.assertNotIn('WorldArtPackagingIntegration', result['required_tests'])
+        configure = next(step['command'] for step in result['steps'] if step['name'] == 'configure')
+        self.assertNotIn('-G', configure)
         self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS))
         self.assertEqual(result['ctest_nonpassing'], [])
         self.assertEqual(result['python_tests']['successful'], 1)

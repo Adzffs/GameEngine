@@ -17,12 +17,11 @@ Default branch inspected at `756d207d2715360289841c0b59c1b92e35f62670`; reviewed
 Use a clean detached checkout of the exact reviewed #74 successor, separate from the developer's active tree. Choose an empty/nonexistent external evidence directory. Record the expected commit and tree from GitHub before checkout, and substitute those full values below (do not accept whichever revision happens to be checked out). Use Ninja and SDL 3.4 or newer, as required by the existing registered tests. Example from the clean checkout, with `PIN`, `TREE`, `SDL_DIR` and `EVIDENCE` set explicitly:
 
 ```sh
-CMAKE_GENERATOR=Ninja python -B tools/run_headless_review.py . "$EVIDENCE" "$PIN" "$TREE" \
-  --jobs 8 --test-jobs 1 --sdl-dir "$SDL_DIR" \
-  --require-test AudioPcmPeakTests --require-test WorldArtPackagingIntegration
+python -B tools/run_headless_review.py . "$EVIDENCE" "$PIN" "$TREE" \
+  --jobs 8 --test-jobs 1 --sdl-dir "$SDL_DIR"
 ```
 
-Both explicit names are required because the PCM addition and Ninja-only package integration are not in the historical default runner set. Review the receipt, complete JUnit inventory, Python discovery (including both newly integrated modules), documentation log and every failure/skip. Do not combine isolated retries with a failed full sweep. Keep the exact historical runtime/probe pins in the [continuous-story reproduction](../../../tools/continuous_story/README.md) distinct from this successor; that harness stops at Heart acceptance, not Warden completion. The [release process](RELEASE_PROCESS.md) remains the Windows clean-extraction and save recovery procedure. Do not publish a release from this review.
+As of 24 December, the runner requires `AudioPcmPeakTests` in both modes and selects Ninja explicitly in client mode, where `WorldArtPackagingIntegration` is mandatory. Historical runner versions still need the explicit `--require-test` options and a Ninja configuration. Ninja must be available in the acceptance environment; ordinary headless generator selection is unchanged. Review the receipt, complete JUnit inventory, Python discovery (including both newly integrated modules), documentation log and every failure/skip. Do not combine isolated retries with a failed full sweep. Keep the exact historical runtime/probe pins in the [continuous-story reproduction](../../../tools/continuous_story/README.md) distinct from this successor; that harness stops at Heart acceptance, not Warden completion. The [release process](RELEASE_PROCESS.md) remains the Windows clean-extraction and save recovery procedure. Do not publish a release from this review.
 
 ## Evidence and remaining gates
 

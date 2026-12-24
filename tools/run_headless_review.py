@@ -40,7 +40,7 @@ CLIENT_REQUIRED_TESTS = {
     'CombatFeedbackTests', 'CameraPresentationTests', 'MonsterRetaliationTests',
     'QuestGraphicsTests', 'CraftingTableGraphicsTests', 'PublishedWorldClientLaunchTests',
     'CharacterFitPreviewTests.cardinal', 'CharacterFitPreviewTests.diagonal',
-    'CharacterFitPreviewTests.actions',
+    'CharacterFitPreviewTests.actions', 'WorldArtPackagingIntegration',
 }
 
 
@@ -208,7 +208,7 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
                            '-DGAMEENGINE_BUILD_CLIENT=' + client_flag,
                            '-DGAMEENGINE_BUILD_GRAPHICS_TESTS=' + client_flag,
                            '-DGAMEENGINE_BUILD_CONTENT_TOOLS=ON', '-DPython3_EXECUTABLE=' + sys.executable]
-                          + (['-DSDL3_DIR=' + str(sdl_dir)] if client else [])),
+                          + (['-G', 'Ninja', '-DSDL3_DIR=' + str(sdl_dir)] if client else [])),
             ('build', ['cmake', '--build', build, '--config', 'Debug', '--parallel', str(jobs)]),
             ('inventory', ['ctest', '--test-dir', build, '-C', 'Debug', *label_args,
                            '--show-only=json-v1']),
@@ -258,7 +258,7 @@ def main():
     parser.add_argument('--require-test', action='append', default=[], metavar='NAME',
                         help='Require an additional exact CTest name (repeatable)')
     parser.add_argument('--sdl-dir', type=Path,
-                        help='Opt in to all registered tests with SDL dummy drivers; supply SDL3 config directory')
+                        help='Opt in to Ninja client acceptance with SDL dummy drivers; supply SDL3 config directory')
     args = parser.parse_args()
     try:
         result = review(args.source, args.output, args.commit, args.tree, args.jobs, args.require_test,
