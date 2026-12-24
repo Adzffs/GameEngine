@@ -173,9 +173,35 @@ function auditRiverCrossing(snapshot) {
         const closed = new Set([...danger,...crossingClosure]);
         const spawnSafe = walk(...spawn,closed);
         const safe = spawnSafe ? distances(spawn,closed) : new Map();
+        // BFS insertion order is nondecreasing distance. A tile has a risky
+        // shortest path if any legal shortest predecessor already has one, or
+        // the edge enters the envelope (including diagonal corner clearance).
+        // This enumerates possibilities, not the engine's tie-breaking choice.
+        const risky = new Set();
+        for (const [k, steps] of ordinary) {
+            const x = k % width, y = Math.floor(k / width);
+            if (danger.has(k)) { risky.add(k); continue; }
+            if (!steps) continue;
+            for (const [dx,dy] of directions) {
+                const px=x-dx, py=y-dy;
+                if (!walk(px,py,crossingClosure) || ordinary.get(key(px,py)) !== steps-1)
+                    continue;
+                if (dx && dy && (!walk(px+dx,py,crossingClosure) ||
+                    !walk(px,py+dy,crossingClosure))) continue;
+                if (risky.has(key(px,py)) || (dx && dy &&
+                    (danger.has(key(px+dx,py)) || danger.has(key(px,py+dy))))) {
+                    risky.add(k);
+                    break;
+                }
+            }
+        }
         const targets = servicePoints.map(p => {
             const ordinarySteps = cost(ordinary,p), safeSteps = cost(safe,p);
-            return {id:p.id, ordinarySteps,safeSteps,
+            const shortestRisk = ordinarySteps===null ? "unreachable" :
+                safeSteps!==ordinarySteps ? "none-safe" :
+                approach(p).some(t => ordinary.get(key(...t))===ordinarySteps &&
+                    risky.has(key(...t))) ? "mixed" : "all-safe";
+            return {id:p.id, ordinarySteps,safeSteps,shortestRisk,
                 detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps};
         });
         return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets};

@@ -133,3 +133,19 @@ check(JSON.stringify(auditRiverCrossing(landmark)) === JSON.stringify(auditRiver
 check(JSON.stringify(auditRiverCrossing(landmark)) === JSON.stringify(auditRiverCrossing(publication)),
     "landmark draft must preserve published-map static geography");
 console.log("River Crossing landmark draft: 12 checks passed");
+
+// Equal safe and ordinary distances do not prove that every shortest
+// path is safe. Include diagonal corner clearance in the conservative model.
+const riskIds = (s,classification) => s.targets.filter(t=>t.shortestRisk===classification).map(t=>t.id).sort().join(",");
+const mixedOre = "resource.coal_rock.001,resource.iron_rock.001";
+check(riskIds(scenario(safety,"open"),"mixed")===mixedOre,"two quarry resources have mixed shortest paths");
+check(riskIds(scenario(safety,"northClosed"),"mixed")===mixedOre,"south route alone retains mixed quarry paths");
+check(scenario(safety,"southClosed").targets.every(t=>t.shortestRisk==="all-safe"),"north route alone has only safe shortest service paths");
+check(both.targets.filter(t=>t.shortestRisk==="unreachable").length===11 &&
+    both.targets.filter(t=>t.shortestRisk==="all-safe").length===16,"both closures distinguish unreachable from safe");
+check(guide.shortestRisk==="none-safe","threatened guide has no safe shortest path");
+check(unsafe.targets.every(t=>t.ordinarySteps===null?t.shortestRisk==="unreachable":t.shortestRisk==="none-safe"),"unsafe spawn contaminates every reachable shortest path");
+check(safety.scenarios.every(s=>s.targets.every(t=>t.ordinarySteps===null?t.shortestRisk==="unreachable":
+    t.safeSteps===t.ordinarySteps?["all-safe","mixed"].includes(t.shortestRisk):t.shortestRisk==="none-safe")),"classification agrees with distance semantics");
+check(scenario(safety,"open").targets.filter(t=>t.shortestRisk==="mixed").every(t=>t.detourSteps===0),"mixed route has a safe equal-length alternative");
+console.log("River Crossing shortest-path risk: 8 checks passed");

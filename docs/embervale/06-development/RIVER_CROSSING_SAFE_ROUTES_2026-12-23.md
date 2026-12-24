@@ -130,3 +130,21 @@ if ($LASTEXITCODE -ne 0) { throw 'Capture collection failed; retain partial outp
 Keep the receipt outside the capture directory. Record the exact checkout, build and assets separately and inspect the paired images; do not promote the draft automatically.
 
 Verification: 12 focused fixtures passed under native Node v22.16.0 in a temporary directory using an injected fake renderer and synthetic PNG header/footer data. The two tested source blob hashes were matched to GitHub before publication. Covered success inventory, existing directory, stale/changed map, wrong output path, nonzero status, timeout, missing output, bad header/size, wrong dimensions, unexpected files and changed earlier image. Git ls-remote again failed DNS. Full checkout, actual planner/runner CLI integration, renderer execution, real PNG decoding, and visual/runtime acceptance remain unverified. GAME-002/005, W1/W2, ART-002 and QA-005 remain open; no gate closed. No changes to CI, production maps, runtime, art, or lore.
+
+
+## 24 December 10:00 geography follow-up — distinguish safe shortest paths from risky ties
+
+Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, #74 `8891d0faab330dbd3f71a659ac29331c892a207b`, #82 `942c98813d030056349a8a38fd945827738d7ec1`, 29 open PR summaries, both open issues, both roadmap/backlog versions and #51 at `a0972bfa236cb1cf664f4149e08208695cc910c1` (unapproved lore). #81's content checks do not touch these files; the #74 geography source and test blobs are unchanged from the #82 base pin. The earlier equal-distance result establishes existence of a safe route, not that ordinary click-to-move will choose it.
+
+The existing read-only audit now adds `shortestRisk` per service and crossing scenario. Scan the ordinary BFS layers in discovery order and propagate possible envelope contact across every legal predecessor at distance minus one. Treat diagonal flank contact as risky under the same conservative corner rule used by the safe search. Classifications: `all-safe` (all ordinary shortest paths meet this screen), `mixed` (safe and risky shortest paths coexist), `none-safe` (no safe path of ordinary shortest length, even if a longer safe path exists), `unreachable` (no ordinary route). This is a graph diagnostic, not a claim about engine path ordering or live aggro.
+
+| Crossing state | All-safe | Mixed | None-safe | Unreachable |
+|---|---:|---:|---:|---:|
+| Open | 25 | 2 | 0 | 0 |
+| North closed | 25 | 2 | 0 | 0 |
+| South closed | 27 | 0 | 0 | 0 |
+| Both closed | 16 | 0 | 0 | 11 |
+
+The two mixed targets are `resource.coal_rock.001` and `resource.iron_rock.001`; a safe route of equal shortest length exists. The northern crossing-only scenario has no mixed service targets. This suggests prioritising actual route-choice and retreat probes for those two quarry nodes, not blocking the south crossing or relocating monsters on static evidence alone.
+
+Verification: the complete existing geography test script plus eight new risk assertions executed in isolated V8 with exact fetched authored, published and landmark JSON inputs (the script reports 55 checks). All passed, and removing the new field yields exactly the previous serialized audit for all three maps. Native Git ls-remote failed DNS in this run; native Node checkout, actual C++ route selection, importer, renderer, dynamic occupancy and encounter safety remain unverified. No world, asset, lore, runtime, CI or release changes. GAME-002/003/005, STUDIO-051, W1 and QA-002 remain open. Next: compare actual movement paths to the two named resources and back to the workshop under both crossing choices on a disposable fresh session; use the existing paired renderer plan for readability. No gate closed.
