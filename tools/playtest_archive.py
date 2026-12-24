@@ -1,5 +1,24 @@
 """Verify a newly written playtest ZIP against its private staging directory."""
+import re
 from zipfile import ZipFile
+
+
+def validate_windows_paths(names):
+    """Reject ambiguous Windows extraction paths, including directory aliases."""
+    prefixes = {}
+    for name in names:
+        parts = name.split('/')
+        for index, part in enumerate(parts):
+            if (not part or part.endswith((' ', '.'))
+                    or any(ord(char) < 32 or char in '<>:"\\|?*' for char in part)
+                    or re.fullmatch(r'CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[0-9¹²³]|LPT[0-9¹²³]',
+                                    part.split('.')[0].rstrip(' ').upper())):
+                raise RuntimeError(f'Invalid Windows package path: {name}')
+            prefix = '/'.join(parts[:index + 1])
+            identity = (prefix, index == len(parts) - 1)
+            previous = prefixes.setdefault(prefix.casefold(), identity)
+            if previous != identity:
+                raise RuntimeError(f'Case-colliding Windows package path: {name}')
 
 
 def verify_archive(archive, stage):
@@ -8,6 +27,7 @@ def verify_archive(archive, stage):
                 for path in stage.rglob('*') if path.is_file()}
     if not expected or len({name.casefold() for name in expected}) != len(expected):
         raise RuntimeError('Empty or case-colliding package stage')
+    validate_windows_paths(expected)
     with ZipFile(archive) as zipped:
         entries = zipped.infolist()
         names = [entry.filename for entry in entries]
