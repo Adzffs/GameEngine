@@ -35,6 +35,30 @@ def load_arm(root, funding):
     return checked, hashes[command[0]], hashes[command[3]], timeout
 
 
+def funding_budget(record, funding, target):
+    """Reconcile the pinned wrapper's minimal purchase and sale policy."""
+    purchased = record['metrics']['continuous_warden_tonics_purchased']
+    initial_tonics = record['supplies']['tonics_before'] - purchased
+    if initial_tonics < 0 or purchased != max(0, target - initial_tonics):
+        raise ValueError('inconsistent tonic purchase budget')
+    starting_coins = record['stages']['heart_accepted']['coins']
+    prepared_coins = record['stages']['warden_prepared']['coins']
+    cost = 20 * purchased
+    shortfall = max(0, cost - starting_coins)
+    unit_price, batch_cap = (2, 10) if funding == 'copper' else (24, 4)
+    units = (shortfall + unit_price - 1) // unit_price
+    sales = record['metrics']['continuous_warden_sales']
+    if (prepared_coins != starting_coins + unit_price * units - cost or
+            not (units + batch_cap - 1) // batch_cap <= sales <= units):
+        raise ValueError(f'{funding}: inconsistent sale budget or visit count')
+    if funding == 'shields' and record['shield_batches']['pairs'] != units:
+        raise ValueError('shields: inconsistent required pair count')
+    return dict(initial_tonics_inferred=initial_tonics, starting_coins=starting_coins,
+                tonic_cost=cost, coins_earned=unit_price * units,
+                copper_ore_sold_inferred=units if funding == 'copper' else None,
+                shield_pairs=units if funding == 'shields' else None)
+
+
 def compare(copper_root, shield_root):
     copper, copper_binary, world, timeout = load_arm(copper_root, 'copper')
     shield, shield_binary, shield_world, shield_timeout = load_arm(shield_root, 'shields')
@@ -49,6 +73,13 @@ def compare(copper_root, shield_root):
             raise ValueError(f'{route}: pre-funding checkpoints differ')
         if any(c['supplies'][key] != s['supplies'][key] for key in ('tonics_before', 'meat_before')):
             raise ValueError(f'{route}: actual starting healing supplies differ')
+        try:
+            cb = funding_budget(c, 'copper', copper['tonic_target'])
+            sb = funding_budget(s, 'shields', shield['tonic_target'])
+        except ValueError as exc:
+            raise ValueError(f'{route}: {exc}') from exc
+        if cb['initial_tonics_inferred'] != sb['initial_tonics_inferred']:
+            raise ValueError(f'{route}: inferred pre-funding tonics differ')
         def metrics(r):
             return dict(preparation_ticks=r['metrics']['continuous_warden_prep_ticks'],
                         sale_visits=r['metrics']['continuous_warden_sales'],
@@ -66,6 +97,7 @@ def compare(copper_root, shield_root):
         cm, sm = metrics(c), metrics(s)
         routes[route] = dict(copper=cm, shields=sm,
                              shields_minus_copper={key: sm[key] - cm[key] for key in cm},
+                             funding_budget=dict(copper=cb, shields=sb),
                              shield_batch_evidence=s['shield_batches'])
     return dict(log_comparison_passed=True, tonic_target=copper['tonic_target'],
                 world_sha256=world, copper_binary_sha256=copper_binary,
