@@ -9,6 +9,7 @@
 | Play River Crossing | [First visit, controls and saves](05-game/CONTROLS_AND_RECOVERY.md) | [Character editor](06-development/CHARACTER_APPEARANCE_2026-12-10.md) |
 | Understand what works | [Current status](01-current-state/CURRENT_STATUS.md) | [Evidence and limitations](01-current-state/EVIDENCE_LEDGER.md) |
 | Decide what to fix | [Known playtest issues](06-development/playtest-research-2026-12-10/README.md) | [Work order](02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Task status](02-roadmap/BACKLOG.md) |
+| Plan lore or a region | [World guide](05-game/WORLD_GUIDE.md) | [River Crossing lore and clue map](05-game/RIVER_CROSSING_WORLDBUILDING.md) |
 | Change the map | [Visual editor](04-studio/VISUAL_WORLD_EDITOR.md) | [Current map](../../content/worlds/river-crossing.overview.svg) · [Design](05-game/RIVER_CROSSING.md) |
 | Add art or equipment | [Character workflow](05-game/CUSTOM_CHARACTER_WORKFLOW.md) | [Shared motion](05-game/ANIMATION_GUIDE.md) · [Held items](06-development/CHARACTER_HELD_ITEMS_2026-11-26.md) |
 | Build, test or package | [Getting started](06-development/GETTING_STARTED.md) | [Tests](06-development/TESTING.md) · [Release process](06-development/RELEASE_PROCESS.md) |
