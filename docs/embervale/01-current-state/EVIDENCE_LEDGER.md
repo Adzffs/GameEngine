@@ -18,6 +18,14 @@ The [11 December follow-up](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md) 
 
 This ledger is the factual boundary for the documentation pack. A roadmap can describe ambitious future work while this file remains conservative about what exists and what was verified.
 
+## 24 December 2026 — Exact-pin acceptance handoff reconciliation (20:00)
+
+DOC-003 / QA-002 / REL-002, [consolidated #74](https://github.com/Adzffs/GameEngine/pull/74), inspected parent `eaf8278fe87859b3dde052d4e603b97b72465d3c`, tree `f29daf2c68b389046b7b541eeb336af128e1a545`. The earlier navigation pointed to a 23 December inspection and the acceptance handoff did not explain the newly recorded Python nonpassing IDs or distinguish the 59 required client names from the total registered test count. Update the existing handoff and current status, preserving earlier dated evidence. Source review confirmed 27 base plus 32 client required names, serial CTest option, explicit Ninja client configuration, JUnit inventory equality, Python completeness field and separate SDL-free mode. No automated gate semantics change.
+
+Default master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap/backlog versions, 29 open PRs and two open issues reviewed. Compared 43 changed-file entries across #78/#79/#80/#81/#82/#51 against the 1,477-entry non-truncated consolidated Git tree: 3 identical, 12 different, 28 absent. #78 is already identical; #79/#80 remain separate experiments; #81 needs native focused review; #82 remains a separate geography draft; Burger's #51 remains proposed lore. See [the existing handoff](../06-development/RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md#parallel-work-disposition-at-the-inspected-source) for per-PR counts and acceptance order. This is source metadata review, not a mergeability or runtime test.
+
+Native GitHub ls-remote failed DNS again; full documentation checker, integrated Linux suite, Windows package/recovery, native economy comparison and human/device acceptance remain unexecuted here. No task status, release gate, production content, source code, save, approved canon, CI, spending or deployment change.
+
 ## 24 December 2026 — Story replay checkout identity (18:00)
 
 GAME-004 / GAME-005 / GAME-007 / QA-002, [consolidated candidate #74](https://github.com/Adzffs/GameEngine/pull/74), parent `5cc79ac1ab9e4f62938d49e614e384aa131c6dcf`. The story-only balance and reward replay uses the shared Git command helper but did not invoke the repository-local environment guard added earlier to the headless acceptance runner. With a clean alternate index and original working-tree bytes, the old source verification accepts a dirty real index. Reuse the existing reject_git_overrides helper at the start of verify_source; this covers both pre-build and post-replay checks before any Git identity checks and does not change the pinned core/probe, receipt schema, prices, combat or quest rules.

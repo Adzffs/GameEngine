@@ -1,6 +1,6 @@
 # Current project status
 
-**23 December 2026 — consolidated review navigation** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)
+**24 December 2026 — consolidated review navigation** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)
 
 Embervale is a playable local C++20 and SDL3 RPG with a map editor. River Crossing is the starter candidate. A complete uncoached visit, hardware review and wider release still need evidence.
 
@@ -9,7 +9,7 @@ Embervale is a playable local C++20 and SDL3 RPG with a map editor. River Crossi
 | [Default branch · 756d207](https://github.com/Adzffs/GameEngine/commit/756d207d2715360289841c0b59c1b92e35f62670) | Unchanged master, separate from the consolidated review. |
 | [Earlier character candidate · aad4cfa](https://github.com/Adzffs/GameEngine/commit/aad4cfaa9417199308292e3c44545c8e47769544) | [PR #50](https://github.com/Adzffs/GameEngine/pull/50) remains open; unified launcher and save protections originated here. |
 | [Last full passing Linux pin · 64780c1](https://github.com/Adzffs/GameEngine/commit/64780c14a442e08aa33d1a8cc96eec7b65eb8da9) | [21 December receipt](https://github.com/Adzffs/GameEngine/pull/74#issuecomment-7916836162): 142/142 CTest, 181/181 Python, documentation passed (163 pages, 2,502 links, 102 backlog tasks). Dummy SDL; not Windows or human acceptance. |
-| [Inspected consolidated source · 27fb374](https://github.com/Adzffs/GameEngine/commit/27fb3745dce31b8438432d3f4ec3070c1ba0c9ce) | [PR #74](https://github.com/Adzffs/GameEngine/pull/74) is the primary review lane. Packaging and documentation changed after the passing pin. Use the live PR head/tree for the next acceptance run, not this dated inspection. |
+| [Inspected consolidated source · eaf8278](https://github.com/Adzffs/GameEngine/commit/eaf8278fe87859b3dde052d4e603b97b72465d3c) | [PR #74](https://github.com/Adzffs/GameEngine/pull/74) is the primary review lane. Acceptance, audio authoring, Studio recovery and story replay tooling changed after the passing pin. Fresh native acceptance is still required; use the live PR head/tree and [receipt checklist](../06-development/RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md#evidence-checklist), not this dated inspection. |
 | Windows packages | The [historical save safety ZIP](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) predates the unified menu. No consolidated Windows archive verified. |
 
 ### Readiness and coordination

@@ -29,3 +29,30 @@ As of 24 December, the runner requires `AudioPcmPeakTests` in both modes and sel
 - Previous four continuous replay attempts: [original native receipt](https://github.com/Adzffs/GameEngine/pull/72#issuecomment-7894364272), not this successor.
 - #75 and #76 retain their individual fixture evidence. Current native `git ls-remote` failed to resolve github.com; no production build, full Python suite, Windows package execution, human playtest or physical audio acceptance in this run.
 - Next: run the fresh exact-pin consolidated native acceptance above, then Windows clean extraction/owned-save recovery. After that, capacity-bounded earned supply experiments and continuous Warden completion for both routes. No roadmap or release status is promoted by this integration.
+
+## 24 December 2026 — exact-pin acceptance queue and receipt review
+
+The inspected #74 source at 20:00 was [`eaf8278`](https://github.com/Adzffs/GameEngine/commit/eaf8278fe87859b3dde052d4e603b97b72465d3c), tree `f29daf2c68b389046b7b541eeb336af128e1a545`. This is an inspected source identity, not an executed acceptance result. The documentation-only successor also needs its own receipt. Before running, capture the full **live** [#74](https://github.com/Adzffs/GameEngine/pull/74) head SHA and its commit tree from GitHub, then use those exact values as PIN and TREE; do not substitute a local HEAD just to satisfy the preflight. If the branch advances, retain the original receipt at its original pin and review the new changes before choosing a new candidate.
+
+### Evidence checklist
+
+1. In an ordinary shell without repository-local Git overrides, clone into a new directory, fetch the #74 branch, and detach at the selected PIN. Keep the evidence directory outside this checkout and nonexistent before running. Do not reuse a working developer tree or live player slot. Verify SDL3 >= 3.4, Ninja, compiler, Python and CMake/CTest availability; record actual versions.
+2. Run the serial client command above. Inspect `receipt.json`: exact commit/tree, client scope, `test_jobs: 1`, every step exit code, `missing_required: []`, and `ctest_nonpassing: []`. At the inspected source there are 27 base required names plus 32 client names (59 total), **not** 59 expected total tests. Retain the complete `inventory.log`, `ctest.junit.xml`, and step logs. Require the inventory and JUnit counts to agree. In particular, the packaging test must be present and passing.
+3. Inspect `python-tests.json` and the receipt's embedded Python results, including `nonpassing_details` (IDs and skip reasons). `commands_passed` alone is insufficient for a claim that every discovered Python test passed: require `all_discovered_passed: true` for that claim. Record each remaining skip/expected failure as a limitation; never silently promote it. Retain `documentation.log`. New audio, Studio and story checkout checks have isolated evidence only, not an integrated pass on this pin.
+4. Repeat the runner without `--sdl-dir` into a different nonexistent output directory to exercise a genuinely SDL-free build; the client receipt does not prove that configuration. Preserve failures and rerun into a new directory, not over the first evidence.
+5. For Windows, follow the [release process](RELEASE_PROCESS.md) and [save-safety record](PLAYER_SAVE_SAFETY_2026-12-11.md). Keep the archive hash, toolchain, clean-extraction path, launcher outcomes, isolated slot save/relaunch/recovery evidence and before/after developer-save hashes. Dummy-driver Linux results do not establish these results or device audio, GPU rendering or human usability.
+
+### Parallel work disposition at the inspected source
+
+Comparison uses GitHub changed-file lists and exact blob IDs in the non-truncated #74 tree. Different blobs are not necessarily merge conflicts; absent paths are not necessarily missing requirements. These are review decisions, not merged features.
+
+| PR | Identical / different / absent paths | Next action |
+|---|---:|---|
+| [#78](https://github.com/Adzffs/GameEngine/pull/78) packaging | 3 / 0 / 0 | Already byte-identical; do not cherry-pick again. Execute clean Windows verification. |
+| [#79](https://github.com/Adzffs/GameEngine/pull/79) Warden | 0 / 1 / 9 | Separate historical-runtime experiment; preserve its handoff delta when reconciling documentation. |
+| [#80](https://github.com/Adzffs/GameEngine/pull/80) matched funding | 0 / 0 / 10 | Stacked on #79; run matched native arms, retain failures and actual measured supply/pacing. No production balance change. |
+| [#81](https://github.com/Adzffs/GameEngine/pull/81) content safety | 0 / 6 / 0 | Review the five C++/test changes and one documentation delta against the consolidated source; run focused native content/quest tests before inclusion and then repeat integrated acceptance. |
+| [#82](https://github.com/Adzffs/GameEngine/pull/82) geography | 0 / 3 / 6 | Separate candidate; native route tie-break, dynamic hostile behaviour, import and matched captures are unverified. Keep canonical map unchanged. |
+| [#51](https://github.com/Adzffs/GameEngine/pull/51) Burger lore | 0 / 2 / 3 | Proposed only; no adoption or runtime dependency without approval. |
+
+Order remains progress protection (QA-002 / REL-002 / GAME-011), recoverable starter routes (GAME-004/005/007), then pacing and presentation. [Issue #52](https://github.com/Adzffs/GameEngine/issues/52) and [#53](https://github.com/Adzffs/GameEngine/issues/53) remain open. No gate is promoted by this source review.
