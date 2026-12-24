@@ -91,6 +91,18 @@ def git(source, *args):
                                     *args], text=True).strip()
 
 
+def reject_git_overrides(source):
+    # Ask Git itself for repository-local variables without inheriting any
+    # Git overrides during this discovery. An alternate index can conceal
+    # staged changes from all of the checkout checks below.
+    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    local_vars = subprocess.check_output(['git', 'rev-parse', '--local-env-vars'],
+                                         cwd=source, env=env, text=True).splitlines()
+    inherited = sorted(set(local_vars).intersection(os.environ))
+    if inherited:
+        raise ValueError('Unset repository-local Git environment variables: ' + ', '.join(inherited))
+
+
 def ctest_evidence(path, expected):
     root = ET.parse(path).getroot()
     if root.tag != 'testsuite':
@@ -125,6 +137,7 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
         raise ValueError('Test jobs must be positive')
     if output == source or source in output.parents:
         raise ValueError('Evidence directory must be outside the source checkout')
+    reject_git_overrides(source)
     if Path(git(source, 'rev-parse', '--show-toplevel')).resolve() != source:
         raise ValueError('Source must be the repository root')
     if git(source, 'replace', '--list') or os.path.lexists(

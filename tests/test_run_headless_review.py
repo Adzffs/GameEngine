@@ -143,6 +143,49 @@ class ReviewTests(unittest.TestCase):
             runner.review(self.source, self.output, commit, tree, 1, sdl_dir=self.root)
         self.assertFalse(self.output.exists())
 
+    def test_alternate_index_cannot_hide_staged_change(self):
+        commit, tree = self.fixture()
+        alternate = self.root / 'alternate-index'
+        with patch.dict(os.environ, {'GIT_INDEX_FILE': str(alternate)}):
+            self.git('read-tree', 'HEAD')
+        changed = self.source / 'tools/check_documentation.py'
+        original = changed.read_bytes()
+        changed.write_bytes(original + b'# staged fixture\n')
+        self.git('add', 'tools/check_documentation.py')
+        changed.write_bytes(original)
+        self.assertTrue(self.git('status', '--porcelain'))
+        with patch.dict(os.environ, {'GIT_INDEX_FILE': str(alternate)}):
+            self.assertEqual(self.git('status', '--porcelain'), '')
+            with self.assertRaisesRegex(ValueError, 'GIT_INDEX_FILE'):
+                runner.review(self.source, self.output, commit, tree, 1)
+        self.assertFalse(self.output.exists())
+        self.assertTrue(self.git('status', '--porcelain'))
+
+    def test_inherited_git_config_rejected_before_output(self):
+        commit, tree = self.fixture()
+        with patch.dict(os.environ, {'GIT_CONFIG_COUNT': '1',
+                                     'GIT_CONFIG_KEY_0': 'core.bare',
+                                     'GIT_CONFIG_VALUE_0': 'false'}):
+            with self.assertRaisesRegex(ValueError, 'GIT_CONFIG_COUNT'):
+                runner.review(self.source, self.output, commit, tree, 1)
+        self.assertFalse(self.output.exists())
+
+    def test_inherited_git_directory_and_worktree_rejected(self):
+        commit, tree = self.fixture()
+        with patch.dict(os.environ, {'GIT_DIR': str(self.source / '.git'),
+                                     'GIT_WORK_TREE': str(self.source)}):
+            with self.assertRaisesRegex(ValueError, 'GIT_DIR, GIT_WORK_TREE'):
+                runner.review(self.source, self.output, commit, tree, 1)
+        self.assertFalse(self.output.exists())
+
+    def test_nonlocal_git_environment_allowed(self):
+        commit, tree = self.fixture()
+        with patch.dict(os.environ, {'GIT_TERMINAL_PROMPT': '0'}):
+            result = runner.review(self.source, self.output, commit, tree, 1)
+        self.assertEqual(result['status'], 'commands_passed')
+        self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS))
+        self.assertTrue(result['python_tests']['all_discovered_passed'])
+
     def test_full_gate(self):
         result = self.run_review()
         self.assertEqual(result['status'], 'commands_passed')
