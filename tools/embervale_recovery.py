@@ -54,9 +54,15 @@ def source_key(source: Path) -> str:
 
 
 def read_regular(path: Path, limit: int) -> bytes:
-    if path.is_symlink():
+    # Reject special files before opening; a FIFO can block at open(), before
+    # the descriptor check. Nonblocking open also covers POSIX substitution.
+    initial = path.lstat()
+    if stat.S_ISLNK(initial.st_mode):
         raise RecoveryError("Recovery files must not be symbolic links")
-    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    if not stat.S_ISREG(initial.st_mode) or initial.st_size > limit:
+        raise RecoveryError("Recovery file is not regular or exceeds its size limit")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    descriptor = os.open(path, flags)
     try:
         info = os.fstat(descriptor)
         if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
