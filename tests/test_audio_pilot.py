@@ -1,0 +1,94 @@
+"""Asset checks must survive Python optimization and never repair in check mode."""
+import importlib.util
+import io
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+from unittest.mock import patch
+import wave
+
+
+SOURCE = Path(__file__).resolve().parents[1] / "tools/audio/build_audio_pilot.py"
+spec = importlib.util.spec_from_file_location("build_audio_pilot", SOURCE)
+audio = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audio)
+
+
+def wav_bytes(pcm, rate=48000):
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        wav.writeframes(struct.pack("<" + "h" * len(pcm), *pcm))
+    return out.getvalue()
+
+
+class AudioPilotTests(unittest.TestCase):
+    def setUp(self):
+        self.pcm = [0] + [1000] * 1000 + [0]
+
+    def test_valid_clip(self):
+        record = audio.describe_clip("test.wav", wav_bytes(self.pcm), self.pcm)
+        self.assertEqual(record["frames"], len(self.pcm))
+        self.assertEqual(record["peak"], 1000 / 32768)
+
+    def test_invalid_pcm_rejected(self):
+        cases = [([], "duration"), ([0] * 960, "duration"),
+                 ([0] + [1000] * 24000 + [0], "duration"),
+                 ([1] + self.pcm[1:], "endpoints"),
+                 (self.pcm[:-1] + [1], "endpoints"),
+                 ([0, -9208] + self.pcm[2:], "peak/RMS"),
+                 ([0, 9208] + self.pcm[2:], "peak/RMS"),
+                 ([0] * len(self.pcm), "peak/RMS")]
+        for pcm, reason in cases:
+            with self.subTest(reason=reason, frames=len(pcm)):
+                with self.assertRaisesRegex(ValueError, reason):
+                    audio.describe_clip("test.wav", wav_bytes(pcm), pcm)
+
+    def test_invalid_wav_rejected(self):
+        cases = [(b"not WAV", "container"),
+                 (wav_bytes(self.pcm, 44100), "format"),
+                 (wav_bytes(self.pcm[:-1]), "format"),
+                 (wav_bytes([0] + [2000] * 1000 + [0]), "samples"),
+                 (wav_bytes(self.pcm)[:-2], "samples")]
+        for data, reason in cases:
+            with self.subTest(reason=reason):
+                with self.assertRaisesRegex(ValueError, reason):
+                    audio.describe_clip("test.wav", data, self.pcm)
+
+    def test_build_and_check_reject_invalid_synthesis(self):
+        pcm = [1] + self.pcm[1:]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "assets"
+            directory.mkdir()
+            clip = directory / "wood-1.wav"
+            clip.write_bytes(b"preserved")
+            with patch.object(audio, "ROOT", root), patch.object(audio, "DIRECTORY", directory), \
+                    patch.object(audio, "CUES", [audio.CUES[0]]), \
+                    patch.object(audio, "synthesize", return_value=(wav_bytes(pcm), pcm)):
+                for check in (False, True):
+                    with self.subTest(check=check):
+                        with self.assertRaisesRegex(ValueError, "endpoints"):
+                            audio.build(check=check)
+                        self.assertEqual(clip.read_bytes(), b"preserved")
+
+    def test_check_mode_never_repairs_stale_clip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "assets"
+            with patch.object(audio, "ROOT", root), patch.object(audio, "DIRECTORY", directory), \
+                    patch.object(audio, "CUES", [("wood", 1, .22, (110,), .48, 25)]):
+                audio.build()
+                audio.build(check=True)
+                clip = directory / "wood-1.wav"
+                clip.write_bytes(b"stale")
+                manifest = (directory / "manifest.json").read_bytes()
+                with self.assertRaisesRegex(ValueError, "Missing/stale sound"):
+                    audio.build(check=True)
+                self.assertEqual(clip.read_bytes(), b"stale")
+                self.assertEqual((directory / "manifest.json").read_bytes(), manifest)
+
+
+if __name__ == "__main__":
+    unittest.main()
