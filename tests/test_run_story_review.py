@@ -1,10 +1,15 @@
 """Regression fixtures for the story-only receipt marker gate (not gameplay tests)."""
+import os
+import subprocess
 import sys
 from pathlib import Path
 import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 try:
+    import run_story_review as story_review
     from run_story_review import marker_errors
 finally:
     sys.path.pop(0)
@@ -63,6 +68,50 @@ class StoryMarkerTests(unittest.TestCase):
             with self.subTest(failure=failure):
                 self.assertTrue(marker_errors('opening', log([*OPENING, failure])))
         self.assertTrue(marker_errors('unknown', log(OPENING)))
+
+
+
+class StorySourceTests(unittest.TestCase):
+    def test_alternate_index_cannot_hide_staged_change(self):
+        with TemporaryDirectory() as directory, patch.dict(
+                os.environ, {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}, clear=True):
+            root = Path(directory).resolve()
+            source = root / 'repo'
+            source.mkdir()
+
+            def run(*args):
+                return subprocess.check_output(['git', '-C', str(source), *args], text=True).strip()
+
+            run('init', '-q')
+            run('config', 'user.name', 'Story review fixture')
+            run('config', 'user.email', 'fixture@example.invalid')
+            probe = source / 'probe.cpp'
+            probe.write_text('original\n', encoding='utf-8')
+            run('add', 'probe.cpp')
+            run('commit', '-qm', 'fixture')
+            pins = dict(CORE=run('rev-parse', 'HEAD'), TREE=run('rev-parse', 'HEAD^{tree}'),
+                        PROBE=run('rev-parse', 'HEAD'), PROBE_PATH='probe.cpp',
+                        BLOB=run('rev-parse', 'HEAD:probe.cpp'))
+            with patch.multiple(story_review, **pins):
+                story_review.verify_source(source)
+                with patch.dict(os.environ, {'GIT_TRACE': '0'}):
+                    story_review.verify_source(source)
+                alternate = root / 'clean.index'
+                with patch.dict(os.environ, {'GIT_INDEX_FILE': str(alternate)}):
+                    run('read-tree', 'HEAD')
+                probe.write_text('modified\n', encoding='utf-8')
+                run('add', 'probe.cpp')
+                probe.write_text('original\n', encoding='utf-8')
+                self.assertTrue(run('status', '--porcelain'))
+                with self.assertRaisesRegex(ValueError, 'not clean'):
+                    story_review.verify_source(source)
+                with patch.dict(os.environ, {'GIT_INDEX_FILE': str(alternate)}):
+                    self.assertEqual(run('status', '--porcelain'), '')
+                    with self.assertRaisesRegex(ValueError, 'GIT_INDEX_FILE'):
+                        story_review.verify_source(source)
+                with patch.dict(os.environ, {'GIT_CONFIG_COUNT': '0'}):
+                    with self.assertRaisesRegex(ValueError, 'GIT_CONFIG_COUNT'):
+                        story_review.verify_source(source)
 
 
 if __name__ == '__main__':
