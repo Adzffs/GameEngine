@@ -287,20 +287,12 @@ ContentValidationReport ContentValidator::ValidateAll()
         else
             AppendShopDefinitionValidation(shopId, *shop, report);
     }
-    std::set<DialogueId> registeredDialogueIds;
+    std::vector<std::pair<DialogueId, const DialogueDefinition *>> dialogueRegistrations;
     for (DialogueId dialogueId : DialogueDefinitionDatabase::GetAllDialogueIds())
-    {
-        if (!registeredDialogueIds.insert(dialogueId).second)
-        {
-            report.AddError("DialogueDefinition", "duplicate", "registered dialogue ID must be unique");
-            continue;
-        }
-        const DialogueDefinition *dialogue = DialogueDefinitionDatabase::TryGet(dialogueId);
-        if (dialogue == nullptr)
-            report.AddError("DialogueDefinition", "missing", "registered dialogue must resolve");
-        else
-            AppendDialogueDefinitionValidation(*dialogue, report);
-    }
+        dialogueRegistrations.emplace_back(dialogueId, DialogueDefinitionDatabase::TryGet(dialogueId));
+    const ContentValidationReport dialogueReport = ValidateDialogueRegistrations(dialogueRegistrations);
+    for (const ContentValidationIssue &issue : dialogueReport.GetIssues())
+        report.AddError(issue.category, issue.contentID, issue.message);
     ContentValidationReport questReport =
         ValidateQuestDefinitions(QuestDefinitionDatabase::GetAll());
     for (const ContentValidationIssue &issue : questReport.GetIssues())
@@ -640,6 +632,36 @@ ContentValidationReport ContentValidator::ValidateDialogueDefinitions(
                     report.AddError("DialogueDefinition", "duplicate",
                                     "choice IDs must be globally unique across dialogues");
     }
+    return report;
+}
+
+ContentValidationReport ContentValidator::ValidateDialogueRegistrations(
+    const std::vector<std::pair<DialogueId, const DialogueDefinition *>> &registrations)
+{
+    ContentValidationReport report;
+    std::set<DialogueId> registeredIds;
+    std::vector<DialogueDefinition> definitions;
+    definitions.reserve(registrations.size());
+    for (const auto &[id, definition] : registrations)
+    {
+        const std::string contentID = std::to_string(static_cast<int>(id));
+        if (!registeredIds.insert(id).second)
+        {
+            report.AddError("DialogueDefinition", contentID, "registered dialogue ID must be unique");
+            continue;
+        }
+        if (definition == nullptr)
+        {
+            report.AddError("DialogueDefinition", contentID, "registered dialogue must resolve");
+            continue;
+        }
+        if (definition->id != id)
+            report.AddError("DialogueDefinition", contentID, "registered dialogue ID must match definition ID");
+        definitions.push_back(*definition);
+    }
+    const ContentValidationReport catalogueReport = ValidateDialogueDefinitions(definitions);
+    for (const ContentValidationIssue &issue : catalogueReport.GetIssues())
+        report.AddError(issue.category, issue.contentID, issue.message);
     return report;
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ContentValidationReport.h"
+#include <utility>
 
 #include "../Item/ItemDefinition.h"
 #include "../Recipe/RecipeDefinition.h"
@@ -63,6 +64,8 @@ public:
         const DialogueDefinition &definition);
     static ContentValidationReport ValidateDialogueDefinitions(
         const std::vector<DialogueDefinition> &definitions);
+    static ContentValidationReport ValidateDialogueRegistrations(
+        const std::vector<std::pair<DialogueId, const DialogueDefinition *>> &registrations);
 
     static ContentValidationReport ValidateQuestDefinition(
         const QuestDefinition &definition);
