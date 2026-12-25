@@ -83,6 +83,35 @@ class RawFundingComparisonTests(unittest.TestCase):
         self.assertFalse(result['native_execution_performed_by_comparator'])
         self.assertFalse(result['balance_approved'])
 
+    def test_phase_capacity_and_healing_deltas(self):
+        for attempt in (1, 2):
+            path = self.root / 'shields' / f'Torren-{attempt}.log'
+            log = path.read_text(encoding='utf-8')
+            log = log.replace('warden_prepared_ticks=180 world=177 hp=50 coins=9 free=18',
+                              'warden_prepared_ticks=180 world=177 hp=50 coins=9 free=12')
+            log = log.replace('warden_defeated_ticks=190 world=187 hp=50 coins=16 free=18',
+                              'warden_defeated_ticks=190 world=187 hp=31 coins=16 free=16')
+            log = log.replace('heart_claimed_ticks=200 world=197 hp=50 coins=91 free=18',
+                              'heart_claimed_ticks=203 world=200 hp=35 coins=91 free=15')
+            log = log.replace('tonics_after:27 meat_after:2', 'tonics_after:26 meat_after:3')
+            path.write_text(log, encoding='utf-8')
+        self.refresh_receipt('shields')
+        result = self.compare()['routes']['Torren']
+        for arm in ('copper', 'shields'):
+            m = result[arm]
+            self.assertEqual(m['pre_funding_ticks'] + m['preparation_ticks'] +
+                             m['fight_ticks'] + m['heart_claim_ticks'], m['total_ticks'])
+            self.assertEqual(m['tonics_used'] + m['meat_used'], m['food_used'])
+        delta = result['shields_minus_copper']
+        expected = dict(pre_funding_ticks=0, heart_claim_ticks=3,
+                        heart_accepted_free_slots=0, prepared_free_slots=-6,
+                        defeated_free_slots=-2, claimed_free_slots=-3,
+                        defeated_health=-19, claimed_health=-15,
+                        tonics_used=1, meat_used=-1)
+        for key, value in expected.items():
+            with self.subTest(metric=key):
+                self.assertEqual(delta[key], value)
+
     def test_missing_mara_reward_in_both_repeats_is_rejected(self):
         self.write_route('copper', 'Torren', 0)
         self.refresh_receipt('copper')
