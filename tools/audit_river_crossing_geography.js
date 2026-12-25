@@ -169,6 +169,13 @@ function auditRiverCrossing(snapshot) {
     }
     const servicePoints = snapshot.placements.filter(p =>
         ["resource","station","npc_spawn"].includes(p.kind));
+    // #51's proposed B/C/F viewing positions, not the decoration tiles.
+    // Exact walk-to destinations (not cardinal interaction approaches).
+    const clueViews = [
+        {id:"B", x:42, y:40},
+        {id:"C", x:47, y:63},
+        {id:"F", x:82, y:71}
+    ];
     function safetyScenario(name, crossingClosure, ordinary) {
         const closed = new Set([...danger,...crossingClosure]);
         const spawnSafe = walk(...spawn,closed);
@@ -204,7 +211,16 @@ function auditRiverCrossing(snapshot) {
             return {id:p.id, ordinarySteps,safeSteps,shortestRisk,
                 detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps};
         });
-        return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets};
+        const views = clueViews.map(({id,x,y}) => {
+            const k=key(x,y);
+            const ordinarySteps=ordinary.get(k) ?? null, safeSteps=safe.get(k) ?? null;
+            const shortestRisk=ordinarySteps===null ? "unreachable" :
+                safeSteps!==ordinarySteps ? "none-safe" : risky.has(k) ? "mixed" : "all-safe";
+            return {id,x,y,ordinarySteps,safeSteps,shortestRisk,
+                detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps};
+        });
+        return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets,
+            clueViews:views};
     }
     const safeRoutes = {
         excludedTiles:danger.size,

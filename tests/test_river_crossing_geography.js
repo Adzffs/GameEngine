@@ -149,3 +149,32 @@ check(safety.scenarios.every(s=>s.targets.every(t=>t.ordinarySteps===null?t.shor
     t.safeSteps===t.ordinarySteps?["all-safe","mixed"].includes(t.shortestRisk):t.shortestRisk==="none-safe")),"classification agrees with distance semantics");
 check(scenario(safety,"open").targets.filter(t=>t.shortestRisk==="mixed").every(t=>t.detourSteps===0),"mixed route has a safe equal-length alternative");
 console.log("River Crossing shortest-path risk: 8 checks passed");
+
+    
+// #51 proposal only: screen exact viewing positions, without claiming props or
+// adding them to the 27 service targets. Keep the static return route symmetric.
+const clueView = (s,id) => s.clueViews.find(p=>p.id===id);
+check(safety.scenarios.every(s=>s.clueViews.map(p=>p.id+":"+p.x+","+p.y).join(";")==="B:42,40;C:47,63;F:82,71"),
+    "all four scenarios use the proposal's exact viewing positions");
+for(const name of ["open","northClosed","southClosed"]) {
+    const s=scenario(safety,name);
+    check(s.clueViews.every(p=>p.safeSteps!==null && p.safeSteps>=p.ordinarySteps),
+        "each proposed view has a conservative route with one or both crossings: "+name);
+}
+check(clueView(both,"B").safeSteps!==null && clueView(both,"C").safeSteps!==null &&
+    clueView(both,"F").ordinarySteps===null && clueView(both,"F").shortestRisk==="unreachable",
+    "both closures isolate the eastern view but not the two western views");
+const dangerView=clone();
+dangerView.placements.find(p=>p.id==="monster.aggressive_development.001").position={x:82,y:76,surface_id:"ground"};
+const dangerousF=clueView(scenario(auditRiverCrossing(dangerView).safeRoutes,"open"),"F");
+check(dangerousF.ordinarySteps!==null && dangerousF.safeSteps===null && dangerousF.shortestRisk==="none-safe",
+    "a walkable viewpoint inside a moved hostile envelope is not safe");
+const wetView=clone();
+wetView.terrain.rows[40]=wetView.terrain.rows[40].slice(0,42)+"W"+wetView.terrain.rows[40].slice(43);
+const wetB=clueView(scenario(auditRiverCrossing(wetView).safeRoutes,"open"),"B");
+check(wetB.ordinarySteps===null && wetB.safeSteps===null && wetB.shortestRisk==="unreachable",
+    "a blocked exact viewpoint cannot borrow a neighbouring approach");
+check(unsafe.clueViews.every(p=>p.safeSteps===null),"unsafe spawn cannot produce a safe view");
+check(safety.scenarios.every(s=>s.reachable===s.targets.filter(p=>p.safeSteps!==null).length &&
+    s.targets.length===27),"proposal views do not alter service accounting");
+console.log("Proposed story viewing routes: 9 checks passed");
