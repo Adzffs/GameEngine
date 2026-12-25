@@ -21,6 +21,8 @@ REQUIRED_TESTS = {
     'ProgressionIntegerLimitsTests', 'StatIntegerLimitsTests',
     'EquipmentIntegerLimitsTests', 'CombatStyleIntegerLimitsTests',
     'PlayerStatTotalTests', 'InventoryStackOperationsTests', 'AudioFeedbackTests',
+    # Protect the authored-content and PCM gates in both build modes.
+    'ContentValidationTests', 'QuestDefinitionTests', 'AudioPcmPeakTests',
 }
 
 
@@ -38,7 +40,7 @@ CLIENT_REQUIRED_TESTS = {
     'CombatFeedbackTests', 'CameraPresentationTests', 'MonsterRetaliationTests',
     'QuestGraphicsTests', 'CraftingTableGraphicsTests', 'PublishedWorldClientLaunchTests',
     'CharacterFitPreviewTests.cardinal', 'CharacterFitPreviewTests.diagonal',
-    'CharacterFitPreviewTests.actions',
+    'CharacterFitPreviewTests.actions', 'WorldArtPackagingIntegration',
 }
 
 
@@ -65,7 +67,18 @@ evidence = {'discovered': discovered, 'run': result.testsRun,
             'successful': result.successful, 'skipped': len(result.skipped),
             'failures': len(result.failures), 'errors': len(result.errors),
             'expected_failures': len(result.expectedFailures),
-            'unexpected_successes': len(result.unexpectedSuccesses)}
+            'unexpected_successes': len(result.unexpectedSuccesses),
+            'nonpassing_details': {
+                'skipped': [{'test': test.id(), 'reason': reason} for test, reason in result.skipped],
+                'failures': [test.id() for test, _ in result.failures],
+                'errors': [test.id() for test, _ in result.errors],
+                'expected_failures': [test.id() for test, _ in result.expectedFailures],
+                'unexpected_successes': [test.id() for test in result.unexpectedSuccesses],
+            },
+            'all_discovered_passed': bool(discovered and result.successful == discovered
+                                          and result.testsRun == discovered
+                                          and result.wasSuccessful()
+                                          and not result.skipped and not result.expectedFailures)}
 Path(sys.argv[1]).write_text(json.dumps(evidence, indent=2) + '\\n', encoding='utf-8')
 if not result.successful:
     print('Python discovery produced no successful test methods', file=sys.stderr)
@@ -76,6 +89,18 @@ sys.exit(0 if result.wasSuccessful() and result.successful else 1)
 def git(source, *args):
     return subprocess.check_output(['git', '--no-replace-objects', '-C', str(source),
                                     *args], text=True).strip()
+
+
+def reject_git_overrides(source):
+    # Ask Git itself for repository-local variables without inheriting any
+    # Git overrides during this discovery. An alternate index can conceal
+    # staged changes from all of the checkout checks below.
+    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    local_vars = subprocess.check_output(['git', 'rev-parse', '--local-env-vars'],
+                                         cwd=source, env=env, text=True).splitlines()
+    inherited = sorted(set(local_vars).intersection(os.environ))
+    if inherited:
+        raise ValueError('Unset repository-local Git environment variables: ' + ', '.join(inherited))
 
 
 def ctest_evidence(path, expected):
@@ -112,6 +137,7 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
         raise ValueError('Test jobs must be positive')
     if output == source or source in output.parents:
         raise ValueError('Evidence directory must be outside the source checkout')
+    reject_git_overrides(source)
     if Path(git(source, 'rev-parse', '--show-toplevel')).resolve() != source:
         raise ValueError('Source must be the repository root')
     if git(source, 'replace', '--list') or os.path.lexists(
@@ -182,7 +208,7 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
                            '-DGAMEENGINE_BUILD_CLIENT=' + client_flag,
                            '-DGAMEENGINE_BUILD_GRAPHICS_TESTS=' + client_flag,
                            '-DGAMEENGINE_BUILD_CONTENT_TOOLS=ON', '-DPython3_EXECUTABLE=' + sys.executable]
-                          + (['-DSDL3_DIR=' + str(sdl_dir)] if client else [])),
+                          + (['-G', 'Ninja', '-DSDL3_DIR=' + str(sdl_dir)] if client else [])),
             ('build', ['cmake', '--build', build, '--config', 'Debug', '--parallel', str(jobs)]),
             ('inventory', ['ctest', '--test-dir', build, '-C', 'Debug', *label_args,
                            '--show-only=json-v1']),
@@ -232,7 +258,7 @@ def main():
     parser.add_argument('--require-test', action='append', default=[], metavar='NAME',
                         help='Require an additional exact CTest name (repeatable)')
     parser.add_argument('--sdl-dir', type=Path,
-                        help='Opt in to all registered tests with SDL dummy drivers; supply SDL3 config directory')
+                        help='Opt in to Ninja client acceptance with SDL dummy drivers; supply SDL3 config directory')
     args = parser.parse_args()
     try:
         result = review(args.source, args.output, args.commit, args.tree, args.jobs, args.require_test,

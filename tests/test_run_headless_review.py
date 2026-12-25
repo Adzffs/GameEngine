@@ -64,16 +64,23 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result, json.loads((self.output / 'receipt.json').read_text()))
         return result
 
-    def client_fixture(self, missing=None, disabled=None):
-        commit, tree = self.fixture()
+    def client_fixture(self, missing=None, disabled=None, missing_headless=None):
+        if not shutil.which('ninja'):
+            self.skipTest('Ninja required for client acceptance')
+        commit, tree = self.fixture(missing=missing_headless)
         sdl_dir = self.root / 'sdl'
         sdl_dir.mkdir()
         (sdl_dir / 'SDL3Config.cmake').write_text('# fixture, not an SDL library\n')
         with (self.source / 'CMakeLists.txt').open('a') as cmake:
             cmake.write('if(GAMEENGINE_BUILD_CLIENT AND GAMEENGINE_BUILD_GRAPHICS_TESTS)\n')
-            for name in sorted(runner.CLIENT_REQUIRED_TESTS - {missing}):
+            for name in sorted(runner.CLIENT_REQUIRED_TESTS - {missing, 'WorldArtPackagingIntegration'}):
                 cmake.write(f'add_test(NAME {name} COMMAND ${{CMAKE_COMMAND}} -E true)\n')
                 cmake.write(f'set_tests_properties({name} PROPERTIES LABELS client)\n')
+            if missing != 'WorldArtPackagingIntegration':
+                cmake.write('if(CMAKE_GENERATOR MATCHES "^Ninja")\n'
+                            'add_test(NAME WorldArtPackagingIntegration COMMAND ${CMAKE_COMMAND} -E true)\n'
+                            'set_tests_properties(WorldArtPackagingIntegration PROPERTIES LABELS client)\n'
+                            'endif()\n')
             if disabled:
                 cmake.write(f'set_tests_properties({disabled} PROPERTIES DISABLED TRUE)\n')
             cmake.write('add_test(NAME DummyEnvironment COMMAND "${Python3_EXECUTABLE}" '
@@ -88,7 +95,8 @@ class ReviewTests(unittest.TestCase):
 
     def test_client_mode_all_labels_and_driver_override(self):
         sdl_dir, commit, tree = self.client_fixture()
-        with patch.dict(os.environ, {'SDL_AUDIO_DRIVER': 'hardware', 'SDL_VIDEO_DRIVER': 'hardware'}):
+        with patch.dict(os.environ, {'SDL_AUDIO_DRIVER': 'hardware', 'SDL_VIDEO_DRIVER': 'hardware',
+                                     'CMAKE_GENERATOR': 'Unix Makefiles'}):
             result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
         self.assertEqual(result['status'], 'commands_passed')
         self.assertEqual(result['registered_all'],
@@ -96,6 +104,9 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['ctest_passed'], result['registered_all'])
         self.assertNotIn('registered_headless', result)
         self.assertEqual(result['sdl_dir'], str(sdl_dir))
+        self.assertIn('WorldArtPackagingIntegration', result['required_tests'])
+        configure = next(step['command'] for step in result['steps'] if step['name'] == 'configure')
+        self.assertEqual(configure[configure.index('-G') + 1], 'Ninja')
         self.assertEqual(result['ctest_nonpassing'], [])
         self.assertEqual(result, json.loads((self.output / 'receipt.json').read_text()))
 
@@ -137,19 +148,80 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['status'], 'failed')
         self.assertEqual(result['ctest_nonpassing'], [name])
 
+    def test_client_mode_missing_packaging_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing='WorldArtPackagingIntegration')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['WorldArtPackagingIntegration'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_client_mode_disabled_packaging_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(disabled='WorldArtPackagingIntegration')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['ctest_nonpassing'], ['WorldArtPackagingIntegration'])
+
     def test_client_mode_invalid_sdl_path(self):
         commit, tree = self.fixture()
         with self.assertRaisesRegex(ValueError, 'SDL3 CMake package config'):
             runner.review(self.source, self.output, commit, tree, 1, sdl_dir=self.root)
         self.assertFalse(self.output.exists())
 
+    def test_alternate_index_cannot_hide_staged_change(self):
+        commit, tree = self.fixture()
+        alternate = self.root / 'alternate-index'
+        with patch.dict(os.environ, {'GIT_INDEX_FILE': str(alternate)}):
+            self.git('read-tree', 'HEAD')
+        changed = self.source / 'tools/check_documentation.py'
+        original = changed.read_bytes()
+        changed.write_bytes(original + b'# staged fixture\n')
+        self.git('add', 'tools/check_documentation.py')
+        changed.write_bytes(original)
+        self.assertTrue(self.git('status', '--porcelain'))
+        with patch.dict(os.environ, {'GIT_INDEX_FILE': str(alternate)}):
+            self.assertEqual(self.git('status', '--porcelain'), '')
+            with self.assertRaisesRegex(ValueError, 'GIT_INDEX_FILE'):
+                runner.review(self.source, self.output, commit, tree, 1)
+        self.assertFalse(self.output.exists())
+        self.assertTrue(self.git('status', '--porcelain'))
+
+    def test_inherited_git_config_rejected_before_output(self):
+        commit, tree = self.fixture()
+        with patch.dict(os.environ, {'GIT_CONFIG_COUNT': '1',
+                                     'GIT_CONFIG_KEY_0': 'core.bare',
+                                     'GIT_CONFIG_VALUE_0': 'false'}):
+            with self.assertRaisesRegex(ValueError, 'GIT_CONFIG_COUNT'):
+                runner.review(self.source, self.output, commit, tree, 1)
+        self.assertFalse(self.output.exists())
+
+    def test_inherited_git_directory_and_worktree_rejected(self):
+        commit, tree = self.fixture()
+        with patch.dict(os.environ, {'GIT_DIR': str(self.source / '.git'),
+                                     'GIT_WORK_TREE': str(self.source)}):
+            with self.assertRaisesRegex(ValueError, 'GIT_DIR, GIT_WORK_TREE'):
+                runner.review(self.source, self.output, commit, tree, 1)
+        self.assertFalse(self.output.exists())
+
+    def test_nonlocal_git_environment_allowed(self):
+        commit, tree = self.fixture()
+        with patch.dict(os.environ, {'GIT_TERMINAL_PROMPT': '0'}):
+            result = runner.review(self.source, self.output, commit, tree, 1)
+        self.assertEqual(result['status'], 'commands_passed')
+        self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS))
+        self.assertTrue(result['python_tests']['all_discovered_passed'])
+
     def test_full_gate(self):
         result = self.run_review()
         self.assertEqual(result['status'], 'commands_passed')
         self.assertEqual(result['registered_headless'], len(runner.REQUIRED_TESTS))
+        self.assertNotIn('WorldArtPackagingIntegration', result['required_tests'])
+        configure = next(step['command'] for step in result['steps'] if step['name'] == 'configure')
+        self.assertNotIn('-G', configure)
         self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS))
         self.assertEqual(result['ctest_nonpassing'], [])
         self.assertEqual(result['python_tests']['successful'], 1)
+        self.assertTrue(result['python_tests']['all_discovered_passed'])
+        self.assertTrue(all(not items for items in result['python_tests']['nonpassing_details'].values()))
         self.assertEqual(len(result['steps']), 9)
         self.assertTrue(all((self.output / x['log']).is_file() for x in result['steps']))
 
@@ -223,6 +295,47 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['python_tests']['discovered'], 2)
         self.assertEqual(result['python_tests']['successful'], 1)
         self.assertEqual(result['python_tests']['skipped'], 1)
+        self.assertFalse(result['python_tests']['all_discovered_passed'])
+        self.assertEqual(result['python_tests']['nonpassing_details']['skipped'],
+                         [{'test': 'test_fixture.Test.test_skip', 'reason': 'fixture'}])
+
+    def test_class_fixture_skip_identified_without_inflating_passes(self):
+        result = self.review_python_fixture(
+            'import unittest\nclass Test(unittest.TestCase):\n def test_ok(self): pass\n'
+            'class Skipped(unittest.TestCase):\n @classmethod\n'
+            ' def setUpClass(cls): raise unittest.SkipTest("class fixture")\n'
+            ' def test_a(self): pass\n def test_b(self): pass\n')
+        self.assertEqual(result['status'], 'commands_passed')
+        report = result['python_tests']
+        self.assertEqual((report['discovered'], report['run'], report['successful']), (3, 1, 1))
+        self.assertFalse(report['all_discovered_passed'])
+        self.assertEqual(report['nonpassing_details']['skipped'],
+                         [{'test': 'setUpClass (test_fixture.Skipped)', 'reason': 'class fixture'}])
+
+    def test_python_expected_failure_is_not_complete_coverage(self):
+        result = self.review_python_fixture(
+            'import unittest\nclass Test(unittest.TestCase):\n def test_ok(self): pass\n'
+            ' @unittest.expectedFailure\n def test_xfail(self): self.fail("fixture")\n')
+        self.assertEqual(result['status'], 'commands_passed')
+        report = result['python_tests']
+        self.assertFalse(report['all_discovered_passed'])
+        self.assertEqual(report['nonpassing_details']['expected_failures'],
+                         ['test_fixture.Test.test_xfail'])
+
+    def test_python_nonpassing_ids_include_subtests_errors_and_unexpected_success(self):
+        result = self.review_python_fixture(
+            'import unittest\nclass Test(unittest.TestCase):\n def test_ok(self): pass\n'
+            ' def test_sub(self):\n  with self.subTest(i=1): self.fail("fixture")\n'
+            ' def test_error(self): raise RuntimeError("fixture")\n'
+            ' @unittest.expectedFailure\n def test_xpass(self): pass\n')
+        self.assertEqual(result['status'], 'failed')
+        report = result['python_tests']
+        self.assertFalse(report['all_discovered_passed'])
+        self.assertEqual(report['nonpassing_details']['failures'],
+                         ['test_fixture.Test.test_sub (i=1)'])
+        self.assertEqual(report['nonpassing_details']['errors'], ['test_fixture.Test.test_error'])
+        self.assertEqual(report['nonpassing_details']['unexpected_successes'],
+                         ['test_fixture.Test.test_xpass'])
 
     def test_failing_python_discovery_retains_counts(self):
         result = self.review_python_fixture('import unittest\nclass Test(unittest.TestCase):\n'
@@ -237,21 +350,40 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['missing_required'], ['StarterJourneyReplayCliTests'])
         self.assertNotIn('ctest', [x['name'] for x in result['steps']])
 
-    def test_additional_required_registration_missing(self):
-        result = self.run_review(additional_required=['AudioPcmPeakTests'])
+    def test_missing_content_validation_registration(self):
+        self.assertIn('ContentValidationTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('ContentValidationTests')
+
+    def test_missing_quest_definition_registration(self):
+        self.assertIn('QuestDefinitionTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('QuestDefinitionTests')
+
+    def test_missing_pcm_peak_registration(self):
+        self.assertIn('AudioPcmPeakTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('AudioPcmPeakTests')
+
+    def test_client_mode_missing_headless_pcm_peak_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing_headless='AudioPcmPeakTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
         self.assertEqual(result['status'], 'failed')
-        self.assertEqual(result['required_tests'], sorted(runner.REQUIRED_TESTS | {'AudioPcmPeakTests'}))
         self.assertEqual(result['missing_required'], ['AudioPcmPeakTests'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_additional_required_registration_missing(self):
+        result = self.run_review(additional_required=['OptionalFutureTest'])
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['required_tests'], sorted(runner.REQUIRED_TESTS | {'OptionalFutureTest'}))
+        self.assertEqual(result['missing_required'], ['OptionalFutureTest'])
         self.assertNotIn('ctest', [x['name'] for x in result['steps']])
 
     def test_additional_required_cli_passes_and_deduplicates(self):
-        extra = {'AudioPcmPeakTests', 'FutureRegression'}
+        extra = {'OptionalFutureTest', 'FutureRegression'}
         commit, tree = self.fixture(extra_tests=extra)
         process = subprocess.run([os.sys.executable, str(Path(runner.__file__)),
                                   str(self.source), str(self.output), commit, tree,
-                                  '--jobs', '1', '--require-test', 'AudioPcmPeakTests',
+                                  '--jobs', '1', '--require-test', 'OptionalFutureTest',
                                   '--require-test', 'FutureRegression',
-                                  '--require-test', 'AudioPcmPeakTests'],
+                                  '--require-test', 'OptionalFutureTest'],
                                  capture_output=True, text=True)
         self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
         result = json.loads((self.output / 'receipt.json').read_text())
@@ -260,11 +392,11 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS | extra))
 
     def test_additional_required_disabled_is_not_a_pass(self):
-        result = self.run_review(additional_required=['AudioPcmPeakTests'],
-                                 extra_tests=['AudioPcmPeakTests'], disabled='AudioPcmPeakTests')
+        result = self.run_review(additional_required=['OptionalFutureTest'],
+                                 extra_tests=['OptionalFutureTest'], disabled='OptionalFutureTest')
         self.assertEqual(result['status'], 'failed')
         self.assertEqual(result['missing_required'], [])
-        self.assertEqual(result['ctest_nonpassing'], ['AudioPcmPeakTests'])
+        self.assertEqual(result['ctest_nonpassing'], ['OptionalFutureTest'])
 
     def test_failure_retains_other_check_results(self):
         result = self.run_review(failing='AudioFeedbackTests')

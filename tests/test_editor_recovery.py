@@ -1,6 +1,8 @@
 """Journal integrity, ownership and retention tests; no display/backend required."""
 import hashlib
 import json
+import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -9,7 +11,61 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from embervale_recovery import RecoveryStore, RecoveryError, FileLock, state_digest
+from embervale_recovery import RecoveryStore, RecoveryError, FileLock, state_digest, read_regular
+
+
+class RegularReadTests(unittest.TestCase):
+    def test_binary_and_exact_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "data"
+            payload = b"a\r\n\x1az\x00"
+            path.write_bytes(payload)
+            self.assertEqual(read_regular(path, len(payload)), payload)
+            with self.assertRaises(RecoveryError):
+                read_regular(path, len(payload) - 1)
+
+    def test_directory_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(RecoveryError):
+                read_regular(Path(directory), 1024)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "O_NONBLOCK"),
+                         "POSIX FIFO support required")
+    def test_fifo_and_substituted_fifo_never_block(self):
+        # Run in a child so a regression cannot hang the entire test suite.
+        probe = """
+import sys
+from pathlib import Path
+from unittest.mock import patch
+from embervale_recovery import read_regular, RecoveryError
+fifo, regular = map(Path, sys.argv[1:3])
+try:
+    if sys.argv[3] == "True":
+        info = regular.lstat()
+        with patch.object(Path, "lstat", return_value=info):
+            read_regular(fifo, 1024)
+    else:
+        read_regular(fifo, 1024)
+except RecoveryError:
+    sys.exit(0)
+sys.exit(1)
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            regular = root / "regular"
+            regular.write_bytes(b"ok")
+            fifo = root / "fifo"
+            os.mkfifo(fifo)
+            for substitute in (False, True):
+                with self.subTest(substitute=substitute):
+                    args = [sys.executable]
+                    if sys.flags.optimize:
+                        args.append("-O")
+                    args.extend(["-c", probe, str(fifo), str(regular), str(substitute)])
+                    result = subprocess.run(
+                        args, cwd=Path(__file__).resolve().parents[1] / "tools",
+                        capture_output=True, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stderr.decode())
 
 
 class RecoveryJournalTests(unittest.TestCase):

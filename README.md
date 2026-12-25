@@ -2,15 +2,15 @@
 
 Embervale is a local, tile-based RPG built in C++20 and SDL3. River Crossing is the first playable region. Gather materials, craft equipment, meet villagers, complete quests and return to the bank. Embervale Studio is the companion map editor. Multiplayer is a future milestone.
 
-**Save safety update · 11 December 2026** · [Handbook](docs/embervale/README.md) · [Current status](docs/embervale/01-current-state/CURRENT_STATUS.md) · [Changelog](CHANGELOG.md)
+**Consolidated review · 23 December 2026** · [Handbook](docs/embervale/README.md) · [Current status](docs/embervale/01-current-state/CURRENT_STATUS.md) · [Changelog](CHANGELOG.md)
 
 ## Start here
 
-**Close the game and back up the entire `saves` folder.** The [new launcher and starter fixes](docs/embervale/06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) are in source review. The [last verified Windows ZIP](docs/embervale/06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) still uses the earlier launch scripts.
+**Close the game and back up the entire `saves` folder.** This branch is a review candidate, not a released build. The [historical Windows ZIP](docs/embervale/06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) predates the unified launcher. Do not share a live slot between versions. Use a separate extraction and disposable character for acceptance.
 
 | Goal | Start here |
 |---|---|
-| Play River Crossing | In the existing Windows ZIP run `Play Embervale.cmd`. With the new launcher choose **Slot 01** to resume an existing save. [First visit and controls](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md) |
+| Play River Crossing | For candidate acceptance, build and package the reviewed source first; use `Play Embervale.cmd` and an unused test slot until clean-install and recovery checks pass. [First visit and controls](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md) |
 | Recover an interrupted save | In the new package, use `Recover Embervale.cmd`. [Recovery instructions](docs/embervale/05-game/CONTROLS_AND_RECOVERY.md#recover-a-character) |
 | Build from this branch | [Setup and launch modes](docs/embervale/06-development/GETTING_STARTED.md). In a configured Windows checkout, `Play-RiverCrossing.cmd` opens character selection. |
 | Edit your appearance | Press **F4** in character mode. [Appearance, equipment and saves](docs/embervale/06-development/CHARACTER_APPEARANCE_2026-12-10.md) |
@@ -20,7 +20,9 @@ Embervale is a local, tile-based RPG built in C++20 and SDL3. River Crossing is 
 
 ## Project status
 
-The saved character and F4 editor described here are on `feature/character-workshop`. The [branch comparison](https://github.com/Adzffs/GameEngine/compare/756d207d2715360289841c0b59c1b92e35f62670...8cae72d38ad367ea88ae27d985b9cc79bd4b8859) records the difference from `master` at the start of the documentation review. The new package layout opens the same menu from `GameEngine.exe` and `Play Embervale.cmd`. An ordinary unpackaged build keeps its development default.
+[PR #74](https://github.com/Adzffs/GameEngine/pull/74) is the primary consolidated review lane; [PR #50](https://github.com/Adzffs/GameEngine/pull/50) is the earlier character-workshop integration. Neither is a release. The intended package layout opens the same menu from `GameEngine.exe` and `Play Embervale.cmd`; an ordinary unpackaged build keeps its development default.
+
+The last complete [Linux acceptance receipt](https://github.com/Adzffs/GameEngine/pull/74#issuecomment-7916836162) belongs to `64780c14a442e08aa33d1a8cc96eec7b65eb8da9` (142/142 CTest, 181/181 Python, documentation passed), not subsequent packaging or documentation changes. Take the live PR head and exact tree before following the [native acceptance handoff](docs/embervale/06-development/RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md). Windows extraction, both launchers, slot recovery and human/device acceptance remain open. See the [evidence ledger](docs/embervale/01-current-state/EVIDENCE_LEDGER.md) for precise source pins and separate experiments.
 
 ## Development direction
 

@@ -58,6 +58,31 @@ def synthesize(index, variant):
         wav.writeframes(struct.pack("<" + "h" * len(pcm), *pcm))
     return stream.getvalue(), pcm
 
+def describe_clip(filename, data, pcm):
+    # These are production asset checks, not debug assertions: -O must not
+    # weaken either generation or read-only verification.
+    if not .02 < len(pcm) / RATE <= .5:
+        raise ValueError(f"Invalid sound duration: {filename}")
+    if pcm[0] != 0 or pcm[-1] != 0:
+        raise ValueError(f"Nonzero sound endpoints: {filename}")
+    peak = max(abs(v) for v in pcm) / 32768
+    rms = math.sqrt(sum(v * v for v in pcm) / len(pcm)) / 32768
+    if peak > .281 or rms <= .001:
+        raise ValueError(f"Invalid sound peak/RMS: {filename}")
+    try:
+        with wave.open(io.BytesIO(data), "rb") as wav:
+            if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate(),
+                    wav.getnframes(), wav.getcomptype()) != (1, 2, RATE, len(pcm), "NONE"):
+                raise ValueError(f"Invalid WAV format: {filename}")
+            if wav.readframes(len(pcm)) != struct.pack("<" + "h" * len(pcm), *pcm):
+                raise ValueError(f"WAV samples do not match synthesis: {filename}")
+    except (wave.Error, EOFError) as exc:
+        raise ValueError(f"Invalid WAV container: {filename}") from exc
+    return {"file": filename, "sha256": hashlib.sha256(data).hexdigest(),
+            "frames": len(pcm), "seconds": len(pcm) / RATE,
+            "peak": peak, "rms": rms}
+
+
 def build(check=False):
     manifest = {
         "version": 1, "generator": "tools/audio/build_audio_pilot.py",
@@ -69,19 +94,11 @@ def build(check=False):
         for variant in range(variants):
             data, pcm = synthesize(index, variant)
             filename = f"{name}-{variant + 1}.wav"
-            record = {"file": filename, "sha256": hashlib.sha256(data).hexdigest(),
-                      "frames": len(pcm), "seconds": len(pcm) / RATE,
-                      "peak": max(abs(v) for v in pcm) / 32768,
-                      "rms": math.sqrt(sum(v * v for v in pcm) / len(pcm)) / 32768}
-            assert pcm[0] == pcm[-1] == 0 and record["peak"] <= .281
-            assert .02 < record["seconds"] <= .5 and record["rms"] > .001
-            manifest["clips"].append(record)
+            manifest["clips"].append(describe_clip(filename, data, pcm))
             path = DIRECTORY / filename
             if check:
                 if not path.is_file() or path.read_bytes() != data:
                     raise ValueError(f"Missing/stale sound: {path.relative_to(ROOT)}")
-                with wave.open(str(path), "rb") as wav:
-                    assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 2, RATE)
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)

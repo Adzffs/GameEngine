@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from run_headless_review import git
+from run_headless_review import git, reject_git_overrides
 from story_review_metrics import collect_metrics, prefix_errors
 from story_review_process import run_logged
 
@@ -48,6 +48,7 @@ def marker_errors(mode, output):
 
 
 def verify_source(source):
+    reject_git_overrides(source)
     if Path(git(source, 'rev-parse', '--show-toplevel')).resolve() != source:
         raise ValueError('Source must be the repository root')
     if git(source, 'replace', '--list') or Path(git(source, 'rev-parse', '--path-format=absolute', '--git-path', 'info/grafts')).exists():
