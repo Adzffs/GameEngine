@@ -59,6 +59,25 @@ def funding_budget(record, funding, target):
                 shield_pairs=units if funding == 'shields' else None)
 
 
+def journey_detail_metrics(record):
+    """Expose phase timing and resource pressure from existing checked stages."""
+    stages = record['stages']
+    supplies = record['supplies']
+    accepted = stages['heart_accepted']
+    prepared = stages['warden_prepared']
+    defeated = stages['warden_defeated']
+    claimed = stages['heart_claimed']
+    return dict(pre_funding_ticks=accepted['ticks'],
+                heart_claim_ticks=claimed['ticks'] - defeated['ticks'],
+                heart_accepted_free_slots=accepted['free'],
+                prepared_free_slots=prepared['free'],
+                defeated_free_slots=defeated['free'],
+                claimed_free_slots=claimed['free'],
+                defeated_health=defeated['hp'], claimed_health=claimed['hp'],
+                tonics_used=supplies['tonics_before'] - supplies['tonics_after'],
+                meat_used=supplies['meat_before'] - supplies['meat_after'])
+
+
 def compare(copper_root, shield_root):
     copper, copper_binary, world, timeout = load_arm(copper_root, 'copper')
     shield, shield_binary, shield_world, shield_timeout = load_arm(shield_root, 'shields')
@@ -102,7 +121,8 @@ def compare(copper_root, shield_root):
                         final_coins=r['stages']['heart_claimed']['coins'],
                         fight_coin_delta=r['stages']['warden_defeated']['coins'] - r['stages']['warden_prepared']['coins'],
                         heart_reward_coins=r['stages']['heart_claimed']['coins'] - r['stages']['warden_defeated']['coins'],
-                        tonics_left=r['supplies']['tonics_after'], meat_left=r['supplies']['meat_after'])
+                        tonics_left=r['supplies']['tonics_after'], meat_left=r['supplies']['meat_after'],
+                        **journey_detail_metrics(r))
         cm, sm = metrics(c), metrics(s)
         routes[route] = dict(copper=cm, shields=sm,
                              shields_minus_copper={key: sm[key] - cm[key] for key in cm},
