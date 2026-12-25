@@ -80,6 +80,13 @@ def compare(copper_root, shield_root):
             raise ValueError(f'{route}: {exc}') from exc
         if cb['initial_tonics_inferred'] != sb['initial_tonics_inferred']:
             raise ValueError(f'{route}: inferred pre-funding tonics differ')
+        # The pinned probe checks Mara's 75 coins or Brann's two steel bars.
+        # Raw stages contain coins only; do not infer the steel reward from them.
+        expected_reward = 75 if route == 'Torren' else 0
+        for policy, record in (('copper', c), ('shields', s)):
+            stages = record['stages']
+            if stages['heart_claimed']['coins'] - stages['warden_defeated']['coins'] != expected_reward:
+                raise ValueError(f'{route}: {policy} Heart coin reward mismatch')
         def metrics(r):
             return dict(preparation_ticks=r['metrics']['continuous_warden_prep_ticks'],
                         sale_visits=r['metrics']['continuous_warden_sales'],
@@ -93,6 +100,8 @@ def compare(copper_root, shield_root):
                         prepared_health=r['stages']['warden_prepared']['hp'],
                         prepared_coins=r['stages']['warden_prepared']['coins'],
                         final_coins=r['stages']['heart_claimed']['coins'],
+                        fight_coin_delta=r['stages']['warden_defeated']['coins'] - r['stages']['warden_prepared']['coins'],
+                        heart_reward_coins=r['stages']['heart_claimed']['coins'] - r['stages']['warden_defeated']['coins'],
                         tonics_left=r['supplies']['tonics_after'], meat_left=r['supplies']['meat_after'])
         cm, sm = metrics(c), metrics(s)
         routes[route] = dict(copper=cm, shields=sm,

@@ -42,6 +42,7 @@ class FundingComparisonTests(unittest.TestCase):
                 record['stages']['warden_prepared']['coins'] = 9
             self.arms[policy] = dict(funding=policy, tonic_target=28,
                                      routes={r: copy.deepcopy(record) for r in ('Torren', 'Nessa')})
+            self.arms[policy]['routes']['Torren']['stages']['heart_claimed']['coins'] += 75
             self.save(policy)
         mock = patch.object(comparison, 'check_directory', side_effect=lambda root, target, funding: self.arms[funding])
         self.addCleanup(mock.stop)

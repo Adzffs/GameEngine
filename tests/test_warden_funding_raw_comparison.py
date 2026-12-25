@@ -1,0 +1,119 @@
+"""Exercise the matched comparator through all eight synthetic raw receipts."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools/continuous_story'))
+import compare_warden_funding as comparison
+from check_warden_receipt import check_directory
+
+
+def fixture(route, policy, reward=None):
+    lines = [f'continuous_route={route}']
+    shield = policy == 'shields'
+    prepared = 9 if shield else 1
+    defeated = prepared + (7 if shield else 3)
+    expected = 75 if route == 'Torren' else 0
+    for i, stage in enumerate(comparison.STAGES):
+        coins = 5
+        if i == 8:
+            if shield:
+                lines.extend(('shield_funding_batch=1 pairs=1 gather_ticks=2 craft_ticks=3 sale_ticks=2',
+                              'continuous_warden_funding=shields'))
+            lines.extend(('continuous_warden_target_tonics=28',
+                          'continuous_warden_sales=1 continuous_warden_prep_ticks=10 continuous_warden_tonics_purchased=1'))
+            coins = prepared
+        if i == 9:
+            lines.extend(('warden_fight_phase_ticks=10', 'warden_damage_taken=30',
+                          'warden_damage_dealt=100', 'warden_minimum_health=12',
+                          'warden_food_used=2', 'warden_kills=1',
+                          'continuous_warden_supplies=tonics_before:28 meat_before:3 tonics_after:27 meat_after:2'))
+            coins = defeated
+        if i == 10:
+            lines.append('continuous_heart_reward_contact=' + ('Mara' if route == 'Torren' else 'Brann'))
+            coins = defeated + (expected if reward is None else reward)
+        lines.append(f'{stage}_ticks={100+i*10} world={97+i*10} hp=50 coins={coins} free=18')
+    return '\n'.join(lines + ['post_clock_warden_reload_pass=1', ''])
+
+
+class RawFundingComparisonTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for i, policy in enumerate(('copper', 'shields')):
+            arm = self.root / policy
+            arm.mkdir()
+            binary, world = f'/bin/{policy}', '/maps/river-crossing'
+            manifest = dict(funding=policy, target_tonics=28, timeout_seconds=600,
+                            command=[binary, '--replay-starter-short-journey', '--world', world],
+                            sha256={binary: str(i+1)*64, world: 'a'*64})
+            (arm / 'inputs.json').write_text(json.dumps(manifest), encoding='utf-8')
+            for route in ('Torren', 'Nessa'):
+                for attempt in (1, 2):
+                    (arm / f'{route}-{attempt}.exit').write_text('0\n', encoding='utf-8')
+                self.write_route(policy, route)
+            self.refresh_receipt(policy)
+
+    def write_route(self, policy, route, reward=None):
+        for attempt in (1, 2):
+            path = self.root / policy / f'{route}-{attempt}.log'
+            path.write_text(fixture(route, policy, reward), encoding='utf-8')
+
+    def refresh_receipt(self, policy):
+        arm = self.root / policy
+        receipt = check_directory(arm, 28, policy)
+        (arm / 'warden-receipt.json').write_text(json.dumps(receipt), encoding='utf-8')
+
+    def compare(self):
+        return comparison.compare(self.root / 'copper', self.root / 'shields')
+
+    def test_valid_raw_arms_separate_fight_and_quest_coins(self):
+        result = self.compare()
+        for route, metrics in result['routes'].items():
+            reward = 75 if route == 'Torren' else 0
+            self.assertEqual(metrics['copper']['heart_reward_coins'], reward)
+            self.assertEqual(metrics['shields']['heart_reward_coins'], reward)
+            self.assertEqual(metrics['copper']['fight_coin_delta'], 3)
+            self.assertEqual(metrics['shields']['fight_coin_delta'], 7)
+            self.assertEqual(metrics['shields_minus_copper']['fight_coin_delta'], 4)
+            self.assertEqual(metrics['shields_minus_copper']['heart_reward_coins'], 0)
+        self.assertFalse(result['native_execution_performed_by_comparator'])
+        self.assertFalse(result['balance_approved'])
+
+    def test_missing_mara_reward_in_both_repeats_is_rejected(self):
+        self.write_route('copper', 'Torren', 0)
+        self.refresh_receipt('copper')
+        with self.assertRaisesRegex(ValueError, 'Torren.*Heart coin reward'):
+            self.compare()
+
+    def test_duplicate_mara_reward_in_both_repeats_is_rejected(self):
+        self.write_route('shields', 'Torren', 150)
+        self.refresh_receipt('shields')
+        with self.assertRaisesRegex(ValueError, 'Torren.*Heart coin reward'):
+            self.compare()
+
+    def test_brann_coin_reward_in_both_repeats_is_rejected(self):
+        self.write_route('shields', 'Nessa', 75)
+        self.refresh_receipt('shields')
+        with self.assertRaisesRegex(ValueError, 'Nessa.*Heart coin reward'):
+            self.compare()
+
+    def test_matching_wrong_rewards_across_both_arms_are_rejected(self):
+        for policy in ('copper', 'shields'):
+            self.write_route(policy, 'Torren', 1)
+            self.refresh_receipt(policy)
+        with self.assertRaisesRegex(ValueError, 'Torren.*Heart coin reward'):
+            self.compare()
+
+    def test_single_changed_raw_attempt_is_rejected(self):
+        path = self.root / 'copper' / 'Torren-2.log'
+        path.write_text(fixture('Torren', 'copper', 0), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'repeated records differ'):
+            self.compare()
+
+
+if __name__ == '__main__':
+    unittest.main()
