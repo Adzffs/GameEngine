@@ -927,6 +927,42 @@ int main()
                 .IsValid(),
             "Skillless Crafting Table recipe with an exact pattern validates");
 
+        // Both item and tag patterns must reject before unbounded aggregation.
+        CraftingPattern fullTaggedPattern{};
+        fullTaggedPattern.type = CraftingPatternType::SHAPELESS;
+        fullTaggedPattern.slots.fill(CraftingIngredient::ForTag(ItemTag::LOGS));
+        const CraftingPattern taggedLogPattern{
+            CraftingPatternType::SHAPELESS,
+            {CraftingIngredient::ForTag(ItemTag::LOGS)}};
+        const auto validateGrid = [](std::vector<RecipeIngredient> ingredients,
+                                     const CraftingPattern &pattern)
+        {
+            const RecipeDefinition recipe(
+                RecipeType::WOODEN_PLANKS, "Grid boundary fixture",
+                StationType::CRAFTING_TABLE, SkillType::NONE, 0, 0, 1,
+                ingredients, ItemType::WOODEN_PLANKS, 4, pattern, false);
+            return ContentValidator::ValidateRecipeDefinition(
+                RecipeType::WOODEN_PLANKS, recipe);
+        };
+        test.Expect(validateGrid({{ItemType::LOG, 9}}, fullTaggedPattern).IsValid(),
+                    "A tagged recipe may fill all nine grid slots");
+        const int largestQuantity = std::numeric_limits<int>::max();
+        for (const CraftingPattern &pattern : {logPattern, taggedLogPattern})
+        {
+            for (const auto &ingredients : std::vector<std::vector<RecipeIngredient>>{
+                     {{ItemType::LOG, 10}},
+                     {{ItemType::LOG, largestQuantity}},
+                     {{ItemType::LOG, largestQuantity}, {ItemType::LOG, 1}},
+                     {{ItemType::LOG, 5}, {ItemType::OAK_LOG, 5}},
+                     {{ItemType::LOG, std::numeric_limits<int>::min()}}})
+            {
+                const auto report = validateGrid(ingredients, pattern);
+                test.Expect(!report.IsValid() &&
+                    ContainsMessage(report, "crafting ingredient quantities must fit the grid"),
+                    "Out-of-range grid ingredient quantities reject before aggregation or expansion");
+            }
+        }
+
         RecipeDefinition missingCraftingPattern(
             RecipeType::WOODEN_PLANKS,
             "Missing crafting pattern",

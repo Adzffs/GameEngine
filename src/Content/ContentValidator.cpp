@@ -1655,12 +1655,27 @@ void ContentValidator::AppendRecipeValidation(
             patternCounts[slot.itemType]++;
         }
 
+        std::size_t remaining = pattern.slots.size();
+        bool quantitiesFitGrid = true;
         for (const RecipeIngredient &ingredient : ingredients)
         {
+            if (ingredient.amount <= 0 ||
+                static_cast<std::size_t>(ingredient.amount) > remaining)
+            {
+                quantitiesFitGrid = false;
+                break;
+            }
+            remaining -= static_cast<std::size_t>(ingredient.amount);
             ingredientCounts[ingredient.itemType] += ingredient.amount;
         }
 
-        if (containsTag)
+        if (!quantitiesFitGrid)
+        {
+            report.AddError(
+                "Recipe", contentID,
+                "crafting ingredient quantities must fit the grid");
+        }
+        else if (containsTag)
         {
             CraftingPattern ingredientSetPattern = pattern;
             ingredientSetPattern.type = CraftingPatternType::SHAPELESS;
@@ -1691,8 +1706,8 @@ void ContentValidator::AppendRecipeValidation(
             }
         }
 
-        if ((patternCounts.empty() && !containsTag) ||
-            (!containsTag && patternCounts != ingredientCounts))
+        if (quantitiesFitGrid && !containsTag &&
+            (patternCounts.empty() || patternCounts != ingredientCounts))
         {
             report.AddError(
                 "Recipe",
