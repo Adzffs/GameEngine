@@ -63,7 +63,19 @@ function auditRiverCrossing(snapshot) {
     const directions = [...cardinal, [1,-1],[1,1],[-1,1],[-1,-1]];
     function distances(start, closed = new Set()) {
         if (!walk(...start, closed)) throw new Error("Blocked player spawn");
-        const result = new Map([[key(...start), 0]]), queue = [start];
+        return distancesFrom([start], closed);
+    }
+    // Multi-source BFS gives the minimum over legal interaction tiles without
+    // assuming which tile the live movement system actually chooses.
+    function distancesFrom(starts, closed = new Set()) {
+        const result = new Map(), queue = [];
+        for (const start of starts) {
+            const k = key(...start);
+            if (walk(...start, closed) && !result.has(k)) {
+                result.set(k, 0);
+                queue.push(start);
+            }
+        }
         for (let i = 0; i < queue.length; i++) {
             const [x, y] = queue[i];
             for (const [dx, dy] of directions) {
@@ -176,6 +188,13 @@ function auditRiverCrossing(snapshot) {
         {id:"C", x:47, y:63},
         {id:"F", x:82, y:71}
     ];
+    // Independent local workshop legs, not a continuous route from spawn.
+    const furnace = byID("station.furnace.001");
+    const workshopTargets = [
+        ...snapshot.placements.filter(p => p.kind === "resource" &&
+            ["resource.copper_rock","resource.tin_rock","resource.coal_rock","resource.iron_rock"].includes(p.definition_id)),
+        byID("station.crafting_table.001")
+    ];
     function safetyScenario(name, crossingClosure, ordinary) {
         const closed = new Set([...danger,...crossingClosure]);
         const spawnSafe = walk(...spawn,closed);
@@ -219,8 +238,18 @@ function auditRiverCrossing(snapshot) {
             return {id,x,y,ordinarySteps,safeSteps,shortestRisk,
                 detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps};
         });
+        const workshopOrdinary = distancesFrom(approach(furnace), crossingClosure);
+        const workshopSafe = distancesFrom(approach(furnace), closed);
+        // The static graph is undirected, so ore-to-furnace and the reverse
+        // have the same minimum. Independent minima cannot be summed into
+        // actual travel time or prove safe arrival from the player spawn.
+        const workshopLegs = workshopTargets.map(p => {
+            const ordinarySteps = cost(workshopOrdinary,p), safeSteps = cost(workshopSafe,p);
+            return {id:p.id, ordinarySteps, safeSteps,
+                detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps};
+        });
         return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets,
-            clueViews:views};
+            clueViews:views,workshopLegs};
     }
     const safeRoutes = {
         excludedTiles:danger.size,

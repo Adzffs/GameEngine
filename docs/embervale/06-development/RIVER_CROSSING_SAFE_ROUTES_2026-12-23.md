@@ -164,3 +164,23 @@ Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, #74 `a2d60128774880b
 Cells show ordinary/screened shortest movement steps and the existing shortest-path risk classification from player spawn. These are graph distances, not ticks, actual click-to-move choices or live combat predictions. In the static undirected model a route can be reversed; this does not certify live retreat or safety after hostility, dynamic occupancy, or a change of view/decoration location. No service totals are changed. Both-closed is diagnostic only. Use these exact three targets for subsequent uncoached optional clue navigation and retreat observations; if any mixed paths occur, observe actual route choice rather than assuming a safe shortest path is selected. Do not install decorations or change dialogue until the proposed environmental pass is reviewed.
 
 Verification: 64 actual check invocations passed in isolated V8 using the exact fetched test source with the new checks, original tool and all three exact snapshots (canonical/published blob `7b6bb74b8fed3b92117cd38a50b89ec84d0aa508`; review draft `8f10150f74bc19f543e64a4483efcf6db0b2aa3a`). Full old serialized audit preserved for all three after removing only the new `clueViews` fields; all three new reports identical. Nine added checks include the three crossing states, isolated eastern view, moved hostile, blocked viewing tile, unsafe spawn and unchanged service accounting. Native Git DNS failed; native Node checkout, production importer, live route choice, prop visibility and actual gameplay remain unverified. No paid assets, canon, map, runtime, save, CI or release changes. GAME-002/003/005/007, W1, STUDIO-051 and QA-002 remain open; no release gate closed.
+
+## 25 December 10:00 — local quarry and workshop legs
+
+Reviewed default master `756d207d2715360289841c0b59c1b92e35f62670`, #74 `a2d6012`, #81 `ceecfb1`, #82 `338e44b`, #51 `a0972bf`, #79 `081dc99`, #80 `1bc8d8a`, 29 open PR titles, two open issues and the master/candidate roadmap and backlog. Checked seven relevant changed-file inventories; #74 contains the earlier geography tool/test, #82 owns the incremental audit; no other inspected PR modifies these paths. The priority remains native integration and save safety; Git ls-remote again failed DNS, so advance a non-runtime geography diagnostic on the existing review branch.
+
+The spawn-centred screen cannot answer the repeated ore-to-workshop movement question. Add a multi-source breadth-first search from every legal cardinal furnace approach, once for ordinary and once for conservative screened connectivity in each crossing scenario. No runtime pathfinding, map or catalogue changes.
+
+| Local leg (either direction in the static graph) | Ordinary / screened movement steps |
+|---|---:|
+| Authored copper 000010 – furnace | 18 / 18 |
+| Authored tin 000011 – furnace | 21 / 21 |
+| Coal 001 – furnace | 25 / 25 |
+| Copper 001 – furnace | 14 / 14 |
+| Iron 001 – furnace | 21 / 21 |
+| Tin 001 – furnace | 17 / 17 |
+| Furnace – crafting table | 3 / 3 |
+
+All four crossing scenarios and all three exact snapshots agree. Both crossings closed isolates the eastern workshop from spawn but does not break these local legs. Equal minima establish existence, not that every shortest path avoids the envelope; independent best approach pairs are not additive as a continuous journey, and do not include gathering time, occupancy, runtime route selection or attacks. Do not infer economy changes or actual elapsed ticks. The earlier mixed spawn-to-quarry paths remain unchanged.
+
+Verification: 76 actual check invocations executed successfully in isolated V8, including 12 new checks for exact leg distances, four closure states, independent unsafe western spawn, an entirely threatened furnace and a furnace with all approaches blocked. All three complete reports identical; removing only workshopLegs reproduces the old full reports exactly. Native Git checkout, Node CLI, production importer, runtime routing, rendering, Windows and uncoached acceptance remain unverified. GAME-002/003/004/005, STUDIO-051/054, QA-002 remain open. Next: on a pinned disposable native session capture actual approach tiles and movement ticks for copper/tin to furnace and furnace to crafting table, then coal/iron return routes; compare observed path and danger rather than treating these optimistic minima as acceptance. No spending, runtime, map, lore, save, CI or release change. No gate closed.

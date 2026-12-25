@@ -178,3 +178,37 @@ check(unsafe.clueViews.every(p=>p.safeSteps===null),"unsafe spawn cannot produce
 check(safety.scenarios.every(s=>s.reachable===s.targets.filter(p=>p.safeSteps!==null).length &&
     s.targets.length===27),"proposal views do not alter service accounting");
 console.log("Proposed story viewing routes: 9 checks passed");
+
+
+// Local quarry/workshop travel is independent of arrival from spawn. Exact
+// minima over legal cardinal approaches, with no claim about live tie breaks.
+const expectedWorkshop = [
+    ["resource.authored.000010",18],["resource.authored.000011",21],
+    ["resource.coal_rock.001",25],["resource.copper_rock.001",14],
+    ["resource.iron_rock.001",21],["resource.tin_rock.001",17],
+    ["station.crafting_table.001",3]
+];
+for (const s of safety.scenarios) {
+    check(JSON.stringify(s.workshopLegs.map(p=>[p.id,p.ordinarySteps]))===JSON.stringify(expectedWorkshop),
+        "local workshop leg inventory and distances: "+s.name);
+    check(s.workshopLegs.every(p=>p.safeSteps===p.ordinarySteps && p.detourSteps===0),
+        "each local workshop leg has a safe minimum: "+s.name);
+}
+check(target(both,"station.furnace.001").ordinarySteps===null &&
+    both.workshopLegs.every(p=>p.safeSteps!==null),
+    "local eastern workshop routes remain connected without spawn access");
+check(JSON.stringify(unsafe.workshopLegs)===JSON.stringify(scenario(safety,"open").workshopLegs),
+    "a western unsafe spawn must not contaminate independent eastern legs");
+const threatenedWorkshop=clone();
+threatenedWorkshop.placements.find(p=>p.id==="monster.aggressive_development.001").position=
+    {x:68,y:50,surface_id:"ground"};
+const threatenedLegs=scenario(auditRiverCrossing(threatenedWorkshop).safeRoutes,"open").workshopLegs;
+check(threatenedLegs.every(p=>p.ordinarySteps!==null && p.safeSteps===null && p.detourSteps===null),
+    "no safe route may start at a furnace whose every approach is inside the leash");
+const closedFurnace=clone();
+for(const [x,y] of [[67,50],[69,50],[68,49],[68,51]])
+    closedFurnace.terrain.rows[y]=closedFurnace.terrain.rows[y].slice(0,x)+"W"+closedFurnace.terrain.rows[y].slice(x+1);
+const closedLegs=scenario(auditRiverCrossing(closedFurnace).safeRoutes,"open").workshopLegs;
+check(closedLegs.every(p=>p.ordinarySteps===null && p.safeSteps===null && p.detourSteps===null),
+    "a furnace with no legal approaches cannot produce a local route");
+console.log("Local quarry/workshop routes: 12 checks passed");
