@@ -56,3 +56,31 @@ Comparison uses GitHub changed-file lists and exact blob IDs in the non-truncate
 | [#51](https://github.com/Adzffs/GameEngine/pull/51) Burger lore | 0 / 2 / 3 | Proposed only; no adoption or runtime dependency without approval. |
 
 Order remains progress protection (QA-002 / REL-002 / GAME-011), recoverable starter routes (GAME-004/005/007), then pacing and presentation. [Issue #52](https://github.com/Adzffs/GameEngine/issues/52) and [#53](https://github.com/Adzffs/GameEngine/issues/53) remain open. No gate is promoted by this source review.
+
+## 25 December 2026 — integration disposition refresh (20:00 UTC)
+
+The previous table is historical. Default branch remains `756d207d2715360289841c0b59c1b92e35f62670`. The inspected [#74 head](https://github.com/Adzffs/GameEngine/commit/9978c9973ef9ff528ac817df14f02d4c5c741820) has tree `f4f41b65fd284bc8ed806508896ab0e8dd0f33a9` and 1,248 non-tree entries. Review of 30 open PR titles, two open issues (#52/#53), master and candidate roadmap/backlog, and the latest eight relevant PR path inventories found the following disposition. This records source identity and prior scoped evidence, not new gameplay results.
+
+| PR / inspected head | Identical / different / absent / deleted | Disposition and next evidence |
+|---|---:|---|
+| [#78](https://github.com/Adzffs/GameEngine/pull/78) `40ec5dc` | 2 / 1 / 0 / 0 | Package source and transaction tests identical; RELEASE_PROCESS.md retains #78 text plus the later Windows namespace preflight. Do not replay the older package PR. Run the actual Windows package, extraction, launcher and isolated save/recovery checks. |
+| [#77](https://github.com/Adzffs/GameEngine/pull/77) `88d7f4b` | 0 / 2 / 0 / 0 | Capacity experiment; keep separate from the default story harness. |
+| [#79](https://github.com/Adzffs/GameEngine/pull/79) `081dc99` | 0 / 1 / 9 / 0 | Historical runtime experiment and Warden endpoint; reconcile only the necessary handoff delta when integration is warranted. |
+| [#80](https://github.com/Adzffs/GameEngine/pull/80) `c1ae43e` | 0 / 0 / 11 / 0 | Child of #79, now with independent coin reward checks and 26 comparison metrics. Run equal-policy matched arms twice each, preserve raw logs and failures; actual pacing and steel-bar delivery are not established by synthetic logs. |
+| [#81](https://github.com/Adzffs/GameEngine/pull/81) `ceecfb1` | 0 / 10 / 0 / 0 | Seven C++/test paths, two acceptance-runner paths and one evidence document differ. Focused native quest, dialogue, content and spawn checks first. Preserve #74's later recovery changes when assembling a new candidate; never replace the whole tree. |
+| [#82](https://github.com/Adzffs/GameEngine/pull/82) `4debfee` | 0 / 3 / 6 / 0 | Optional viewing and mining/workshop routes now audited; native Node, importer, actual movement and paired renderer captures pending. Keep landmark draft separate from canonical world. |
+| [#83](https://github.com/Adzffs/GameEngine/pull/83) `00a372d` | 0 / 1 / 1 / 0 | Descriptor-based art resource reads; isolated Linux checks only. Run new regular-read tests, existing asset tests and Windows checks before inclusion. |
+| [#51](https://github.com/Adzffs/GameEngine/pull/51) `a0972bf` | 0 / 2 / 3 / 0 | Burger's optional clue brief remains proposed; no runtime dependency or canon adoption. |
+
+Totals: 52 changed-file entries (counted per PR; overlapping paths are counted again), 2 identical, 20 different, 30 absent, 0 deleted. Identity comparison uses path, object type, mode and SHA; a different blob does not itself prove a merge conflict. The #78 documentation comparison additionally confirms no old lines are missing; it is a line-content comparison, not semantic validation.
+
+### Prevent acceptance scope drift
+
+- On the inspected #74 runner: 27 base + 32 client mandatory names (59). On #81: 30 base + 32 client (62), adding `DialogueDefinitionTests`, `QuestWorldIntegrationTests`, `QuestDialogueIntegrationTests`. These are minimum registration gates, not expected complete suite totals. Require those three suites explicitly using repeated `--require-test` options for the #74 review as well, if the registered names exist on that pin; if missing, retain the failure and investigate rather than silently dropping the requirement.
+- The 25 December Studio recovery duplicate-key safeguard on #74 changes its source identity. Retain its separate focused evidence, and run the actual recovery test module on the exact accepted pin. Do not reuse the earlier 142 SDL / 181 Python receipt as a pass for this revision.
+- Freeze one exact source commit/tree for the complete serial client and independent SDL-free runs. Keep new proposals on review branches while verifying; a documentation-only successor also has a different commit/tree. Compare receipt identity against the selected GitHub pin, not an assumed moving branch tip.
+- Once the baseline is verified, review #81 and #83 as separate deltas with their native focused tests, then construct a fresh candidate only after checking overlap. Rerun full acceptance on that candidate. Do not interpret GitHub mergeability as test or design acceptance.
+
+Roadmap: QA-002 / REL-002 / GAME-011 progress protection remains P0, GAME-004/005/007 recovery and progression next, then ART-002/004/007, QA-005 and Studio presentation. No backlog completion, milestone or release gate changes; multiplayer, expansion and public release remain deferred.
+
+Fresh `git ls-remote https://github.com/Adzffs/GameEngine.git refs/heads/master` failed with DNS resolution in this environment. The new review is based on GitHub API source reads and inventory comparisons, not native compilation, complete documentation validation, Windows execution, physical audio, renderer or human acceptance. No changes to runtime, art, map, saves, CI, master or canon.
