@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from embervale_recovery import RecoveryStore, RecoveryError, FileLock, state_digest, read_regular
+from embervale_recovery import RecoveryStore, RecoveryError, FileLock, state_digest, read_regular, read_packet
 
 
 class RegularReadTests(unittest.TestCase):
@@ -66,6 +66,38 @@ sys.exit(1)
                         args, cwd=Path(__file__).resolve().parents[1] / "tools",
                         capture_output=True, timeout=10)
                     self.assertEqual(result.returncode, 0, result.stderr.decode())
+
+
+class PacketTests(unittest.TestCase):
+    def test_duplicate_keys_rejected_even_with_matching_checksum(self):
+        payload = {"format": 1, "session": "example", "resolved": True}
+        digest = state_digest(payload)
+        encoded = json.dumps(payload)
+        cases = [
+            '{"payload":{},"payload":' + encoded + ',"sha256":"' + digest + '"}',
+            '{"payload":' + encoded + ',"sha256":"bad","sha256":"' + digest + '"}',
+            '{"payload":{"format":1,"session":"example","resolved":false,"resolved":true},"sha256":"' + digest + '"}',
+            '{"payload":{"format":1,"format":1,"session":"example","resolved":true},"sha256":"' + digest + '"}',
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "packet.json"
+            for data in cases:
+                with self.subTest(data=data):
+                    path.write_text(data, encoding="utf-8")
+                    with self.assertRaisesRegex(RecoveryError, "damaged"):
+                        read_packet(path)
+                    self.assertEqual(path.read_text(encoding="utf-8"), data)
+            path.write_text(json.dumps({"payload": payload, "sha256": digest}), encoding="utf-8")
+            self.assertEqual(read_packet(path), payload)
+
+    def test_non_object_envelope_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "packet.json"
+            for data in ('null', '["payload", "sha256"]', '42', '"payload"'):
+                with self.subTest(data=data):
+                    path.write_text(data, encoding="utf-8")
+                    with self.assertRaises(RecoveryError):
+                        read_packet(path)
 
 
 class RecoveryJournalTests(unittest.TestCase):

@@ -139,10 +139,19 @@ def write_packet(path: Path, payload: dict):
         temporary.unlink(missing_ok=True)
 
 
+def _unique_pairs(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("duplicate recovery key")
+        value[key] = item
+    return value
+
+
 def read_packet(path: Path) -> dict:
     try:
-        envelope = json.loads(read_regular(path, MAX_PACKET))
-        if set(envelope) != {"payload", "sha256"}:
+        envelope = json.loads(read_regular(path, MAX_PACKET), object_pairs_hook=_unique_pairs)
+        if not isinstance(envelope, dict) or set(envelope) != {"payload", "sha256"}:
             raise ValueError("unexpected envelope")
         payload = envelope["payload"]
         if not isinstance(payload, dict) or state_digest(payload) != envelope["sha256"]:
