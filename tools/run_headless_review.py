@@ -23,6 +23,8 @@ REQUIRED_TESTS = {
     'PlayerStatTotalTests', 'InventoryStackOperationsTests', 'AudioFeedbackTests',
     # Protect the authored-content and PCM gates in both build modes.
     'ContentValidationTests', 'QuestDefinitionTests', 'AudioPcmPeakTests',
+    # The content-safety candidate also requires the dialogue/quest journey gates.
+    'DialogueDefinitionTests', 'QuestWorldIntegrationTests', 'QuestDialogueIntegrationTests',
 }
 
 

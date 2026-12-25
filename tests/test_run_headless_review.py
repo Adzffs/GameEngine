@@ -358,6 +358,39 @@ class ReviewTests(unittest.TestCase):
         self.assertIn('QuestDefinitionTests', runner.REQUIRED_TESTS)
         self.assert_missing_persistence_test('QuestDefinitionTests')
 
+    def test_missing_dialogue_definition_registration(self):
+        self.assertIn('DialogueDefinitionTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('DialogueDefinitionTests')
+
+    def test_client_mode_missing_dialogue_definition_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing_headless='DialogueDefinitionTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['DialogueDefinitionTests'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_missing_quest_world_integration_registration(self):
+        self.assertIn('QuestWorldIntegrationTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('QuestWorldIntegrationTests')
+
+    def test_client_mode_missing_quest_world_integration_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing_headless='QuestWorldIntegrationTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['QuestWorldIntegrationTests'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_missing_quest_dialogue_integration_registration(self):
+        self.assertIn('QuestDialogueIntegrationTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('QuestDialogueIntegrationTests')
+
+    def test_client_mode_missing_quest_dialogue_integration_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing_headless='QuestDialogueIntegrationTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['QuestDialogueIntegrationTests'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
     def test_missing_pcm_peak_registration(self):
         self.assertIn('AudioPcmPeakTests', runner.REQUIRED_TESTS)
         self.assert_missing_persistence_test('AudioPcmPeakTests')
