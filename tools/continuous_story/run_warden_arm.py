@@ -18,7 +18,9 @@ def digest(path):
     return h.hexdigest()
 
 
-def run_arm(binary, world, root, target, timeout):
+def run_arm(binary, world, root, target, timeout, funding='copper'):
+    if funding not in ('copper', 'shields'):
+        raise ValueError('invalid funding policy')
     if not 0 <= target <= 32 or not 1 <= timeout <= 600:
         raise ValueError('invalid target or timeout')
     binary, world = binary.resolve(strict=True), world.resolve(strict=True)
@@ -27,7 +29,7 @@ def run_arm(binary, world, root, target, timeout):
     root.mkdir()  # Never overwrite an earlier arm, even if it failed.
     command = [str(binary), '--replay-starter-short-journey', '--world', str(world)]
     (root / 'inputs.json').write_text(json.dumps(dict(
-        command=command, sha256=hashes, target_tonics=target,
+        command=command, sha256=hashes, target_tonics=target, funding=funding,
         timeout_seconds=timeout), indent=2) + '\n', encoding='utf-8')
     for attempt in (1, 2):
         for route in ('Torren', 'Nessa'):
@@ -52,7 +54,7 @@ def run_arm(binary, world, root, target, timeout):
             (root / f'{name}.exit').write_text(f'{status}\n', encoding='utf-8')
     if any(digest(Path(path)) != value for path, value in hashes.items()):
         raise ValueError('binary or world changed during arm')
-    receipt = check_directory(root, target)
+    receipt = check_directory(root, target, funding)
     if not all(record['tonic_target_explicit'] for record in receipt['routes'].values()):
         raise ValueError('new arms require explicit target markers, including control')
     if any(record['supplies'] is None for record in receipt['routes'].values()):
@@ -67,10 +69,11 @@ def main():
     parser.add_argument('world', type=Path)
     parser.add_argument('directory', type=Path, help='new directory; parent must exist')
     parser.add_argument('--target-tonics', type=int, choices=range(33), required=True)
+    parser.add_argument('--funding', choices=('copper', 'shields'), default='copper')
     parser.add_argument('--timeout', type=int, default=600)
     args = parser.parse_args()
     try:
-        run_arm(args.binary, args.world, args.directory, args.target_tonics, args.timeout)
+        run_arm(args.binary, args.world, args.directory, args.target_tonics, args.timeout, args.funding)
     except (OSError, ValueError) as exc:
         print(f'Warden arm rejected: {exc}', file=sys.stderr)
         return 1

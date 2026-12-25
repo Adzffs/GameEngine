@@ -33,6 +33,22 @@ class WardenReceiptTests(unittest.TestCase):
             self.assertEqual(len(result['stages']), 11)
             self.assertEqual(result['metrics']['warden_kills'], 1)
 
+    def test_funding_policy_isolation(self):
+        base = fixture('Torren')
+        tagged = base.replace('continuous_warden_sales=8 continuous_warden_prep_ticks=10 continuous_warden_tonics_purchased=28',
+                              'shield_funding_batch=1 pairs=1 gather_ticks=2 craft_ticks=3 sale_ticks=2\n'
+                              'continuous_warden_funding=shields\ncontinuous_warden_target_tonics=32\n'
+                              'continuous_warden_sales=1 continuous_warden_prep_ticks=10 continuous_warden_tonics_purchased=1')
+        tagged = tagged.replace('warden_prepared_ticks=180 world=177 hp=50 coins=5',
+                                'warden_prepared_ticks=180 world=177 hp=50 coins=9')
+        checker.check_log(base, '0', 'Torren')
+        checker.check_log(tagged, '0', 'Torren', funding='shields')
+        for log, policy in ((base, 'shields'), (tagged, 'copper'),
+                            (tagged.replace('=shields', '=unknown'), 'shields'),
+                            (tagged.replace('=shields', '=shields\ncontinuous_warden_funding=shields'), 'shields')):
+            with self.subTest(policy=policy, log=log), self.assertRaises(ValueError):
+                checker.check_log(log, '0', 'Torren', funding=policy)
+
     def test_reject_invalid_records(self):
         base = fixture('Torren')
         for old, new in (('warden_kills=1', 'warden_kills=0'),

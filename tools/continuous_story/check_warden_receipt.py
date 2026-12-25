@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import sys
 
+from warden_shield_batches import check_shield_batches
+
 STAGES = ('tutorial_completed', 'tracks_claimed', 'shield_claimed',
           'fangs_accepted', 'fangs_prepared', 'fangs_killed', 'heart_unlocked',
           'heart_accepted', 'warden_prepared', 'warden_defeated', 'heart_claimed')
@@ -22,7 +24,14 @@ ORDER = ('continuous_route', *(s + '_ticks' for s in STAGES[:8]), PREP[0],
 FORBIDDEN = ('warden_attempt_failed', 'post_clock_reload_pass')
 
 
-def check_log(log, status, route, target_tonics=32):
+def check_log(log, status, route, target_tonics=32, funding='copper'):
+    if funding not in ('copper', 'shields'):
+        raise ValueError('invalid funding policy')
+    funding_tags = [line for line in log.splitlines()
+                    if line.lstrip().startswith('continuous_warden_funding')]
+    expected_tags = ['continuous_warden_funding=shields'] if funding == 'shields' else []
+    if funding_tags != expected_tags:
+        raise ValueError(f'{route}: funding policy mismatch')
     if not 0 <= target_tonics <= 32:
         raise ValueError('target tonics must be between 0 and 32')
     if route not in ('Torren', 'Nessa') or status.strip() != '0':
@@ -77,6 +86,9 @@ def check_log(log, status, route, target_tonics=32):
             metrics['warden_damage_dealt'] <= 0 or metrics['warden_kills'] != 1 or
             not 0 < metrics['warden_minimum_health'] <= min(stages[s]['hp'] for s in ('warden_prepared', 'warden_defeated'))):
         raise ValueError(f'{route}: inconsistent Warden metrics')
+    shield_batches = check_shield_batches(
+        log, funding, metrics[PREP[0]], metrics[PREP[1]],
+        stages['heart_accepted']['coins'], stages['warden_prepared']['coins'], metrics[PREP[2]])
     supplies = None
     if has_supply:
         match = re.fullmatch(SUPPLY + r'=tonics_before:(\d+) meat_before:(\d+) tonics_after:(\d+) meat_after:(\d+)', values[SUPPLY])
@@ -92,17 +104,18 @@ def check_log(log, status, route, target_tonics=32):
         supplies = dict(tonics_before=before, meat_before=meat,
                         tonics_after=after, meat_after=meat_after)
     return dict(stages=stages, metrics=metrics, reward_contact=contact, supplies=supplies,
-                tonic_target=target_tonics, tonic_target_explicit=tagged)
+                tonic_target=target_tonics, tonic_target_explicit=tagged,
+                shield_batches=shield_batches)
 
 
-def check_directory(root, target_tonics=32):
+def check_directory(root, target_tonics=32, funding='copper'):
     routes = {}
     for route in ('Torren', 'Nessa'):
         attempts = []
         for attempt in (1, 2):
             stem = root / f'{route}-{attempt}'
             attempts.append(check_log(stem.with_suffix('.log').read_text(encoding='utf-8'),
-                                      stem.with_suffix('.exit').read_text(encoding='utf-8'), route, target_tonics))
+                                      stem.with_suffix('.exit').read_text(encoding='utf-8'), route, target_tonics, funding))
         if attempts[0] != attempts[1]:
             raise ValueError(f'{route}: repeated records differ')
         routes[route] = attempts[0]
@@ -110,7 +123,7 @@ def check_directory(root, target_tonics=32):
         raise ValueError('mixed historical and explicit tonic target records')
     if len({record['supplies'] is None for record in routes.values()}) != 1:
         raise ValueError('mixed supply inventory evidence')
-    return dict(log_checks_passed=True, routes=routes, tonic_target=target_tonics,
+    return dict(log_checks_passed=True, routes=routes, tonic_target=target_tonics, funding=funding,
                 native_execution_performed_by_checker=False, human_pacing_measured=False)
 
 
@@ -118,9 +131,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path)
     parser.add_argument('--target-tonics', type=int, choices=range(33), default=32)
+    parser.add_argument('--funding', choices=('copper', 'shields'), default='copper')
     args = parser.parse_args()
     try:
-        receipt = check_directory(args.directory, args.target_tonics)
+        receipt = check_directory(args.directory, args.target_tonics, args.funding)
     except (OSError, ValueError) as exc:
         print(f'Warden receipt rejected: {exc}', file=sys.stderr)
         return 1
