@@ -188,5 +188,43 @@ int main()
     invalid.giver.npcType = NpcType::PASSIVE_DEVELOPMENT_MONSTER;
     test.Expect(!ContentValidator::ValidateQuestDefinition(invalid).IsValid(),
                 "Hostile quest giver rejects content validation");
+    // Both reward branches must use the dialogue actually opened by their NPC.
+    invalid = *definition;
+    invalid.giver.dialogueId = DialogueId::NESSA_THORNE_INTRO;
+    invalid.giver.interactionNodeId = DialogueNodeId::NESSA_THORNE_WELCOME;
+    test.Expect(!ContentValidator::ValidateQuestDefinition(invalid).IsValid(),
+                "A real but unrelated primary dialogue rejects");
+    const auto *shield = QuestDefinitionDatabase::TryGet(QuestId::SHIELD_OR_SHELTER);
+    test.Expect(shield != nullptr &&
+                    ContentValidator::ValidateQuestDefinition(*shield).IsValid(),
+                "Both canonical shield or shelter reward contexts validate");
+    if (shield != nullptr)
+    {
+        invalid = *shield;
+        invalid.alternateCompletion.npcType = NpcType::PASSIVE_DEVELOPMENT_MONSTER;
+        test.Expect(!ContentValidator::ValidateQuestDefinition(invalid).IsValid(),
+                    "An alternate recipient cannot be a monster");
+        invalid = *shield;
+        invalid.alternateCompletion.dialogueId = DialogueId::TORREN_ASH_INTRO;
+        invalid.alternateCompletion.interactionNodeId = DialogueNodeId::TORREN_ASH_WELCOME;
+        test.Expect(!ContentValidator::ValidateQuestDefinition(invalid).IsValid(),
+                    "A real but unrelated alternate dialogue rejects");
+        invalid = *shield;
+        invalid.alternateCompletion.interactionNodeId = DialogueNodeId::TORREN_ASH_WELCOME;
+        test.Expect(!ContentValidator::ValidateQuestDefinition(invalid).IsValid(),
+                    "An alternate node from another dialogue rejects");
+        invalid = *shield;
+        invalid.alternateCompletion.npcType = static_cast<NpcType>(999);
+        test.Expect(!ContentValidator::ValidateQuestDefinition(invalid).IsValid(),
+                    "An unknown alternate recipient rejects");
+    }
+    investigation.objectiveText = "Speak to a Mossling";
+    investigation.objectiveNpc = NpcType::PASSIVE_DEVELOPMENT_MONSTER;
+    test.Expect(!ContentValidator::ValidateQuestDefinition(investigation).IsValid(),
+                "Talk objectives cannot target monsters");
+    investigation.objectiveText = "Speak to Sera";
+    investigation.objectiveNpc = NpcType::SERA_FLINT;
+    test.Expect(ContentValidator::ValidateQuestDefinition(investigation).IsValid(),
+                "A registered talkable character remains a valid objective");
     return test.Finish();
 }

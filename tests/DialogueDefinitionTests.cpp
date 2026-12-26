@@ -101,6 +101,41 @@ int main()
                     "Duplicate dialogue IDs are rejected");
     }
 
+    std::vector<std::pair<DialogueId, const DialogueDefinition *>> registrations;
+    for (DialogueId id : DialogueDefinitionDatabase::GetAllDialogueIds())
+        registrations.emplace_back(id, DialogueDefinitionDatabase::TryGet(id));
+    test.Expect(ContentValidator::ValidateDialogueRegistrations(registrations).IsValid(),
+                "All authored dialogue registrations validate as a catalogue");
+    if (dialogue != nullptr && torrenDialogue != nullptr)
+    {
+        const auto hasMessage = [](const ContentValidationReport &report, const std::string &message)
+        {
+            for (const auto &issue : report.GetIssues())
+                if (issue.message == message)
+                    return true;
+            return false;
+        };
+        DialogueDefinition colliding = *dialogue;
+        colliding.id = torrenDialogue->id;
+        test.Expect(ContentValidator::ValidateDialogueDefinition(colliding).IsValid(),
+                    "Second dialogue is individually valid before catalogue validation");
+        test.Expect(hasMessage(ContentValidator::ValidateDialogueRegistrations(
+                        {{dialogue->id, dialogue}, {colliding.id, &colliding}}),
+                    "choice IDs must be globally unique across dialogues"),
+                    "Distinct registered dialogues cannot reuse choice IDs");
+        test.Expect(hasMessage(ContentValidator::ValidateDialogueRegistrations(
+                        {{dialogue->id, dialogue}, {dialogue->id, dialogue}}),
+                    "registered dialogue ID must be unique"),
+                    "Repeated registry key is rejected");
+        test.Expect(hasMessage(ContentValidator::ValidateDialogueRegistrations(
+                        {{dialogue->id, nullptr}}), "registered dialogue must resolve"),
+                    "Missing registration is rejected");
+        test.Expect(hasMessage(ContentValidator::ValidateDialogueRegistrations(
+                        {{torrenDialogue->id, dialogue}}),
+                    "registered dialogue ID must match definition ID"),
+                    "Registry key and definition ID must agree");
+    }
+
     const NpcDefinition *guide = NpcDefinitionDatabase::TryGet(NpcType::DEVELOPMENT_GUIDE);
     const NpcDefinition *passive = NpcDefinitionDatabase::TryGet(
         NpcType::PASSIVE_DEVELOPMENT_MONSTER);
