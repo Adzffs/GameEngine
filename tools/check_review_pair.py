@@ -3,8 +3,9 @@ import argparse
 import json
 from pathlib import Path
 import re
+import xml.etree.ElementTree as ET
 
-from run_headless_review import REQUIRED_TESTS, CLIENT_REQUIRED_TESTS
+from run_headless_review import REQUIRED_TESTS, CLIENT_REQUIRED_TESTS, ctest_evidence
 
 # Also required by the consolidated acceptance handoff, even on a runner
 # revision that has not yet incorporated these three into REQUIRED_TESTS.
@@ -90,19 +91,67 @@ def check_pair(client, headless, commit, tree):
             'scope': 'Receipt summary consistency only; inspect raw logs, Windows, gameplay and device evidence separately.'}
 
 
+def check_artifacts(path, receipt, *, client):
+    """Cross-check existing runner outputs; do not treat them as authenticated."""
+    errors = []
+    folder = Path(path).parent
+    try:
+        inventory = read_receipt(folder / 'inventory.log')
+        tests = inventory['tests']
+        if not isinstance(tests, list) or not all(
+                isinstance(test, dict) and isinstance(test.get('name'), str) and test['name']
+                for test in tests):
+            raise ValueError('Invalid CTest inventory names')
+        names = {test['name'] for test in tests}
+        if len(names) != len(tests):
+            raise ValueError('Duplicate CTest inventory names')
+        count = receipt['registered_all' if client else 'registered_headless']
+        if len(names) != count or not set(receipt['required_tests']) <= names:
+            raise ValueError('Inventory does not establish all claimed registrations')
+        evidence = ctest_evidence(folder / 'ctest.junit.xml', names)
+        if any(evidence[key] != receipt[key] for key in evidence):
+            raise ValueError('CTest JUnit outcomes differ from receipt')
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, ET.ParseError) as exc:
+        errors.append(f'CTest artifacts: {exc}')
+    try:
+        python = read_receipt(folder / 'python-tests.json')
+        # JSON serialization preserves the distinction between booleans and integers.
+        if json.dumps(python, sort_keys=True) != json.dumps(receipt['python_tests'], sort_keys=True):
+            raise ValueError('Python discovery report differs from receipt')
+    except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
+        errors.append(f'Python artifact: {exc}')
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('client', type=Path)
     parser.add_argument('headless', type=Path)
     parser.add_argument('commit')
     parser.add_argument('tree')
+    parser.add_argument('--verify-artifacts', action='store_true',
+                        help='Require adjacent inventory, JUnit and Python discovery files')
     args = parser.parse_args()
     try:
-        result = check_pair(read_receipt(args.client), read_receipt(args.headless), args.commit, args.tree)
+        client, headless = read_receipt(args.client), read_receipt(args.headless)
+        result = check_pair(client, headless, args.commit, args.tree)
+        if args.verify_artifacts:
+            issues = {}
+            if not result['summary_checks_passed']:
+                issues['pair'] = ['Valid summaries required before artifact checks']
+            elif args.client.parent.resolve() == args.headless.parent.resolve():
+                issues['pair'] = ['Use distinct evidence directories']
+            else:
+                issues = {'client': check_artifacts(args.client, client, client=True),
+                          'headless': check_artifacts(args.headless, headless, client=False)}
+            result['artifact_issues'] = issues
+            result['artifact_checks_passed'] = not any(issues.values())
+            result['scope'] = ('Receipt and adjacent inventory/JUnit/Python consistency only; '
+                               'inspect command logs, Windows, gameplay and device evidence separately.')
     except (OSError, ValueError, RecursionError) as exc:
         parser.exit(1, f'Invalid receipt input: {exc}\n')
     print(json.dumps(result, indent=2))
-    return 0 if result['summary_checks_passed'] else 1
+    return 0 if result['summary_checks_passed'] and result.get('artifact_checks_passed', True) else 1
 
 
 if __name__ == '__main__':

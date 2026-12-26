@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import check_review_pair as check
@@ -82,6 +83,82 @@ class ReviewPairTests(unittest.TestCase):
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 1)
             self.assertIn('Duplicate receipt field', result.stderr)
+
+
+    def test_adjacent_artifacts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = []
+            for client in (True, False):
+                folder = root / ('client' if client else 'headless')
+                folder.mkdir()
+                data = receipt(client)
+                path = folder / 'receipt.json'
+                path.write_text(json.dumps(data), encoding='utf-8')
+                paths.append(path)
+                names = data['required_tests']
+                (folder / 'inventory.log').write_text(json.dumps({'tests': [{'name': n} for n in names]}), encoding='utf-8')
+                suite = ET.Element('testsuite')
+                for name in names:
+                    ET.SubElement(suite, 'testcase', name=name, status='run')
+                ET.ElementTree(suite).write(folder / 'ctest.junit.xml', encoding='utf-8')
+                (folder / 'python-tests.json').write_text(json.dumps(data['python_tests']), encoding='utf-8')
+            command = [sys.executable, str(Path(check.__file__)), *map(str, paths), COMMIT, TREE, '--verify-artifacts']
+            def run(expected):
+                result = subprocess.run(command, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0 if expected else 1, result.stderr)
+                parsed = json.loads(result.stdout)
+                self.assertTrue(parsed['summary_checks_passed'])
+                self.assertEqual(parsed['artifact_checks_passed'], expected)
+                self.assertFalse(parsed['release_approved'])
+                return parsed['artifact_issues']
+            run(True)
+            folder = paths[1].parent
+            for filename in ('inventory.log', 'ctest.junit.xml', 'python-tests.json'):
+                with self.subTest(missing=filename):
+                    path = folder / filename
+                    saved = path.read_bytes()
+                    path.unlink()
+                    self.assertTrue(run(False)['headless'])
+                    path.write_bytes(saved)
+            inventory = folder / 'inventory.log'
+            original = inventory.read_text(encoding='utf-8')
+            data = json.loads(original)
+            data['tests'][0]['name'] = 'SubstituteTest'
+            inventory.write_text(json.dumps(data), encoding='utf-8')
+            self.assertIn('claimed registrations', run(False)['headless'][0])
+            data['tests'][0]['name'] = data['tests'][1]['name']
+            inventory.write_text(json.dumps(data), encoding='utf-8')
+            self.assertIn('Duplicate CTest', run(False)['headless'][0])
+            inventory.write_text(original, encoding='utf-8')
+            junit = folder / 'ctest.junit.xml'
+            original = junit.read_bytes()
+            suite = ET.parse(junit).getroot()
+            ET.SubElement(suite[0], 'failure')
+            ET.ElementTree(suite).write(junit, encoding='utf-8')
+            self.assertIn('outcomes differ', run(False)['headless'][0])
+            junit.write_text('<invalid', encoding='utf-8')
+            self.assertTrue(run(False)['headless'])
+            junit.write_bytes(original)
+            python = folder / 'python-tests.json'
+            data = json.loads(python.read_text(encoding='utf-8'))
+            data['skipped'] = False  # not the integer zero recorded in the summary
+            python.write_text(json.dumps(data), encoding='utf-8')
+            self.assertIn('differs from receipt', run(False)['headless'][0])
+            python.write_text('{"run":4,"run":4}', encoding='utf-8')
+            self.assertIn('Duplicate receipt field', run(False)['headless'][0])
+
+    def test_artifacts_require_distinct_directories(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            client, headless = root / 'client.json', root / 'headless.json'
+            client.write_text(json.dumps(receipt(True)), encoding='utf-8')
+            headless.write_text(json.dumps(receipt(False)), encoding='utf-8')
+            command = [sys.executable, str(Path(check.__file__)), str(client), str(headless),
+                       COMMIT, TREE, '--verify-artifacts']
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn('distinct evidence directories', result.stdout)
 
 
 if __name__ == '__main__':
