@@ -68,6 +68,63 @@ sys.exit(1)
                     self.assertEqual(result.returncode, 0, result.stderr.decode())
 
 
+    @unittest.skipIf(os.name == "nt", "POSIX rename and descriptor identity required")
+    def test_regular_replacement_before_and_after_open(self):
+        for replace_before in (True, False):
+            with self.subTest(replace_before=replace_before), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                path, moved = root / "packet", root / "original"
+                path.write_bytes(b"original")
+                real_open = os.open
+                opened = []
+
+                def replace():
+                    path.rename(moved)
+                    path.write_bytes(b"replaced")
+
+                def substitute(name, flags):
+                    if replace_before:
+                        replace()
+                    fd = real_open(name, flags)
+                    opened.append(fd)
+                    if not replace_before:
+                        replace()
+                    return fd
+
+                with patch("os.open", side_effect=substitute):
+                    with self.assertRaisesRegex(RecoveryError, "replaced"):
+                        read_regular(path, 1024)
+                self.assertEqual(len(opened), 1)
+                with self.assertRaises(OSError):
+                    os.fstat(opened[0])
+                self.assertEqual(path.read_bytes(), b"replaced")
+                self.assertEqual(moved.read_bytes(), b"original")
+
+    @unittest.skipIf(os.name == "nt", "POSIX rename and descriptor identity required")
+    def test_regular_replacement_during_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path, moved = root / "packet", root / "original"
+            path.write_bytes(b"original")
+            real_fdopen = os.fdopen
+            opened = []
+
+            def substitute(fd, *args, **kwargs):
+                opened.append(fd)
+                stream = real_fdopen(fd, *args, **kwargs)
+                path.rename(moved)
+                path.write_bytes(b"replaced")
+                return stream
+
+            with patch("os.fdopen", side_effect=substitute):
+                with self.assertRaisesRegex(RecoveryError, "replaced"):
+                    read_regular(path, 1024)
+            self.assertEqual(len(opened), 1)
+            with self.assertRaises(OSError):
+                os.fstat(opened[0])
+            self.assertEqual(path.read_bytes(), b"replaced")
+            self.assertEqual(moved.read_bytes(), b"original")
+
 class FileLockTests(unittest.TestCase):
     def test_create_reuse_and_contention(self):
         with tempfile.TemporaryDirectory() as directory:

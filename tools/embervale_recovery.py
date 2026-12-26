@@ -61,16 +61,24 @@ def read_regular(path: Path, limit: int) -> bytes:
         raise RecoveryError("Recovery files must not be symbolic links")
     if not stat.S_ISREG(initial.st_mode) or initial.st_size > limit:
         raise RecoveryError("Recovery file is not regular or exceeds its size limit")
+
+    def check_identity(current):
+        if not stat.S_ISREG(current.st_mode) or current.st_size > limit:
+            raise RecoveryError("Recovery file is not regular or exceeds its size limit")
+        # Some filesystems/Windows CRT descriptors provide no inode identity.
+        if initial.st_ino and current.st_ino and not os.path.samestat(initial, current):
+            raise RecoveryError("Recovery file replaced during read")
+
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     descriptor = os.open(path, flags)
     try:
-        info = os.fstat(descriptor)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
-            raise RecoveryError("Recovery file is not regular or exceeds its size limit")
+        check_identity(os.fstat(descriptor))
+        check_identity(path.lstat())
         with os.fdopen(descriptor, "rb", closefd=False) as stream:
             data = stream.read(limit + 1)
         if len(data) > limit:
             raise RecoveryError("Recovery file grew beyond its size limit")
+        check_identity(path.lstat())
         return data
     finally:
         os.close(descriptor)
