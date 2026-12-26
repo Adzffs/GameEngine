@@ -81,21 +81,36 @@ class FileLock:
 
     def __init__(self, path: Path, create: bool = False):
         self.descriptor = -1
-        if path.is_symlink():
-            raise RecoveryError("Lock file must not be a symbolic link")
-        flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        # Inspect the name before opening a device, FIFO or linked file.
+        try:
+            initial = path.lstat()
+        except FileNotFoundError:
+            if not create:
+                raise
+        else:
+            if not stat.S_ISREG(initial.st_mode) or initial.st_nlink > 1:
+                raise RecoveryError("Lock file must be regular and unlinked to other names")
+        flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         if create:
             flags |= os.O_CREAT
         descriptor = os.open(path, flags, 0o600)
         try:
-            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-                raise RecoveryError("Lock file must be regular")
+            info = os.fstat(descriptor)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
+                raise RecoveryError("Lock file must be regular and unlinked to other names")
             if os.name == "nt":
                 import msvcrt
                 msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
             else:
                 import fcntl
                 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            # The acquired descriptor must still refer to the named lock.
+            # Windows CRT descriptor identity is not relied on here.
+            named = path.lstat()
+            if not stat.S_ISREG(named.st_mode) or named.st_nlink > 1:
+                raise RecoveryError("Lock name changed during acquisition")
+            if os.name != "nt" and (named.st_dev, named.st_ino) != (info.st_dev, info.st_ino):
+                raise RecoveryError("Lock name changed during acquisition")
         except (OSError, RecoveryError):
             os.close(descriptor)
             raise RecoveryError("Another editor is active or its lock is unavailable") from None

@@ -45,6 +45,7 @@ Recovery stores complete original bytes, their SHA-256, accepted commands, a fin
 | Process stops during journal writing | Ignore the uncommitted temporary file; retain previous complete generations |
 | Three valid generations already exist | Commit the new one before pruning old copies; a crash before pruning can leave a fourth |
 | Live owner | Skip the session using an OS lock, without guessing from age or PID |
+| Linked, special or substituted recovery lock | Refuse unsafe ownership; preserve the names and data for inspection (POSIX descriptor identity rechecked at acquisition) |
 | Storage failure | Keep the last complete copies and live edits; show a recovery-status error and allow Save new draft |
 | Storage budget reached | Refuse another checkpoint and show the error; do not delete unrelated or unresolved sessions |
 | Closed resolved session | Reclaim its known terminal metadata when a later session starts |

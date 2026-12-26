@@ -68,6 +68,84 @@ sys.exit(1)
                     self.assertEqual(result.returncode, 0, result.stderr.decode())
 
 
+class FileLockTests(unittest.TestCase):
+    def test_create_reuse_and_contention(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "owner.lock"
+            with FileLock(path, create=True):
+                with self.assertRaises(RecoveryError):
+                    FileLock(path)
+            before = path.stat()
+            with FileLock(path, create=True):
+                pass
+            self.assertEqual(path.stat().st_ino, before.st_ino)
+            self.assertEqual(path.read_bytes(), b"")
+
+    def test_hardlinked_lock_preserves_both_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target, path = root / "outside", root / "owner.lock"
+            target.write_bytes(b"preserve")
+            try:
+                os.link(target, path)
+            except OSError:
+                self.skipTest("hardlinks unavailable")
+            for create in (False, True):
+                with self.subTest(create=create):
+                    with self.assertRaises(RecoveryError):
+                        FileLock(path, create=create)
+            self.assertEqual(path.read_bytes(), b"preserve")
+            self.assertEqual(target.read_bytes(), b"preserve")
+            self.assertTrue(os.path.samefile(path, target))
+
+    def test_symbolic_and_directory_locks_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target, path = root / "outside", root / "owner.lock"
+            target.write_bytes(b"preserve")
+            path.mkdir()
+            with self.assertRaises(RecoveryError):
+                FileLock(path, create=True)
+            path.rmdir()
+            try:
+                path.symlink_to(target)
+            except OSError:
+                self.skipTest("symlinks unavailable")
+            with self.assertRaises(RecoveryError):
+                FileLock(path, create=True)
+            self.assertTrue(path.is_symlink())
+            self.assertEqual(target.read_bytes(), b"preserve")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "POSIX FIFO support required")
+    def test_fifo_refused_before_open(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "owner.lock"
+            os.mkfifo(path)
+            with patch("os.open", side_effect=AssertionError("must not open FIFO")):
+                with self.assertRaises(RecoveryError):
+                    FileLock(path, create=True)
+            self.assertTrue(path.exists())
+
+    @unittest.skipIf(os.name == "nt", "POSIX descriptor identity required")
+    def test_replaced_lock_name_refused_and_descriptor_released(self):
+        import fcntl
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path, moved = root / "owner.lock", root / "original.lock"
+            path.write_bytes(b"")
+            real_flock = fcntl.flock
+            def replace_after_acquire(descriptor, operation):
+                real_flock(descriptor, operation)
+                path.rename(moved)
+                path.write_bytes(b"")
+            with patch("fcntl.flock", side_effect=replace_after_acquire):
+                with self.assertRaises(RecoveryError):
+                    FileLock(path)
+            self.assertFalse(os.path.samefile(path, moved))
+            with FileLock(moved), FileLock(path):
+                pass
+
+
 class PacketTests(unittest.TestCase):
     def test_duplicate_keys_rejected_even_with_matching_checksum(self):
         payload = {"format": 1, "session": "example", "resolved": True}
