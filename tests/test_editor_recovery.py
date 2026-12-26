@@ -212,6 +212,43 @@ class RecoveryJournalTests(unittest.TestCase):
                 self.store.resolve(candidate)
         self.assertTrue((candidate.folder / candidate.filename).exists())
 
+    def test_discard_refuses_replaced_generation_until_selection_is_refreshed(self):
+        writer = self.writer()
+        self.edit(writer, 1)
+        self.edit(writer, 2)
+        writer.close()
+        selected = self.store.candidates(self.source)[0]
+        packet = selected.folder / selected.filename
+
+        # A different, internally valid journal now occupies the selected name.
+        # Its checksum is correct, so integrity screening alone cannot detect
+        # that it is not the copy the user chose to discard.
+        envelope = json.loads(packet.read_bytes())
+        envelope["payload"]["commands"][-1] = "paint 3 1 S"
+        envelope["payload"]["snapshot_sha256"] = state_digest({"revision": 3})
+        envelope["sha256"] = state_digest(envelope["payload"])
+        packet.write_text(json.dumps(envelope), encoding="utf-8")
+        before = {p.name: p.read_bytes()
+                  for p in selected.folder.glob("[0-9]*.json")}
+        self.assertEqual(len(before), 2)
+
+        with self.assertRaisesRegex(RecoveryError, "selection changed"):
+            self.store.resolve(selected)
+        self.assertEqual({p.name: p.read_bytes()
+                          for p in selected.folder.glob("[0-9]*.json")}, before)
+        self.assertFalse((selected.folder / "resolved.json").exists())
+        self.assertEqual(self.source.read_bytes(), b'{"private":"base"}')
+
+        refreshed = self.store.candidates(self.source)
+        self.assertEqual(len(refreshed), 2)
+        self.assertEqual(refreshed[0].filename, selected.filename)
+        self.assertNotEqual(refreshed[0].payload, selected.payload)
+        self.store.resolve(refreshed[0])
+        self.assertEqual(self.store.candidates(self.source), [])
+        self.assertTrue((selected.folder / "resolved.json").exists())
+        self.assertEqual(list(selected.folder.glob("[0-9]*.json")), [])
+        self.assertEqual(self.source.read_bytes(), b'{"private":"base"}')
+
     def test_changed_or_missing_source_is_flagged_without_mutation(self):
         writer = self.writer()
         self.edit(writer, 1)

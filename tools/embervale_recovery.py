@@ -327,7 +327,7 @@ class RecoveryStore:
     def resolve(self, candidate: Candidate):
         with FileLock(candidate.folder / "owner.lock"):
             current = self._candidate(candidate.folder, candidate.source, candidate.filename)
-            if current is None or current.filename != candidate.filename:
+            if current is None or current.filename != candidate.filename or current.payload != candidate.payload:
                 raise RecoveryError("Recovery selection changed; reopen the recovery list")
             self._resolve_owned(candidate.folder)
 
