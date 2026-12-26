@@ -54,17 +54,31 @@ def source_key(source: Path) -> str:
 
 
 def read_regular(path: Path, limit: int) -> bytes:
-    if path.is_symlink():
+    # Reject special files before opening; a FIFO can block at open(), before
+    # the descriptor check. Nonblocking open also covers POSIX substitution.
+    initial = path.lstat()
+    if stat.S_ISLNK(initial.st_mode):
         raise RecoveryError("Recovery files must not be symbolic links")
-    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-    try:
-        info = os.fstat(descriptor)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+    if not stat.S_ISREG(initial.st_mode) or initial.st_size > limit:
+        raise RecoveryError("Recovery file is not regular or exceeds its size limit")
+
+    def check_identity(current):
+        if not stat.S_ISREG(current.st_mode) or current.st_size > limit:
             raise RecoveryError("Recovery file is not regular or exceeds its size limit")
+        # Some filesystems/Windows CRT descriptors provide no inode identity.
+        if initial.st_ino and current.st_ino and not os.path.samestat(initial, current):
+            raise RecoveryError("Recovery file replaced during read")
+
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    descriptor = os.open(path, flags)
+    try:
+        check_identity(os.fstat(descriptor))
+        check_identity(path.lstat())
         with os.fdopen(descriptor, "rb", closefd=False) as stream:
             data = stream.read(limit + 1)
         if len(data) > limit:
             raise RecoveryError("Recovery file grew beyond its size limit")
+        check_identity(path.lstat())
         return data
     finally:
         os.close(descriptor)
@@ -75,21 +89,36 @@ class FileLock:
 
     def __init__(self, path: Path, create: bool = False):
         self.descriptor = -1
-        if path.is_symlink():
-            raise RecoveryError("Lock file must not be a symbolic link")
-        flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        # Inspect the name before opening a device, FIFO or linked file.
+        try:
+            initial = path.lstat()
+        except FileNotFoundError:
+            if not create:
+                raise
+        else:
+            if not stat.S_ISREG(initial.st_mode) or initial.st_nlink > 1:
+                raise RecoveryError("Lock file must be regular and unlinked to other names")
+        flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         if create:
             flags |= os.O_CREAT
         descriptor = os.open(path, flags, 0o600)
         try:
-            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-                raise RecoveryError("Lock file must be regular")
+            info = os.fstat(descriptor)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
+                raise RecoveryError("Lock file must be regular and unlinked to other names")
             if os.name == "nt":
                 import msvcrt
                 msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
             else:
                 import fcntl
                 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            # The acquired descriptor must still refer to the named lock.
+            # Windows CRT descriptor identity is not relied on here.
+            named = path.lstat()
+            if not stat.S_ISREG(named.st_mode) or named.st_nlink > 1:
+                raise RecoveryError("Lock name changed during acquisition")
+            if os.name != "nt" and (named.st_dev, named.st_ino) != (info.st_dev, info.st_ino):
+                raise RecoveryError("Lock name changed during acquisition")
         except (OSError, RecoveryError):
             os.close(descriptor)
             raise RecoveryError("Another editor is active or its lock is unavailable") from None
@@ -133,10 +162,19 @@ def write_packet(path: Path, payload: dict):
         temporary.unlink(missing_ok=True)
 
 
+def _unique_pairs(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("duplicate recovery key")
+        value[key] = item
+    return value
+
+
 def read_packet(path: Path) -> dict:
     try:
-        envelope = json.loads(read_regular(path, MAX_PACKET))
-        if set(envelope) != {"payload", "sha256"}:
+        envelope = json.loads(read_regular(path, MAX_PACKET), object_pairs_hook=_unique_pairs)
+        if not isinstance(envelope, dict) or set(envelope) != {"payload", "sha256"}:
             raise ValueError("unexpected envelope")
         payload = envelope["payload"]
         if not isinstance(payload, dict) or state_digest(payload) != envelope["sha256"]:
@@ -312,7 +350,7 @@ class RecoveryStore:
     def resolve(self, candidate: Candidate):
         with FileLock(candidate.folder / "owner.lock"):
             current = self._candidate(candidate.folder, candidate.source, candidate.filename)
-            if current is None or current.filename != candidate.filename:
+            if current is None or current.filename != candidate.filename or current.payload != candidate.payload:
                 raise RecoveryError("Recovery selection changed; reopen the recovery list")
             self._resolve_owned(candidate.folder)
 

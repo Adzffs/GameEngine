@@ -61,4 +61,32 @@ with tempfile.TemporaryDirectory(prefix="embervale interruption ") as folder:
                     if committed and existing:
                         if not (Path(str(backup) + ".retained").read_bytes() == one):
                             raise AssertionError("Path(str(backup) + \".retained\").read_bytes() == one")
-print("PASS: nine abrupt exits, two independent reopens each, byte-exact committed and retained files")
+    # A retained-name collision must preserve both alternatives and prevent
+    # another checkpoint from consuming either one, even after process restart.
+    for phase in ("closed", "backup", "promoted"):
+        slot = root / f"retained-collision-{phase}.save"
+        temp = Path(str(slot) + ".tmp")
+        backup = Path(str(slot) + ".bak")
+        sidecar = backup if phase == "promoted" else temp
+        retained = Path(str(sidecar) + ".retained")
+        other = temp if phase == "promoted" else backup
+        other_retained = Path(str(other) + ".retained")
+        committed = two if phase == "promoted" else one
+        unresolved = one if phase == "promoted" else two
+        slot.write_bytes(one)
+        retained.write_bytes(committed)
+        run(phase, slot, 86)
+        if sidecar.read_bytes() != unresolved or retained.read_bytes() != committed:
+            raise AssertionError((phase, "crash did not leave distinct candidates"))
+
+        def check_collision():
+            if (slot.read_bytes() != committed or sidecar.read_bytes() != unresolved or
+                    retained.read_bytes() != committed or other.exists() or other_retained.exists()):
+                raise AssertionError((phase, "committed or recovery artifacts changed"))
+
+        for _ in range(2):
+            run("two" if phase == "promoted" else "one", slot)
+            check_collision()
+            run("save", slot, 7)  # Startup succeeds; shutdown checkpoint refuses.
+            check_collision()
+print("PASS: twelve abrupt exits, repeated reopens, byte-exact recovery and three retained-name collisions")

@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
+from playtest_archive import verify_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 WORLD = Path('content/worlds/river-crossing.blockout.json')
 GUIDE = """Embervale  /  River Crossing
@@ -165,8 +167,25 @@ def checked_build_assets(build, root, stage=None):
     return sorted(expected)
 
 
+def stage_notice(prefix, stage, name):
+    target = stage / 'licenses' / name
+    shutil.copytree(prefix / 'share/licenses' / name, target)
+    if not any(path.is_file() and path.stat().st_size > 0 for path in target.rglob('*')):
+        raise RuntimeError(f'Missing nonempty licence notice: {name}')
+
+
+def publish_archive(archive, output):
+    """Publish a complete sibling archive without replacing an existing path."""
+    if os.name == 'nt':
+        archive.rename(output)  # Windows rename refuses an existing destination.
+    else:
+        # POSIX rename overwrites files; link creates the destination exclusively.
+        # The private temporary directory owns and removes the original name.
+        os.link(archive, output)
+
+
 def package(build, prefix, output):
-    if output.exists():
+    if os.path.lexists(output):
         raise FileExistsError(output)
     dlls = prefix / 'bin'
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
@@ -200,16 +219,16 @@ def package(build, prefix, output):
                     if not (Path(os.environ['SystemRoot']) / 'System32' / name).is_file():
                         raise RuntimeError(f'Missing dependency: {name}')
         for name in ('SDL3', 'gcc-libs', 'libwinpthread', 'zlib'):
-            shutil.copytree(prefix / 'share/licenses' / name, stage / 'licenses' / name)
+            stage_notice(prefix, stage, name)
         archive = Path(temp) / 'package.zip'
         with ZipFile(archive, 'x', ZIP_DEFLATED, compresslevel=7) as z:
             for path in sorted(stage.rglob('*')):
                 if path.is_file():
                     z.write(path, path.relative_to(stage))
-        with ZipFile(archive) as z:
-            if z.testzip() is not None or z.read('GameEngine.exe') != (build/'GameEngine.exe').read_bytes():
-                raise RuntimeError('Package integrity check failed')
-        archive.rename(output)
+        verify_archive(archive, stage)
+        if (stage / 'GameEngine.exe').read_bytes() != (build / 'GameEngine.exe').read_bytes():
+            raise RuntimeError('Package executable differs from build')
+        publish_archive(archive, output)
     print(output.name, output.stat().st_size, sha256(output.read_bytes()).hexdigest())
 
 
@@ -219,4 +238,6 @@ if __name__ == '__main__':
     cli.add_argument('output', type=Path)
     cli.add_argument('--prefix', type=Path, default=Path('C:/msys64/ucrt64'))
     args = cli.parse_args()
-    package(args.build.resolve(), args.prefix.resolve(), args.output.resolve())
+    # Resolve the parent, not the final component: refuse even a dangling output link.
+    output = args.output.parent.resolve() / args.output.name
+    package(args.build.resolve(), args.prefix.resolve(), output)

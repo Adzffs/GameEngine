@@ -1,0 +1,85 @@
+"""Prepare a detached, local-only review worktree from exact Git commits."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+
+def git(repo, *args):
+    result = subprocess.run(['git', '--no-replace-objects', '-C', str(repo), *args], text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError(f'git {args[0]} failed ({result.returncode}):\n'
+                           f'{result.stdout}{result.stderr}')
+    return result.stdout.strip()
+
+
+def prepare(repo, destination, base, children, expected_tree=None):
+    """Merge sibling commits without touching the active checkout or remote refs."""
+    repo = Path(git(repo, 'rev-parse', '--show-toplevel')).resolve()
+    # Exact pins must also mean the same thing to subsequent ordinary Git commands.
+    # Refuse local history/object overrides rather than removing the user's refs.
+    if git(repo, 'replace', '--list'):
+        raise RuntimeError('Repository has replacement refs; use a clean review clone')
+    graft = Path(git(repo, 'rev-parse', '--path-format=absolute',
+                     '--git-path', 'info/grafts'))
+    if os.path.lexists(graft):
+        raise RuntimeError('Repository has a legacy graft file; use a clean review clone')
+    destination = Path(os.path.abspath(destination))
+    if os.path.lexists(destination):
+        raise RuntimeError(f'Destination already exists: {destination}')
+    destination = destination.resolve()
+    if destination.is_relative_to(repo):
+        raise RuntimeError('Choose a destination outside the source checkout')
+    if expected_tree is not None and not re.fullmatch(r'[0-9a-f]{40}', expected_tree):
+        raise RuntimeError(f'Expected a full SHA-1 tree ID: {expected_tree}')
+    pins = [base, *children]
+    if not children or len(set(pins)) != len(pins):
+        raise RuntimeError('Supply distinct base and child commits')
+    for pin in pins:
+        if not re.fullmatch(r'[0-9a-f]{40}', pin):
+            raise RuntimeError(f'Expected a full SHA-1 commit ID: {pin}')
+        if git(repo, 'cat-file', '-t', pin) != 'commit':
+            raise RuntimeError(f'Not a commit: {pin}')
+    for child in children:
+        if git(repo, 'merge-base', base, child) != base:
+            raise RuntimeError(f'Child is not descended from pinned base: {child}')
+    current = base
+    for child in children:
+        # Git >= 2.38: real three-way merge, with no index/worktree edits.
+        tree = git(repo, 'merge-tree', '--write-tree', current, child)
+        if not re.fullmatch(r'[0-9a-f]{40}', tree):
+            raise RuntimeError(f'Unexpected merge-tree output: {tree}')
+        current = git(repo, '-c', 'user.name=Embervale local review',
+                      '-c', 'user.email=review@example.invalid',
+                      '-c', 'commit.gpgsign=false', 'commit-tree', tree,
+                      '-p', current, '-p', child, '-m', f'Local review: {child}')
+    actual_tree = git(repo, 'rev-parse', current + '^{tree}')
+    if expected_tree is not None and actual_tree != expected_tree:
+        raise RuntimeError(f'Combined tree mismatch: expected {expected_tree}, got {actual_tree}')
+    # Only create a worktree after every merge succeeds. Never push or merge refs.
+    git(repo, 'worktree', 'add', '--detach', str(destination), current)
+    return {'base': base, 'children': children, 'commit': current,
+            'tree': actual_tree,
+            'worktree': str(destination)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('repo', type=Path)
+    parser.add_argument('destination', type=Path)
+    parser.add_argument('base')
+    parser.add_argument('children', nargs='+')
+    parser.add_argument('--expected-tree', help='Require this reviewed tree before checkout')
+    args = parser.parse_args()
+    try:
+        print(json.dumps(prepare(args.repo, args.destination, args.base, args.children,
+                                 args.expected_tree), indent=2))
+    except (OSError, RuntimeError) as error:
+        parser.exit(1, f'{error}\n')
+
+
+if __name__ == '__main__':
+    main()
