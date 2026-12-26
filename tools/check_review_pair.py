@@ -123,6 +123,39 @@ def check_artifacts(path, receipt, *, client):
     return errors
 
 
+def headless_inventory_names(path, *, headless_only):
+    tests = read_receipt(Path(path).parent / 'inventory.log')['tests']
+    if not isinstance(tests, list):
+        raise ValueError('Invalid inventory tests')
+    selected = set()
+    for test in tests:
+        name = test['name']
+        properties = test.get('properties', [])
+        if not isinstance(properties, list) or not all(isinstance(p, dict) for p in properties):
+            raise ValueError(f'Invalid CTest properties: {name}')
+        labels = [p.get('value') for p in properties if p.get('name') == 'LABELS']
+        if len(labels) > 1 or any(not isinstance(v, list) or
+                                  not all(isinstance(label, str) for label in v) for v in labels):
+            raise ValueError(f'Invalid CTest labels: {name}')
+        if labels and 'headless' in labels[0]:
+            selected.add(name)
+        elif headless_only:
+            raise ValueError(f'Non-headless test in headless inventory: {name}')
+    return selected
+
+
+def check_inventory_pair(client_path, headless_path):
+    try:
+        client = headless_inventory_names(client_path, headless_only=False)
+        headless = headless_inventory_names(headless_path, headless_only=True)
+        if client != headless:
+            return [f'Headless registrations differ: client-only={sorted(client - headless)}, '
+                    f'headless-only={sorted(headless - client)}']
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+        return [f'Paired inventory: {exc}']
+    return []
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('client', type=Path)
@@ -144,6 +177,8 @@ def main():
             else:
                 issues = {'client': check_artifacts(args.client, client, client=True),
                           'headless': check_artifacts(args.headless, headless, client=False)}
+                if not any(issues.values()):
+                    issues['pair'] = check_inventory_pair(args.client, args.headless)
             result['artifact_issues'] = issues
             result['artifact_checks_passed'] = not any(issues.values())
             result['scope'] = ('Receipt and adjacent inventory/JUnit/Python consistency only; '

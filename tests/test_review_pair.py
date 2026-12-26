@@ -97,7 +97,10 @@ class ReviewPairTests(unittest.TestCase):
                 path.write_text(json.dumps(data), encoding='utf-8')
                 paths.append(path)
                 names = data['required_tests']
-                (folder / 'inventory.log').write_text(json.dumps({'tests': [{'name': n} for n in names]}), encoding='utf-8')
+                core = check.REQUIRED_TESTS | check.STORY_TESTS
+                entries = [{'name': n, 'properties': [{'name': 'LABELS',
+                            'value': ['headless' if n in core else 'client']}]} for n in names]
+                (folder / 'inventory.log').write_text(json.dumps({'tests': entries}), encoding='utf-8')
                 suite = ET.Element('testsuite')
                 for name in names:
                     ET.SubElement(suite, 'testcase', name=name, status='run')
@@ -113,7 +116,23 @@ class ReviewPairTests(unittest.TestCase):
                 self.assertFalse(parsed['release_approved'])
                 return parsed['artifact_issues']
             run(True)
+            client_inventory = paths[0].parent / 'inventory.log'
+            saved = client_inventory.read_text(encoding='utf-8')
+            data = json.loads(saved)
+            extra = next(t for t in data['tests'] if t['properties'][0]['value'] == ['client'])
+            extra['properties'][0]['value'] = ['headless']
+            client_inventory.write_text(json.dumps(data), encoding='utf-8')
+            self.assertIn('Headless registrations differ', run(False)['pair'][0])
+            client_inventory.write_text(saved, encoding='utf-8')
             folder = paths[1].parent
+            inventory = folder / 'inventory.log'
+            saved = inventory.read_text(encoding='utf-8')
+            data = json.loads(saved)
+            for labels in (['client'], 'headless'):
+                data['tests'][0]['properties'][0]['value'] = labels
+                inventory.write_text(json.dumps(data), encoding='utf-8')
+                self.assertTrue(run(False)['pair'])
+            inventory.write_text(saved, encoding='utf-8')
             for filename in ('inventory.log', 'ctest.junit.xml', 'python-tests.json'):
                 with self.subTest(missing=filename):
                     path = folder / filename
