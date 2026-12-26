@@ -87,3 +87,23 @@ The pinned CMake registers DialogueDefinitionTests, QuestWorldIntegrationTests a
 Native checkout still fails DNS. Reconstructed the exact prior runner (Git blob `379cc17c9df3f8b3939b4b79f8daf139a4277ff7`) and applied the two-line addition (tested blob `8fb509308195ed681d3786a7dbe46c1b352761cb`). Disposable real Git/CMake 3.31.6/CTest/Ninja 1.12.1/Python 3.13.5 fixtures passed 14/14 scenarios: six omissions passed on the old runner (29 headless or 61 client fixture tests); all six omissions on the new runner rejected before CTest with the exact missing name; both complete controls passed (30/30 headless, 62/62 client fixture tests and one Python method each). The client fixtures use a stub SDL config and trivial CMake commands, not a compiled game or renderer. Six new repository test methods were added but not executed as part of the full repository module. No claim of production catalogue, C++ regression, Windows, gameplay, save recovery or release acceptance.
 
 Next: run the original #74 pin with the three explicit --require-test arguments for a comparable baseline, and the latest #81 pin with its expanded defaults, each in a separate clean checkout/external receipt directory. Compare exact CTest names and nonpassing entries, full Python discovery and the continuous earned Warden journey, then Windows fresh extraction and recovery. QA-002/GAME-007 remain open; STUDIO-071 remains planned. No production code, canonical content, CI, master, #51 lore, spending or release changes.
+
+
+## 26 December 00:00 follow-up: native map walkability parity
+
+Scope: #52 / QA-002 / STUDIO-050, on #81 input `ceecfb169aae9550d74b1b6c64c141d2db1da2b7`. Master remains `756d207d2715360289841c0b59c1b92e35f62670`; #74 is now `c3fc94bc66716e3d722246f71d85f0854f73b677` and remains unchanged by this work. Reviewed 30 open PRs, two issues, both roadmap/backlog versions, #51 Burger proposal and 14 relevant parallel PR file inventories. No competing map/test paths in those inventories; the shared consolidation document must be reconciled when integrating. Keep #51 proposed.
+
+Native Git checkout again failed DNS. Unlike the earlier isolated stub probes, compiled the **actual** Map.cpp and Tile.cpp with their four real headers, reconstructed from this PR and verified by git hash-object before compiling:
+
+| Source | Exact Git blob |
+|---|---|
+| src/World/Map.cpp | `0995d1222da2bb5307cf965191e0a02416ba9235` |
+| src/World/Map.h | `0df8fe80daa5f567e0b25f80f78a8441122331c0` |
+| src/World/Building.h | `e2590a969ce1b6a0181629a46a8cc8cc6892f8db` |
+| src/World/Tile/Tile.cpp | `656571a827bcfbfe4efc277c36ac23882794c667` |
+| src/World/Tile/Tile.h | `8ec0f47ce0a6aa50a53abf617ff1bfc4ec4883b8` |
+| src/World/Tile/TileType.h | `27327b0d1b55cfe9f067837701c35e07b3c78dc3` |
+
+A scratch C++20 harness compared actual constructed maps with the allocation-free initial predicate for every width and height 0 through 32 and every coordinate from -1 through the upper bound inclusive (352,836 comparisons per run). Twelve additional checks covered INT_MIN/INT_MAX, pond neighbours and authored tile mutations. Passed 352,848/352,848 in each of four native executions: GCC 14.2 and Clang 17, each with -O2 -DNDEBUG and with -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer; all built with -Wall -Wextra -Werror. No sanitizer diagnostics. The harness used explicit failure checks, not assert. No mock Map, Tile or Building. This proves only the isolated initial-map predicate parity over those cases, not the whole content validator or real authored maps.
+
+Expanded the existing ContentValidationTests parity loop to match the native probe; added three explicit expectations for the extreme inputs, pond neighbours and difference between initial and live collision. The complete repository test translation unit remains uncompiled and unexecuted. Do not use the initial predicate to validate live authored collision. No production changes. Next: native ContentValidationTests, DialogueDefinitionTests, QuestDefinitionTests and both quest integration suites on #81; then fresh paired client/headless acceptance and Windows package/recovery on a deliberately assembled candidate. QA-002 remains in progress; STUDIO-050 remains in progress; no release gate closed. No master, CI, deployment, paid credits, canonical lore or content changes.

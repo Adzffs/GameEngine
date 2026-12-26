@@ -1225,8 +1225,8 @@ int main()
         // Initial map semantics must agree with actual small maps, including
         // the seeded pond and positions just outside their boundaries.
         bool initialWalkabilityMatches = true;
-        for (int width = 1; width <= 12; ++width)
-            for (int height = 1; height <= 12; ++height)
+        for (int width = 0; width <= 32; ++width)
+            for (int height = 0; height <= 32; ++height)
             {
                 Map map(width, height);
                 for (int x = -1; x <= width; ++x)
@@ -1238,6 +1238,27 @@ int main()
         test.Expect(initialWalkabilityMatches,
                     "Initial walkability agrees with constructed maps");
         const int largest = std::numeric_limits<int>::max();
+        const int smallest = std::numeric_limits<int>::min();
+        test.Expect(Map::IsInitialPositionWalkable(largest, largest, largest - 1, largest - 1) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, largest, 0) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, 0, largest) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, smallest, 0) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, 0, smallest) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, 10, 10) &&
+                    !Map::IsInitialPositionWalkable(smallest, largest, 0, 0) &&
+                    !Map::IsInitialPositionWalkable(largest, smallest, 0, 0),
+                    "Initial walkability handles extreme coordinates and dimensions without allocation");
+        test.Expect(Map::IsInitialPositionWalkable(11, 11, 9, 10) &&
+                    Map::IsInitialPositionWalkable(11, 11, 10, 9),
+                    "Only the seeded pond tile is blocked on an initial map");
+        Map alteredMap(20, 20);
+        alteredMap.SetTileType(2, 3, TileType::WALL);
+        alteredMap.SetTileType(10, 10, TileType::GRASS);
+        test.Expect(!alteredMap.IsValidPosition(2, 3) &&
+                    Map::IsInitialPositionWalkable(20, 20, 2, 3) &&
+                    alteredMap.IsValidPosition(10, 10) &&
+                    !Map::IsInitialPositionWalkable(20, 20, 10, 10),
+                    "Initial walkability is not a substitute for authored live map collision");
         NpcSpawnDefinition extremeSpawn = validSpawn;
         extremeSpawn.spawnPosition.SetPosition(largest - 1, largest - 1);
         test.Expect(ContentValidator::ValidateNpcSpawnDefinition(
