@@ -31,3 +31,184 @@ try { auditRiverCrossing(noOre); }
 catch (error) { rejected = error.message === "Missing copper funding resource"; }
 check(rejected, "missing copper catalogue must not silently become a zero-distance route");
 console.log("River Crossing funding geography: 5 checks passed");
+
+const safety = auditRiverCrossing(clone()).safeRoutes;
+const scenario = (result,name) => result.scenarios.find(s=>s.name===name);
+const target = (s,id) => s.targets.find(p=>p.id===id);
+check(safety.excludedTiles > 0 && safety.scenarios.length===4, "report leash envelope and four crossing scenarios");
+for (const name of ["open","northClosed","southClosed"]) {
+    const s=scenario(safety,name);
+    check(s.spawnSafe && s.targets.length===27 && s.reachable===27, "all 27 services reachable outside leash: "+name);
+    check(s.targets.every(t=>t.safeSteps>=t.ordinarySteps && t.ordinarySteps!==null), "safe route cannot beat ordinary route: "+name);
+}
+const both=scenario(safety,"bothClosed");
+check(target(both,"station.furnace.001").safeSteps===null &&
+    target(both,"npc.development_guide.001").safeSteps!==null, "both crossings separate eastern services");
+const threatened=clone();
+threatened.placements.find(p=>p.id==="monster.aggressive_development.001").position={x:14,y:25,surface_id:"ground"};
+const guide=target(scenario(auditRiverCrossing(threatened).safeRoutes,"open"),"npc.development_guide.001");
+check(guide.ordinarySteps!==null && guide.safeSteps===null, "walkable service inside leash is not a safe destination");
+const threatenedSpawn=clone();
+threatenedSpawn.placements.find(p=>p.id==="monster.aggressive_development.001").position={...threatenedSpawn.player_spawn};
+const unsafe=scenario(auditRiverCrossing(threatenedSpawn).safeRoutes,"open");
+check(!unsafe.spawnSafe && unsafe.reachable===0 && unsafe.targets.every(t=>t.safeSteps===null), "unsafe spawn must not produce safe routes");
+const unknown=clone();
+unknown.placements.find(p=>p.id==="monster.aggressive_development.001").definition_id="npc.unknown";
+let unknownRejected=false;
+try { auditRiverCrossing(unknown); } catch(error) { unknownRejected=error.message.startsWith("Unknown or invalid monster"); }
+check(unknownRejected,"unknown monster must fail closed");
+const publication=require("../content/published/river-crossing-v1/world.json");
+check(JSON.stringify(auditRiverCrossing(publication).safeRoutes)===JSON.stringify(safety), "published world has matching safe routes");
+console.log("River Crossing leash and crossing geography: 12 checks passed");
+
+// Malformed authoring drafts must fail before coordinate keys can alias or
+// a building loop can consume unbounded work. Keep overlap probes above:
+// intentional invalid placements are useful for the static hazard model.
+function rejectsEdit(edit, prefix) {
+    const candidate = clone();
+    edit(candidate);
+    let message = "";
+    try { auditRiverCrossing(candidate); } catch (error) { message = error.message; }
+    check(message.startsWith(prefix), "expected " + prefix + ", got " + message);
+}
+rejectsEdit(s => { s.terrain.rows[0] = Array(100).fill("G"); }, "Expected the flat");
+rejectsEdit(s => { s.terrain.rows = null; }, "Expected the flat");
+rejectsEdit(s => { s.surfaces = [null]; }, "Expected the flat");
+rejectsEdit(s => { s.player_spawn.x = 100; }, "Invalid player spawn");
+rejectsEdit(s => { s.player_spawn.x = 5.5; }, "Invalid player spawn");
+rejectsEdit(s => { s.player_spawn.surface_id = "upper"; }, "Invalid player spawn");
+rejectsEdit(s => { s.placements[10].position.x = 100; }, "Invalid placement position");
+rejectsEdit(s => { s.placements[10].position.x = -1; }, "Invalid placement position");
+rejectsEdit(s => { s.placements[10].position.y = 0.5; }, "Invalid placement position");
+rejectsEdit(s => { s.placements[10].position.surface_id = "upper"; }, "Invalid placement position");
+rejectsEdit(s => { s.placements[1].id = s.placements[0].id; }, "Invalid or duplicate placement ID");
+rejectsEdit(s => { s.placements = Array(4097).fill(s.placements[0]); }, "Invalid placement list");
+rejectsEdit(s => { s.buildings = Array(65).fill(s.buildings[0]); }, "Invalid building list");
+rejectsEdit(s => { s.buildings[0].width = 1000000000; }, "Invalid building geometry");
+rejectsEdit(s => { s.buildings[0].x = 92; }, "Invalid building geometry");
+rejectsEdit(s => { s.buildings[0].door_offset = 0; }, "Invalid building geometry");
+rejectsEdit(s => { s.buildings[0].door_offset = 4.5; }, "Invalid building geometry");
+rejectsEdit(s => { s.buildings.push({...s.buildings[0]}); }, "Invalid or duplicate building ID");
+console.log("River Crossing malformed geometry: 18 checks passed");
+
+
+// Review-only landmark draft: retain the distinct north causeway and connect
+// the bank and workshop frontage with the existing stone terrain.
+const landmark = require("../content/worlds/river-crossing.landmark-draft.json");
+check(landmark.revision === snapshot.revision + 2, "landmark draft advances revision twice");
+const withoutTerrainRows = s => {
+    const copy = JSON.parse(JSON.stringify(s));
+    delete copy.revision;
+    delete copy.terrain.rows;
+    return copy;
+};
+check(JSON.stringify(withoutTerrainRows(landmark)) === JSON.stringify(withoutTerrainRows(snapshot)),
+    "landmark draft must preserve every non-visual field");
+let northStone = 0, workshopStone = 0, bankStone = 0, doorStone = 0, yardStone = 0, otherChanges = 0;
+for (let y=0; y<100; y++) for (let x=0; x<100; x++) {
+    const before = snapshot.terrain.rows[y][x], after = landmark.terrain.rows[y][x];
+    if (before === after) continue;
+    if (!/[GD]/.test(before) || after !== "S") { otherChanges++; continue; }
+    if (before === "D" && x>=44 && x<=58 && y>=29 && y<=31) northStone++;
+    else if (before === "D" && x>=66 && x<=75 && y>=52 && y<=54) workshopStone++;
+    else if ((x>=32 && x<=34 && y===28) || (x===33 && y===27)) bankStone++;
+    else if (x>=68 && x<=70 && y===49) doorStone++;
+    else if (x>=68 && x<=73 && y>=50 && y<=51) yardStone++;
+    else otherChanges++;
+}
+check(northStone === 45, "northern causeway must have 45 stone tiles");
+check(workshopStone === 30, "workshop frontage must have 30 stone tiles");
+check(bankStone === 4, "bank frontage must have four new stone tiles");
+check(doorStone === 3, "workshop doorway must have three new stone tiles");
+check(yardStone === 12, "workshop station yard must have twelve new stone tiles");
+check(otherChanges === 0, "all other tiles including southern causeway must be unchanged");
+const stone = ([x,y]) => landmark.terrain.rows[y][x] === "S";
+check([[69,48],[69,49],[69,50],[69,51],[69,52],[68,51],
+    [70,51],[71,51],[72,51],[73,51]].every(stone),
+    "door and both station approach tiles must connect to the stone yard");
+check(landmark.terrain.rows[29][33] === "D" && [[32,28],[33,28],[34,28],[33,27]].every(stone),
+    "bank approach must visibly join the unchanged northern road");
+check(JSON.stringify(auditRiverCrossing(landmark)) === JSON.stringify(auditRiverCrossing(snapshot)),
+    "landmark draft must preserve the entire static geography audit");
+check(JSON.stringify(auditRiverCrossing(landmark)) === JSON.stringify(auditRiverCrossing(publication)),
+    "landmark draft must preserve published-map static geography");
+console.log("River Crossing landmark draft: 12 checks passed");
+
+// Equal safe and ordinary distances do not prove that every shortest
+// path is safe. Include diagonal corner clearance in the conservative model.
+const riskIds = (s,classification) => s.targets.filter(t=>t.shortestRisk===classification).map(t=>t.id).sort().join(",");
+const mixedOre = "resource.coal_rock.001,resource.iron_rock.001";
+check(riskIds(scenario(safety,"open"),"mixed")===mixedOre,"two quarry resources have mixed shortest paths");
+check(riskIds(scenario(safety,"northClosed"),"mixed")===mixedOre,"south route alone retains mixed quarry paths");
+check(scenario(safety,"southClosed").targets.every(t=>t.shortestRisk==="all-safe"),"north route alone has only safe shortest service paths");
+check(both.targets.filter(t=>t.shortestRisk==="unreachable").length===11 &&
+    both.targets.filter(t=>t.shortestRisk==="all-safe").length===16,"both closures distinguish unreachable from safe");
+check(guide.shortestRisk==="none-safe","threatened guide has no safe shortest path");
+check(unsafe.targets.every(t=>t.ordinarySteps===null?t.shortestRisk==="unreachable":t.shortestRisk==="none-safe"),"unsafe spawn contaminates every reachable shortest path");
+check(safety.scenarios.every(s=>s.targets.every(t=>t.ordinarySteps===null?t.shortestRisk==="unreachable":
+    t.safeSteps===t.ordinarySteps?["all-safe","mixed"].includes(t.shortestRisk):t.shortestRisk==="none-safe")),"classification agrees with distance semantics");
+check(scenario(safety,"open").targets.filter(t=>t.shortestRisk==="mixed").every(t=>t.detourSteps===0),"mixed route has a safe equal-length alternative");
+console.log("River Crossing shortest-path risk: 8 checks passed");
+
+    
+// #51 proposal only: screen exact viewing positions, without claiming props or
+// adding them to the 27 service targets. Keep the static return route symmetric.
+const clueView = (s,id) => s.clueViews.find(p=>p.id===id);
+check(safety.scenarios.every(s=>s.clueViews.map(p=>p.id+":"+p.x+","+p.y).join(";")==="B:42,40;C:47,63;F:82,71"),
+    "all four scenarios use the proposal's exact viewing positions");
+for(const name of ["open","northClosed","southClosed"]) {
+    const s=scenario(safety,name);
+    check(s.clueViews.every(p=>p.safeSteps!==null && p.safeSteps>=p.ordinarySteps),
+        "each proposed view has a conservative route with one or both crossings: "+name);
+}
+check(clueView(both,"B").safeSteps!==null && clueView(both,"C").safeSteps!==null &&
+    clueView(both,"F").ordinarySteps===null && clueView(both,"F").shortestRisk==="unreachable",
+    "both closures isolate the eastern view but not the two western views");
+const dangerView=clone();
+dangerView.placements.find(p=>p.id==="monster.aggressive_development.001").position={x:82,y:76,surface_id:"ground"};
+const dangerousF=clueView(scenario(auditRiverCrossing(dangerView).safeRoutes,"open"),"F");
+check(dangerousF.ordinarySteps!==null && dangerousF.safeSteps===null && dangerousF.shortestRisk==="none-safe",
+    "a walkable viewpoint inside a moved hostile envelope is not safe");
+const wetView=clone();
+wetView.terrain.rows[40]=wetView.terrain.rows[40].slice(0,42)+"W"+wetView.terrain.rows[40].slice(43);
+const wetB=clueView(scenario(auditRiverCrossing(wetView).safeRoutes,"open"),"B");
+check(wetB.ordinarySteps===null && wetB.safeSteps===null && wetB.shortestRisk==="unreachable",
+    "a blocked exact viewpoint cannot borrow a neighbouring approach");
+check(unsafe.clueViews.every(p=>p.safeSteps===null),"unsafe spawn cannot produce a safe view");
+check(safety.scenarios.every(s=>s.reachable===s.targets.filter(p=>p.safeSteps!==null).length &&
+    s.targets.length===27),"proposal views do not alter service accounting");
+console.log("Proposed story viewing routes: 9 checks passed");
+
+
+// Local quarry/workshop travel is independent of arrival from spawn. Exact
+// minima over legal cardinal approaches, with no claim about live tie breaks.
+const expectedWorkshop = [
+    ["resource.authored.000010",18],["resource.authored.000011",21],
+    ["resource.coal_rock.001",25],["resource.copper_rock.001",14],
+    ["resource.iron_rock.001",21],["resource.tin_rock.001",17],
+    ["station.crafting_table.001",3]
+];
+for (const s of safety.scenarios) {
+    check(JSON.stringify(s.workshopLegs.map(p=>[p.id,p.ordinarySteps]))===JSON.stringify(expectedWorkshop),
+        "local workshop leg inventory and distances: "+s.name);
+    check(s.workshopLegs.every(p=>p.safeSteps===p.ordinarySteps && p.detourSteps===0),
+        "each local workshop leg has a safe minimum: "+s.name);
+}
+check(target(both,"station.furnace.001").ordinarySteps===null &&
+    both.workshopLegs.every(p=>p.safeSteps!==null),
+    "local eastern workshop routes remain connected without spawn access");
+check(JSON.stringify(unsafe.workshopLegs)===JSON.stringify(scenario(safety,"open").workshopLegs),
+    "a western unsafe spawn must not contaminate independent eastern legs");
+const threatenedWorkshop=clone();
+threatenedWorkshop.placements.find(p=>p.id==="monster.aggressive_development.001").position=
+    {x:68,y:50,surface_id:"ground"};
+const threatenedLegs=scenario(auditRiverCrossing(threatenedWorkshop).safeRoutes,"open").workshopLegs;
+check(threatenedLegs.every(p=>p.ordinarySteps!==null && p.safeSteps===null && p.detourSteps===null),
+    "no safe route may start at a furnace whose every approach is inside the leash");
+const closedFurnace=clone();
+for(const [x,y] of [[67,50],[69,50],[68,49],[68,51]])
+    closedFurnace.terrain.rows[y]=closedFurnace.terrain.rows[y].slice(0,x)+"W"+closedFurnace.terrain.rows[y].slice(x+1);
+const closedLegs=scenario(auditRiverCrossing(closedFurnace).safeRoutes,"open").workshopLegs;
+check(closedLegs.every(p=>p.ordinarySteps===null && p.safeSteps===null && p.detourSteps===null),
+    "a furnace with no legal approaches cannot produce a local route");
+console.log("Local quarry/workshop routes: 12 checks passed");
