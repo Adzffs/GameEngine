@@ -38,6 +38,29 @@ def check_log(log, status, route):
     return rows
 
 
+def summarize_pacing(routes):
+    # Historical pinned replay uses a 600 ms tick. These are nominal simulation
+    # durations, not wall-clock timings or a measure of human difficulty.
+    tick_ms = 600
+    previous = {'Torren': 0, 'Nessa': 0}
+    intervals = []
+    for torren, nessa in zip(routes['Torren'], routes['Nessa']):
+        torren_ticks = torren['ticks'] - previous['Torren']
+        nessa_ticks = nessa['ticks'] - previous['Nessa']
+        difference = nessa_ticks - torren_ticks
+        intervals.append(dict(stage=torren['stage'], torren_ticks=torren_ticks,
+                              nessa_ticks=nessa_ticks, nessa_minus_torren_ticks=difference,
+                              nessa_minus_torren_simulation_ms=difference * tick_ms))
+        previous = {'Torren': torren['ticks'], 'Nessa': nessa['ticks']}
+    difference = previous['Nessa'] - previous['Torren']
+    return dict(endpoint='heart_accepted', nominal_tick_ms=tick_ms,
+                intervals_from_replay_tick_zero=intervals,
+                torren_total_simulation_ms=previous['Torren'] * tick_ms,
+                nessa_total_simulation_ms=previous['Nessa'] * tick_ms,
+                nessa_minus_torren_total_ticks=difference,
+                nessa_minus_torren_total_simulation_ms=difference * tick_ms)
+
+
 def check_directory(root):
     routes = {}
     for route in ('Torren', 'Nessa'):
@@ -50,7 +73,8 @@ def check_directory(root):
             raise ValueError(f'{route}: repeated stage records differ')
         routes[route] = attempts[0]
     return {'log_checks_passed': True, 'routes': routes,
-            'native_execution_performed_by_checker': False, 'human_pacing_measured': False}
+            'native_execution_performed_by_checker': False, 'human_pacing_measured': False,
+            'pacing': summarize_pacing(routes)}
 
 
 class ReceiptTests(unittest.TestCase):
@@ -85,6 +109,51 @@ class ReceiptTests(unittest.TestCase):
         for variant in variants:
             with self.subTest(variant=variant), self.assertRaises(ValueError):
                 check_log(variant, '0', 'Torren')
+
+    def test_pacing_from_checked_stage_records(self):
+        from tempfile import TemporaryDirectory
+        # Historical stage values, represented as synthetic logs. No native replay.
+        ticks = {'Torren': (646, 780, 853, 882, 1075, 2469, 2527, 2594),
+                 'Nessa': (646, 780, 907, 971, 1647, 3041, 3099, 3166)}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for route, values in ticks.items():
+                log = '\n'.join([f'continuous_route={route}', *(
+                    f'{stage}_ticks={tick} world={tick + 3} hp=50 coins=5 free=18'
+                    for stage, tick in zip(STAGES, values)), 'post_clock_reload_pass=1'])
+                for attempt in (1, 2):
+                    stem = root / f'{route}-{attempt}'
+                    stem.with_suffix('.log').write_text(log, encoding='utf-8')
+                    stem.with_suffix('.exit').write_text('0', encoding='utf-8')
+            receipt = check_directory(root)
+            self.assertFalse(receipt['human_pacing_measured'])
+            self.assertFalse(receipt['native_execution_performed_by_checker'])
+            pacing = receipt['pacing']
+            self.assertEqual(pacing['endpoint'], 'heart_accepted')
+            self.assertEqual(pacing['nominal_tick_ms'], 600)
+            self.assertEqual(pacing['torren_total_simulation_ms'], 1556400)
+            self.assertEqual(pacing['nessa_total_simulation_ms'], 1899600)
+            self.assertEqual(pacing['nessa_minus_torren_total_ticks'], 572)
+            self.assertEqual(pacing['nessa_minus_torren_total_simulation_ms'], 343200)
+            intervals = pacing['intervals_from_replay_tick_zero']
+            self.assertEqual([row['stage'] for row in intervals], list(STAGES))
+            self.assertEqual([row['nessa_minus_torren_ticks'] for row in intervals],
+                             [0, 0, 54, 35, 483, 0, 0, 0])
+            self.assertEqual(sum(row['torren_ticks'] for row in intervals), 2594)
+            self.assertEqual(sum(row['nessa_ticks'] for row in intervals), 3166)
+            self.assertEqual(intervals[4]['nessa_minus_torren_simulation_ms'], 289800)
+
+    def test_pacing_preserves_negative_interval_difference(self):
+        torren = check_log(self.fixture(), '0', 'Torren')
+        nessa = check_log(self.fixture('Nessa'), '0', 'Nessa')
+        nessa[1]['ticks'] += 4
+        nessa[1]['world'] += 4
+        pacing = summarize_pacing({'Torren': torren, 'Nessa': nessa})
+        intervals = pacing['intervals_from_replay_tick_zero']
+        self.assertEqual([row['nessa_minus_torren_ticks'] for row in intervals],
+                         [0, 4, -4, 0, 0, 0, 0, 0])
+        self.assertEqual(intervals[2]['nessa_minus_torren_simulation_ms'], -2400)
+        self.assertEqual(pacing['nessa_minus_torren_total_ticks'], 0)
 
     def test_directory(self):
         from tempfile import TemporaryDirectory
