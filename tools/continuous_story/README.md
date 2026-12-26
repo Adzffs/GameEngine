@@ -103,3 +103,46 @@ python tools/continuous_story/check_receipt.py --self-test
 Local isolated verification (Python 3.13.5, Linux): 9/9 normal discovery, 9/9 optimized discovery, 4/4 standalone self-test. The reconstructed checker matches pinned blob `6b3762a3bed99ea56b22b6856c2b796b247ab472`; the new test file matches `36db78e73dfb8b3c311251085ea1b64a3bbc3860`. These are synthetic tests, not new gameplay or human pacing measurements. Native Git checkout again failed DNS; the complete repository Python discovery, fresh consolidated C++/SDL build and Windows package/recovery remain unexecuted here.
 
 Decision: close the test-discovery gap rather than alter the proven replay or start a competing balance experiment. Base #74 at `a0fff34dda86994787077607931e5c961310d98e`; #75 packaging is a separate sibling. Master `756d207d`, both roadmap versions, workshop backlog, 24 open PR inventories, #52/#53 and recent #59/#61/#72/#74/#75 discussions reviewed. #51 is separate proposed lore. No milestone or release gate closed. Next run consolidated full native acceptance with the new test inventory, then Windows extraction/save recovery and the capacity-bounded supply and Warden experiments. No runtime, CI, spending, canon or deployment changes.
+
+## 21 December — matched-budget Nessa capacity experiment (opt-in)
+
+GAME-004/005/007, QA-002 and #52. The [earlier Nessa diagnostic](https://github.com/Adzffs/GameEngine/pull/59#issuecomment-7889069914) found that 18 ore exceeded the earned bag capacity (11 empty slots plus two held copper). Its three-tonic arm reduced simulated preparation time but exhausted every purchased tonic. Do not conflate a smaller supply budget with a faster gathering route.
+
+This scratch-only experiment retains four tonics, three earned meat at funding entry, the original 35 coins and exactly 30 total copper sold at two coins each (95 coins before purchasing; 15 immediately after). The original control sold ten ore three times. The candidate recalculates each sale from the actual empty slots plus held nonstackable copper, capped at remaining matched ore; it never discards or banks items, injects resources, or changes prices. The first reported bag allows 13, but subsequent batch sizes are measured rather than assumed. Each sale checks both ore and coin deltas. It fails on zero capacity, invalid starting state, unexpected value or excess iterations. Each batch records capacity, sale count and gather/approach/close tick breakdowns. Fangs, Heart acceptance and endpoint save/reload remain the existing replay.
+
+Follow the exact reproduction above, preserving the historical CORE/TREE/PROBE pins and scratch patch. Build the ordinary executable as documented; repeat Nessa twice as the matched-budget control. From the same scratch directory, repeat the identical compiler command with **only** the addition of `-DEMBERVALE_NESSA_CAPACITY_PROBE` and change the output to `"$WORK/continuous-capacity"`. Run two fresh processes (from WORK, with separate evidence names):
+
+```bash
+for attempt in 1 2; do
+  rc=0
+  env EMBERVALE_NESSA=1 timeout 300 ./continuous-capacity --replay-starter-short-journey \
+    --world "$SOURCE/content/worlds/river-crossing.blockout.json" > "NessaCapacity-$attempt.log" 2>&1 || rc=$?
+  printf '%s\n' "$rc" > "NessaCapacity-$attempt.exit"
+done
+```
+
+Use the same timeout for fresh control attempts; preserve nonzero exits, partial logs and any differences. Compare the full stage records, total ore sold (30), number of sale trips, funding phase ticks, coins, health, Fangs claim, Heart at zero, and post-clock reload. Require repeatable candidate records and unchanged pre-funding milestones before drawing a conclusion. A different encounter RNG sequence or health outcome must be reported, not silently treated as a pure travel saving. Candidate logs deliberately carry `continuous_route=NessaCapacity`; the historical baseline checker must reject them as ordinary Nessa logs. Review candidate logs manually; no automatic candidate attestation is implemented. This is not a Warden completion test or a human pacing result.
+
+Local verification: the exact new constexpr capacity function was compiled independently with GCC C++20, -Wall -Wextra -Werror; five static assertions and 31,713 exhaustive bounded input cases passed. Source comparison with the macro disabled preserves the original control apart from blank lines. Native GitHub checkout failed DNS resolution; the scratch C++ bridge, actual mining, combat, endpoint and save/reload were not executed here. No balance, production runtime, CI, world or save-format changes. Base is #74 at `64780c14a442e08aa33d1a8cc96eec7b65eb8da9`, not the historical runtime pin. Keep the corrected #74 acceptance receipt and Windows recovery gates open. #59's separate Warden probe and #51's proposed lore remain untouched. Next: run both matched arms on the historical pin, retain results and evaluate before selecting a supply route.
+
+### Matched-budget result and decision (21 December)
+
+[Contributor's complete four-process comparison](https://github.com/Adzffs/GameEngine/pull/77#issuecomment-7916246658) used fixture `92cf703a5120c9e55a4098ddc95c1854dcd3c720`, the historical runtime/tree/probe specified above, fresh Linux Release GCC 14.2 builds and the same 300-second timeout. All four exited zero; both logs within each arm were reported byte-identical. These are contributor-reported native results, not an independently executed run of the current consolidated branch.
+
+| Metric | Fixed control | Capacity experiment |
+|---|---:|---:|
+| Copper sale batches | 10 + 10 + 10 | 13 + 13 + 4 |
+| Sale visits | 3 | 3 |
+| Ore newly mined | 28 | 28 |
+| Purchased tonics | 4 | 4 |
+| Coins after buying | 15 | 15 |
+| Fangs accepted to supplies ready (ticks) | 676 | 678 |
+| Third credited kill (cumulative ticks) | 3041 | 3043 |
+| Heart accepted (cumulative ticks) | 3166 | 3168 |
+| Endpoint save/reload | Both passed | Both passed |
+
+At 600 ms/tick the observed difference is +1.2 nominal seconds, not a measured human session or a statistically estimated effect. Both routes retained the same 1394-tick combat phase and corresponding ending health, purse and inventory fields. Candidate gather ticks were 140 + 199 + 103 = 442; shop approaches 75 + 75 + 74 = 224; sale/close 2 + 2 + 2 = 6. These total 672 ticks, not the entire 678-tick interval; the remaining six ticks are not attributed by the reported phase counters. The control has only aggregate preparation timing, so a per-phase speedup cannot be inferred.
+
+**Decision:** retain the original four-tonic baseline. Capacity batching removed no sale visit and showed no preparation benefit in this matched trial; preserve the opt-in fixture as a reproducible negative result, not a balance change. At observed capacity 13, 30 ore requires at least three visits (ceil(30/13)); two would require at least 15 ore per visit on average, or a different budget. Do not rerun this identical arm to seek a favourable result or recommend the earlier three-tonic arm, which exhausted purchased healing. Any future capacity or funding intervention needs a separate hypothesis, unchanged earned progression, explicit safety margins and both-route continuous Warden evidence.
+
+The [corrected consolidated Linux acceptance](https://github.com/Adzffs/GameEngine/pull/74#issuecomment-7916836162) separately reports `commands_passed` for `64780c14a442e08aa33d1a8cc96eec7b65eb8da9`: 142/142 SDL, 181/181 Python, 57 required names and documentation. It does not include this historical experiment or Windows acceptance. Prioritize the Windows clean extraction and owned-save recovery gate and the continuous earned Warden journey before further balance changes. QA-002/REL-002/GAME-004/005/007 and #52 remain open. No runtime, test source, map, canon, CI or release changes in this evidence-only follow-up.
