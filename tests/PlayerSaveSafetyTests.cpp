@@ -172,5 +172,69 @@ int main(int argc, char **argv)
         Lifecycle link(linked);
         test.Expect(!link.Start(world).IsSuccess() && Bytes(linked) == original, "reject a hardlinked player");
     }
+    // Exercise the slot primitive directly, independently of world loading.
+    {
+        using Claim = PlayerSaveSlot::Claim;
+        const auto slot = root / "direct-owner.save";
+        const auto lock = fs::path(slot.string() + ".lock");
+        {
+            PlayerSaveSlot owner, contender;
+            test.Expect(!owner.IsUnused(), "unclaimed slot is not unused");
+            test.Expect(owner.Acquire(slot) == Claim::ACQUIRED && owner.IsUnused(),
+                        "fresh slot is reserved before writing player data");
+            test.Expect(contender.Acquire(root / "." / slot.filename()) == Claim::BUSY,
+                        "equivalent path cannot acquire a second owner");
+            test.Expect(owner.Acquire(root / "other-direct.save") == Claim::UNAVAILABLE,
+                        "owner cannot replace its existing reservation");
+            for (const auto *suffix : {"", ".tmp", ".bak", ".tmp.retained", ".bak.retained", ".look", ".look.pending"})
+            {
+                const auto artifact = fs::path(slot.string() + suffix);
+                std::ofstream(artifact, std::ios::binary) << "evidence";
+                test.Expect(!owner.IsUnused() && Bytes(artifact) == "evidence",
+                            std::string("occupied destination preserves artifact: ") + suffix);
+                fs::remove(artifact);
+                test.Expect(owner.IsUnused(), "removed artifact leaves a reserved empty destination");
+            }
+        }
+        test.Expect(fs::is_regular_file(lock) && fs::file_size(lock) == 0 && !fs::exists(slot),
+                    "release leaves the stable empty lock and no player file");
+        PlayerSaveSlot reopened;
+        test.Expect(reopened.Acquire(slot) == Claim::ACQUIRED && reopened.IsUnused(),
+                    "existing empty lock can be reused after release");
+    }
+    {
+        using Claim = PlayerSaveSlot::Claim;
+        const auto slot = root / "obstructed-direct.save";
+        const auto lock = fs::path(slot.string() + ".lock");
+        const auto target = root / "unrelated-lock-target";
+        std::ofstream(target, std::ios::binary).close();
+        fs::create_directory(lock);
+        {
+            PlayerSaveSlot refused;
+            test.Expect(refused.Acquire(slot) == Claim::UNAVAILABLE && fs::is_directory(lock),
+                        "directory lock is rejected without replacement");
+        }
+        fs::remove(lock);
+        std::error_code linkError;
+        fs::create_hard_link(target, lock, linkError);
+        if (!linkError)
+        {
+            PlayerSaveSlot refused;
+            test.Expect(refused.Acquire(slot) == Claim::UNAVAILABLE && fs::is_regular_file(target) && fs::file_size(target) == 0 &&
+                        fs::equivalent(lock, target), "hardlinked lock is preserved and rejected");
+            fs::remove(lock);
+        }
+        linkError.clear();
+        fs::create_symlink(target, lock, linkError);
+        if (!linkError)
+        {
+            PlayerSaveSlot refused;
+            test.Expect(refused.Acquire(slot) == Claim::UNAVAILABLE && fs::is_symlink(lock) &&
+                        fs::is_regular_file(target) && fs::file_size(target) == 0, "symbolic lock is preserved and rejected");
+            fs::remove(lock);
+        }
+        test.Expect(!fs::exists(slot) && fs::is_regular_file(target) && fs::file_size(target) == 0,
+                    "lock obstruction checks never create player progress or modify unrelated bytes");
+    }
     return test.Finish();
 }
