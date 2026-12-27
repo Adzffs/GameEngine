@@ -69,6 +69,20 @@ class ReviewPairTests(unittest.TestCase):
                 headless['python_tests'].update(changes)
                 self.assertFalse(check.check_pair(receipt(True), headless, COMMIT, TREE)['summary_checks_passed'])
 
+    def test_paired_python_discovery_counts(self):
+        for client_count, headless_count in ((4, 4), (4, 5), (5, 4)):
+            with self.subTest(client=client_count, headless=headless_count):
+                client, headless = receipt(True), receipt(False)
+                for data, count in ((client, client_count), (headless, headless_count)):
+                    data['python_tests'].update(discovered=count, run=count, successful=count)
+                self.assertEqual(check.check_receipt(client, COMMIT, TREE, client=True), [])
+                self.assertEqual(check.check_receipt(headless, COMMIT, TREE, client=False), [])
+                result = check.check_pair(client, headless, COMMIT, TREE)
+                self.assertEqual(result['summary_checks_passed'], client_count == headless_count)
+                self.assertFalse(result['release_approved'])
+                if client_count != headless_count:
+                    self.assertIn('Python discovery counts differ', result['issues']['pair'][0])
+
     def test_malformed_receipts_and_cli(self):
         self.assertFalse(check.check_pair([], None, COMMIT, TREE)['summary_checks_passed'])
         with tempfile.TemporaryDirectory() as temp:

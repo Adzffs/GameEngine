@@ -86,6 +86,11 @@ def check_pair(client, headless, commit, tree):
         raise ValueError('Supply independently reviewed full commit and tree pins')
     issues = {'client': check_receipt(client, commit, tree, client=True),
               'headless': check_receipt(headless, commit, tree, client=False)}
+    if not any(issues.values()):
+        client_count = client['python_tests']['discovered']
+        headless_count = headless['python_tests']['discovered']
+        if client_count != headless_count:
+            issues['pair'] = [f'Python discovery counts differ: client={client_count}, headless={headless_count}']
     return {'commit': commit, 'tree': tree, 'summary_checks_passed': not any(issues.values()),
             'issues': issues, 'release_approved': False,
             'scope': 'Receipt summary consistency only; inspect raw logs, Windows, gameplay and device evidence separately.'}
