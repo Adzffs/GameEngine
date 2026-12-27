@@ -1,10 +1,11 @@
 """Exercise final ZIP verification without SDL, Windows or real game assets."""
 from pathlib import Path
+import stat
 import sys
 import tempfile
 import unittest
 import warnings
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from playtest_archive import verify_archive
@@ -69,6 +70,42 @@ class PlaytestArchiveTests(unittest.TestCase):
         self.write_archive([*self.files.items(), ('extra/', b'')])
         with self.assertRaisesRegex(RuntimeError, 'inventory'):
             verify_archive(self.archive, self.stage)
+
+    def test_nonregular_member_metadata_with_matching_bytes(self):
+        name = 'assets/atlas.png'
+        cases = [(3, mode << 16) for mode in
+                 (stat.S_IFLNK, stat.S_IFDIR, stat.S_IFIFO, stat.S_IFCHR,
+                  stat.S_IFBLK, stat.S_IFSOCK)]
+        cases += [(host, flag) for host in (0, 3) for flag in (0x08, 0x10)]
+        cases += [(7, 0)]
+        for host, attributes in cases:
+            with self.subTest(host=host, attributes=attributes):
+                info = ZipInfo(name)
+                info.create_system = host
+                info.external_attr = attributes
+                self.write_archive([(info if key == name else key, data)
+                                    for key, data in self.files.items()])
+                with ZipFile(self.archive) as zipped:
+                    self.assertIsNone(zipped.testzip())
+                    self.assertFalse(zipped.getinfo(name).is_dir())
+                with self.assertRaisesRegex(RuntimeError, 'Nonregular archive member'):
+                    verify_archive(self.archive, self.stage)
+
+    def test_normal_file_metadata(self):
+        name = 'assets/atlas.png'
+        for host, attributes in ((0, 0x20), (0, (stat.S_IFREG | 0o644) << 16),
+                                 (3, 0o600 << 16), (3, (stat.S_IFREG | 0o644) << 16)):
+            with self.subTest(host=host, attributes=attributes):
+                info = ZipInfo(name)
+                info.create_system = host
+                info.external_attr = attributes
+                self.write_archive([(info if key == name else key, data)
+                                    for key, data in self.files.items()])
+                verify_archive(self.archive, self.stage)
+        with ZipFile(self.archive, 'w', ZIP_DEFLATED) as zipped:
+            for name in self.files:
+                zipped.write(self.stage / name, name)
+        verify_archive(self.archive, self.stage)
 
     def test_late_stage_change(self):
         self.write_archive(self.files.items())
