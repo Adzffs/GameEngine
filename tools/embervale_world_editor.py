@@ -552,7 +552,14 @@ class StudioBridge:
 
     def save(self, destination: Path) -> str:
         requested = str(destination)
-        target = str(Path(destination).resolve())
+        path = Path(destination)
+        if "\n" in requested or "\r" in requested:
+            raise StudioError("Invalid draft filename")
+        if path.is_symlink():
+            raise StudioError("Select a new draft filename, not a symbolic link")
+        # Resolve the directory only. Resolving the leaf would silently redirect
+        # a dangling symlink to a different filename before C++ can reject it.
+        target = str(path.parent.resolve() / path.name)
         if "\n" in target or "\r" in target:
             raise StudioError("Invalid draft filename")
         # The C++ writer validates source SHA and publishes only a new sibling.
