@@ -4,6 +4,8 @@
 #include "../src/Recipe/RecipeDatabase.h"
 #include "../src/Shop/ShopDefinitionDatabase.h"
 
+#include <limits>
+
 int main()
 {
     TestContext test;
@@ -71,6 +73,46 @@ int main()
         EconomyBalanceModel::GetCraftingMargin(bronzeBar, arbitrageFixture);
     test.Expect(safeLoss.has_value() && *safeLoss == -1,
         "Balance model exposes a safely lossy crafting trade");
+
+    // Synthetic boundary fixtures; do not modify the authored shop catalogue.
+    const int largest = std::numeric_limits<int>::max();
+    ShopDefinition extreme = arbitrageFixture;
+    extreme.entries[1].buyPrice = largest;
+    extreme.entries[2].buyPrice = 1;
+    extreme.entries.back().sellPrice = largest;
+    const auto marginFor = [&](std::vector<RecipeIngredient> ingredients, int amount)
+    {
+        const RecipeDefinition recipe(RecipeType::BRONZE_BAR, "Boundary fixture",
+            bronzeBar.GetRequiredStationType(), SkillType::NONE, 0, 0, 1,
+            ingredients, ItemType::BRONZE_BAR, amount);
+        return EconomyBalanceModel::GetCraftingMargin(recipe, extreme);
+    };
+    test.Expect(marginFor({{ItemType::COPPER_ORE, 2}}, 2) == 0,
+        "Large intermediate products cancel exactly");
+    test.Expect(marginFor({{ItemType::COPPER_ORE, 1}}, 2) == largest,
+        "Maximum representable margin remains exact");
+    test.Expect(!marginFor({{ItemType::TIN_ORE, 1}}, 2).has_value(),
+        "Positive out-of-range margin has no int result");
+    extreme.entries.back().sellPrice = 1;
+    test.Expect(marginFor({{ItemType::COPPER_ORE, 1}, {ItemType::TIN_ORE, 2}}, 1) ==
+        std::numeric_limits<int>::min(), "Minimum representable margin remains exact");
+    test.Expect(!marginFor({{ItemType::COPPER_ORE, 1}, {ItemType::TIN_ORE, 3}}, 1).has_value(),
+        "Negative out-of-range margin has no int result");
+    extreme.entries[2].buyPrice = largest;
+    extreme.entries.back().sellPrice = largest;
+    test.Expect(!marginFor({{ItemType::COPPER_ORE, largest}, {ItemType::TIN_ORE, largest},
+        {ItemType::COPPER_ORE, largest}}, largest).has_value(),
+        "Repeated large ingredient costs cannot overflow accumulation");
+    test.Expect(!marginFor({{ItemType::COPPER_ORE, 0}}, 1).has_value() &&
+        !marginFor({{ItemType::COPPER_ORE, 1}}, 0).has_value() &&
+        !marginFor({}, 1).has_value(), "Invalid or empty recipe quantities have no margin");
+    extreme.entries[1].buyPrice = 0;
+    test.Expect(!marginFor({{ItemType::COPPER_ORE, 1}}, 1).has_value(),
+        "Nonpositive input price has no margin");
+    extreme.entries[1].buyPrice = 1;
+    extreme.entries.back().sellPrice = 0;
+    test.Expect(!marginFor({{ItemType::COPPER_ORE, 1}}, 1).has_value(),
+        "Nonpositive output price has no margin");
 
     ShopDefinition invalid = *shop;
     invalid.entries.push_back(invalid.entries.front());
