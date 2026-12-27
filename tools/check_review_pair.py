@@ -91,10 +91,26 @@ def check_pair(client, headless, commit, tree):
             'scope': 'Receipt summary consistency only; inspect raw logs, Windows, gameplay and device evidence separately.'}
 
 
+def check_command_logs(folder, receipt):
+    """Require the pinned runner's adjacent command logs, not merely exit codes."""
+    errors = []
+    for step in receipt['steps']:
+        name = step['name']
+        log = name + '.log'
+        if name not in STEPS or step.get('log') != log:
+            errors.append(f'Unexpected command log reference: {name}')
+            continue
+        path = folder / log
+        if path.is_symlink() or not path.is_file():
+            errors.append(f'Missing or nonregular command log: {log}')
+    return errors
+
+
 def check_artifacts(path, receipt, *, client):
     """Cross-check existing runner outputs; do not treat them as authenticated."""
     errors = []
     folder = Path(path).parent
+    errors.extend(check_command_logs(folder, receipt))
     try:
         inventory = read_receipt(folder / 'inventory.log')
         tests = inventory['tests']
@@ -163,7 +179,7 @@ def main():
     parser.add_argument('commit')
     parser.add_argument('tree')
     parser.add_argument('--verify-artifacts', action='store_true',
-                        help='Require adjacent inventory, JUnit and Python discovery files')
+                        help='Require adjacent command logs, inventory, JUnit and Python discovery files')
     args = parser.parse_args()
     try:
         client, headless = read_receipt(args.client), read_receipt(args.headless)
@@ -181,7 +197,7 @@ def main():
                     issues['pair'] = check_inventory_pair(args.client, args.headless)
             result['artifact_issues'] = issues
             result['artifact_checks_passed'] = not any(issues.values())
-            result['scope'] = ('Receipt and adjacent inventory/JUnit/Python consistency only; '
+            result['scope'] = ('Receipt and adjacent command log presence/inventory/JUnit/Python consistency only; '
                                'inspect command logs, Windows, gameplay and device evidence separately.')
     except (OSError, ValueError, RecursionError) as exc:
         parser.exit(1, f'Invalid receipt input: {exc}\n')

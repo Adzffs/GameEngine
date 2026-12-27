@@ -21,7 +21,7 @@ def receipt(client):
               'required_tests': sorted(names), 'missing_required': [],
               'registered_all' if client else 'registered_headless': count,
               'ctest_reported': count, 'ctest_passed': count, 'ctest_nonpassing': [],
-              'steps': [{'name': name, 'exit_code': 0} for name in sorted(check.STEPS)],
+              'steps': [{'name': name, 'exit_code': 0, 'log': name + '.log'} for name in sorted(check.STEPS)],
               'python_tests': {'discovered': 4, 'run': 4, 'successful': 4, 'all_discovered_passed': True,
                                **dict.fromkeys(check.NONPASSING, 0),
                                'nonpassing_details': {k: [] for k in check.NONPASSING}}}
@@ -96,6 +96,8 @@ class ReviewPairTests(unittest.TestCase):
                 path = folder / 'receipt.json'
                 path.write_text(json.dumps(data), encoding='utf-8')
                 paths.append(path)
+                for step in data['steps']:
+                    (folder / step['log']).touch()
                 names = data['required_tests']
                 core = check.REQUIRED_TESTS | check.STORY_TESTS
                 entries = [{'name': n, 'properties': [{'name': 'LABELS',
@@ -115,6 +117,17 @@ class ReviewPairTests(unittest.TestCase):
                 self.assertEqual(parsed['artifact_checks_passed'], expected)
                 self.assertFalse(parsed['release_approved'])
                 return parsed['artifact_issues']
+            run(True)
+            build_log = paths[1].parent / 'build.log'
+            build_log.unlink()
+            self.assertIn('Missing or nonregular command log: build.log', run(False)['headless'])
+            build_log.touch()
+            original_receipt = paths[1].read_text(encoding='utf-8')
+            changed = json.loads(original_receipt)
+            next(s for s in changed['steps'] if s['name'] == 'build')['log'] = '../build.log'
+            paths[1].write_text(json.dumps(changed), encoding='utf-8')
+            self.assertIn('Unexpected command log reference: build', run(False)['headless'])
+            paths[1].write_text(original_receipt, encoding='utf-8')
             run(True)
             client_inventory = paths[0].parent / 'inventory.log'
             saved = client_inventory.read_text(encoding='utf-8')
@@ -166,6 +179,42 @@ class ReviewPairTests(unittest.TestCase):
             self.assertIn('differs from receipt', run(False)['headless'][0])
             python.write_text('{"run":4,"run":4}', encoding='utf-8')
             self.assertIn('Duplicate receipt field', run(False)['headless'][0])
+
+    def test_command_log_presence_and_reference(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            data = receipt(False)
+            for step in data['steps']:
+                (folder / step['log']).touch()
+            self.assertEqual(check.check_command_logs(folder, data), [])
+            build = folder / 'build.log'
+            build.unlink()
+            self.assertIn('Missing or nonregular command log: build.log',
+                          check.check_command_logs(folder, data))
+            build.mkdir()
+            self.assertIn('Missing or nonregular command log: build.log',
+                          check.check_command_logs(folder, data))
+            build.rmdir()
+            build.touch()
+            step = next(s for s in data['steps'] if s['name'] == 'build')
+            for invalid in (None, '../build.log', 'ctest.log', '/tmp/build.log'):
+                with self.subTest(invalid=invalid):
+                    step['log'] = invalid
+                    self.assertIn('Unexpected command log reference: build',
+                                  check.check_command_logs(folder, data))
+            step['log'] = 'build.log'
+            data['steps'].append({'name': '../foreign', 'log': '../foreign.log'})
+            self.assertIn('Unexpected command log reference: ../foreign',
+                          check.check_command_logs(folder, data))
+            data['steps'].pop()
+            self.assertEqual(check.check_command_logs(folder, data), [])
+            build.unlink()
+            try:
+                build.symlink_to(folder / 'ctest.log')
+            except (OSError, NotImplementedError):
+                return  # Symlink creation may be unavailable on Windows.
+            self.assertIn('Missing or nonregular command log: build.log',
+                          check.check_command_logs(folder, data))
 
     def test_artifacts_require_distinct_directories(self):
         with tempfile.TemporaryDirectory() as temp:
