@@ -1,5 +1,6 @@
 """Synthetic acceptance summaries, not production execution evidence."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -193,6 +194,55 @@ class ReviewPairTests(unittest.TestCase):
             self.assertIn('differs from receipt', run(False)['headless'][0])
             python.write_text('{"run":4,"run":4}', encoding='utf-8')
             self.assertIn('Duplicate receipt field', run(False)['headless'][0])
+
+    def test_structured_evidence_rejects_nonregular_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            data = receipt(False)
+            for step in data['steps']:
+                (folder / step['log']).touch()
+            path = folder / 'receipt.json'
+            path.write_text(json.dumps(data), encoding='utf-8')
+            self.assertEqual(check.read_receipt(path), data)
+            names = data['required_tests']
+            (folder / 'inventory.log').write_text(json.dumps({
+                'tests': [{'name': name} for name in names]}), encoding='utf-8')
+            suite = ET.Element('testsuite')
+            for name in names:
+                ET.SubElement(suite, 'testcase', name=name, status='run')
+            ET.ElementTree(suite).write(folder / 'ctest.junit.xml', encoding='utf-8')
+            (folder / 'python-tests.json').write_text(json.dumps(data['python_tests']), encoding='utf-8')
+            self.assertEqual(check.check_artifacts(path, data, client=False), [])
+            for name in ('receipt.json', 'inventory.log', 'ctest.junit.xml', 'python-tests.json'):
+                with self.subTest(name=name):
+                    entry = folder / name
+                    foreign = folder / ('foreign-' + name)
+                    entry.rename(foreign)
+                    try:
+                        entry.mkdir()
+                        with self.assertRaisesRegex(ValueError, 'Nonregular evidence file'):
+                            check.require_regular_file(entry)
+                        entry.rmdir()
+                        if hasattr(os, 'mkfifo'):
+                            os.mkfifo(entry)
+                            with self.assertRaisesRegex(ValueError, 'Nonregular evidence file'):
+                                check.require_regular_file(entry)
+                            entry.unlink()
+                        try:
+                            entry.symlink_to(foreign)
+                        except (OSError, NotImplementedError):
+                            continue  # Windows may not permit symlink creation.
+                        if name == 'receipt.json':
+                            with self.assertRaisesRegex(ValueError, 'Nonregular evidence file'):
+                                check.read_receipt(entry)
+                        else:
+                            self.assertTrue(any('Nonregular evidence file' in error
+                                                for error in check.check_artifacts(path, data, client=False)))
+                    finally:
+                        if entry.is_symlink():
+                            entry.unlink()
+                        foreign.rename(entry)
+            self.assertEqual(check.check_artifacts(path, data, client=False), [])
 
     def test_command_log_presence_and_reference(self):
         with tempfile.TemporaryDirectory() as temp:

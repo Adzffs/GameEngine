@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import stat
 import xml.etree.ElementTree as ET
 
 from run_headless_review import REQUIRED_TESTS, CLIENT_REQUIRED_TESTS, ctest_evidence
@@ -25,8 +26,15 @@ def unique_object(pairs):
     return obj
 
 
+def require_regular_file(path):
+    path = Path(path)
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise ValueError(f'Nonregular evidence file: {path.name}')
+    return path
+
+
 def read_receipt(path):
-    return json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=unique_object)
+    return json.loads(require_regular_file(path).read_text(encoding='utf-8'), object_pairs_hook=unique_object)
 
 
 def check_receipt(receipt, commit, tree, *, client):
@@ -129,7 +137,7 @@ def check_artifacts(path, receipt, *, client):
         count = receipt['registered_all' if client else 'registered_headless']
         if len(names) != count or not set(receipt['required_tests']) <= names:
             raise ValueError('Inventory does not establish all claimed registrations')
-        evidence = ctest_evidence(folder / 'ctest.junit.xml', names)
+        evidence = ctest_evidence(require_regular_file(folder / 'ctest.junit.xml'), names)
         if any(evidence[key] != receipt[key] for key in evidence):
             raise ValueError('CTest JUnit outcomes differ from receipt')
     except (OSError, ValueError, TypeError, KeyError, RecursionError, ET.ParseError) as exc:
