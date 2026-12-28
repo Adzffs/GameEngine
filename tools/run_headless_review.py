@@ -116,6 +116,14 @@ def ctest_evidence(path, expected):
     nonpassing = sorted(case.attrib['name'] for case in cases
                         if case.get('status') != 'run' or any(
                             case.find(tag) is not None for tag in ('failure', 'error', 'skipped')))
+    # CTest also emits aggregate counts. Never promote an internally
+    # contradictory report to a complete pass. Older/minimal reports may omit
+    # these attributes; the exact testcase inventory remains mandatory.
+    if 'tests' in root.attrib and root.get('tests') != str(len(cases)):
+        raise ValueError('CTest JUnit aggregate test count differs from testcase inventory')
+    if not nonpassing and any(root.get(key, '0') != '0'
+                              for key in ('failures', 'disabled', 'skipped', 'errors')):
+        raise ValueError('CTest JUnit aggregate counts contradict passing testcases')
     return {'ctest_reported': len(cases), 'ctest_nonpassing': nonpassing,
             'ctest_passed': len(cases) - len(nonpassing)}
 

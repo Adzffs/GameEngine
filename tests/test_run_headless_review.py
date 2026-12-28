@@ -459,6 +459,23 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.ctest_evidence(report, {'A'})
 
+    def test_contradictory_junit_aggregates_refused(self):
+        report = self.root / 'report.xml'
+        for attr in ('tests="2"', 'tests="0"', 'tests="oops"', 'failures="1"',
+                     'disabled="1"', 'skipped="1"', 'errors="1"', 'failures="-1"'):
+            with self.subTest(attr=attr):
+                report.write_text(f'<testsuite {attr}><testcase name="A" status="run"/></testsuite>')
+                with self.assertRaisesRegex(ValueError, 'CTest JUnit aggregate'):
+                    runner.ctest_evidence(report, {'A'})
+
+    def test_consistent_or_minimal_junit_aggregates_accepted(self):
+        report = self.root / 'report.xml'
+        for attr in ('', 'tests="1" failures="0" disabled="0" skipped="0"'):
+            with self.subTest(attr=attr):
+                report.write_text(f'<testsuite {attr}><testcase name="A" status="run"/></testsuite>')
+                self.assertEqual(runner.ctest_evidence(report, {'A'}),
+                                 {'ctest_reported': 1, 'ctest_nonpassing': [], 'ctest_passed': 1})
+
     def test_pin_mismatch_and_dirty_checkout_refused(self):
         commit, tree = self.fixture()
         with self.assertRaises(ValueError):
