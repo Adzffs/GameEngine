@@ -6,6 +6,7 @@ import re
 import sys
 
 from warden_shield_batches import check_shield_batches
+from warden_steel_reward import STEEL, check_steel_reward
 
 STAGES = ('tutorial_completed', 'tracks_claimed', 'shield_claimed',
           'fangs_accepted', 'fangs_prepared', 'fangs_killed', 'heart_unlocked',
@@ -40,7 +41,7 @@ def check_log(log, status, route, target_tonics=32, funding='copper'):
     for line in log.splitlines():
         if line.lstrip().startswith(FORBIDDEN):
             raise ValueError(f'{route}: failure or obsolete reload marker')
-        if line.lstrip().startswith((*ORDER, *PREP, TARGET, SUPPLY)):
+        if line.lstrip().startswith((*ORDER, *PREP, TARGET, SUPPLY, STEEL)):
             lines.append(line)
     tagged = any(line.lstrip().startswith(TARGET) for line in lines)
     order = ORDER[:9] + (TARGET,) + ORDER[9:] if tagged else ORDER
@@ -48,6 +49,10 @@ def check_log(log, status, route, target_tonics=32, funding='copper'):
     if has_supply:
         i = order.index('warden_defeated_ticks')
         order = order[:i] + (SUPPLY,) + order[i:]
+    has_steel = any(line.lstrip().startswith(STEEL) for line in lines)
+    if has_steel:
+        i = order.index(CONTACT)
+        order = order[:i] + (STEEL,) + order[i:]
     if len(lines) != len(order) or any(not line.startswith(key + '=')
                                       for key, line in zip(order, lines)):
         raise ValueError(f'{route}: missing, repeated or out-of-order markers')
@@ -103,9 +108,13 @@ def check_log(log, status, route, target_tonics=32, funding='copper'):
             raise ValueError(f'{route}: inconsistent healing consumption')
         supplies = dict(tonics_before=before, meat_before=meat,
                         tonics_after=after, meat_after=meat_after)
-    return dict(stages=stages, metrics=metrics, reward_contact=contact, supplies=supplies,
-                tonic_target=target_tonics, tonic_target_explicit=tagged,
-                shield_batches=shield_batches)
+    record = dict(stages=stages, metrics=metrics, reward_contact=contact, supplies=supplies,
+                  tonic_target=target_tonics, tonic_target_explicit=tagged,
+                  shield_batches=shield_batches)
+    # Preserve the exact historical receipt shape when the marker is absent.
+    if has_steel:
+        record['steel_reward'] = check_steel_reward(values[STEEL], route)
+    return record
 
 
 def check_directory(root, target_tonics=32, funding='copper'):
@@ -123,6 +132,8 @@ def check_directory(root, target_tonics=32, funding='copper'):
         raise ValueError('mixed historical and explicit tonic target records')
     if len({record['supplies'] is None for record in routes.values()}) != 1:
         raise ValueError('mixed supply inventory evidence')
+    if len({'steel_reward' in record for record in routes.values()}) != 1:
+        raise ValueError('mixed steel reward inventory evidence')
     return dict(log_checks_passed=True, routes=routes, tonic_target=target_tonics, funding=funding,
                 native_execution_performed_by_checker=False, human_pacing_measured=False)
 

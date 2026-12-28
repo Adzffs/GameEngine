@@ -85,6 +85,10 @@ def compare(copper_root, shield_root):
         raise ValueError('arms differ in world hash, timeout or tonic target')
     if copper_binary == shield_binary:
         raise ValueError('arms must use distinct instrumented binaries')
+    has_steel = {('steel_reward' in record)
+                 for arm in (copper, shield) for record in arm['routes'].values()}
+    if len(has_steel) != 1:
+        raise ValueError('mixed steel reward inventory evidence across arms')
     routes = {}
     for route in ('Torren', 'Nessa'):
         c, s = copper['routes'][route], shield['routes'][route]
@@ -100,7 +104,7 @@ def compare(copper_root, shield_root):
         if cb['initial_tonics_inferred'] != sb['initial_tonics_inferred']:
             raise ValueError(f'{route}: inferred pre-funding tonics differ')
         # The pinned probe checks Mara's 75 coins or Brann's two steel bars.
-        # Raw stages contain coins only; do not infer the steel reward from them.
+        # Historical stages contain coins only. New steel inventories are checked separately.
         expected_reward = 75 if route == 'Torren' else 0
         for policy, record in (('copper', c), ('shields', s)):
             stages = record['stages']
@@ -128,6 +132,9 @@ def compare(copper_root, shield_root):
                              shields_minus_copper={key: sm[key] - cm[key] for key in cm},
                              funding_budget=dict(copper=cb, shields=sb),
                              shield_batch_evidence=s['shield_batches'])
+        if True in has_steel:
+            routes[route]['steel_reward_evidence'] = dict(copper=c['steel_reward'],
+                                                          shields=s['steel_reward'])
     return dict(log_comparison_passed=True, tonic_target=copper['tonic_target'],
                 world_sha256=world, copper_binary_sha256=copper_binary,
                 shield_binary_sha256=shield_binary, timeout_seconds=timeout, routes=routes,

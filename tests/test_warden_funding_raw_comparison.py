@@ -137,6 +137,51 @@ class RawFundingComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Torren.*Heart coin reward'):
             self.compare()
 
+    def add_steel(self, policy, route, marker):
+        for attempt in (1, 2):
+            path = self.root / policy / f'{route}-{attempt}.log'
+            log = path.read_text(encoding='utf-8')
+            path.write_text(log.replace('continuous_heart_reward_contact=',
+                                        marker + '\ncontinuous_heart_reward_contact='), encoding='utf-8')
+
+    def test_new_steel_reward_evidence_for_both_arms(self):
+        for policy in ('copper', 'shields'):
+            for route in ('Torren', 'Nessa'):
+                end = 5 if route == 'Nessa' else 3
+                self.add_steel(policy, route, 'continuous_heart_steel=before_fight:0 before_claim:3 '
+                               f'after_claim:{end} after_duplicate:{end}')
+            self.refresh_receipt(policy)
+        result = self.compare()
+        for route in ('Torren', 'Nessa'):
+            for arm in ('copper', 'shields'):
+                steel = result['routes'][route]['steel_reward_evidence'][arm]
+                self.assertEqual(steel['fight_steel_delta'], 3)
+                self.assertEqual(steel['heart_reward_steel'], 2 if route == 'Nessa' else 0)
+
+    def test_wrong_steel_reward_in_both_repeats_is_rejected(self):
+        self.add_steel('shields', 'Nessa',
+                       'continuous_heart_steel=before_fight:0 before_claim:3 after_claim:3 after_duplicate:3')
+        with self.assertRaisesRegex(ValueError, 'inconsistent steel reward'):
+            self.refresh_receipt('shields')
+
+    def test_mixed_steel_evidence_is_rejected(self):
+        self.add_steel('copper', 'Nessa',
+                       'continuous_heart_steel=before_fight:0 before_claim:3 after_claim:5 after_duplicate:5')
+        with self.assertRaisesRegex(ValueError, 'mixed steel reward'):
+            self.refresh_receipt('copper')
+        self.add_steel('copper', 'Torren',
+                       'continuous_heart_steel=before_fight:0 before_claim:3 after_claim:3 after_duplicate:3')
+        self.refresh_receipt('copper')
+        with self.assertRaisesRegex(ValueError, 'mixed steel reward'):
+            self.compare()
+
+    def test_duplicate_steel_marker_is_rejected(self):
+        marker = 'continuous_heart_steel=before_fight:0 before_claim:3 after_claim:5 after_duplicate:5'
+        self.add_steel('copper', 'Nessa', marker)
+        self.add_steel('copper', 'Nessa', marker)
+        with self.assertRaisesRegex(ValueError, 'out-of-order markers'):
+            self.refresh_receipt('copper')
+
     def test_single_changed_raw_attempt_is_rejected(self):
         path = self.root / 'copper' / 'Torren-2.log'
         path.write_text(fixture('Torren', 'copper', 0), encoding='utf-8')

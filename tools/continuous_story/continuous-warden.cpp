@@ -138,6 +138,7 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
         << " continuous_warden_tonics_purchased=" << needed << std::endl;
     const int tonicsBeforeFight = Amount(p, ItemType::HEALING_TONIC);
     const int meatBeforeFight = Amount(p, ItemType::COOKED_MEAT);
+    const int steelBeforeFight = Amount(p, ItemType::STEEL_BAR);
     mark("warden_prepared");
     FightWarden(run);
     // Snapshot before the separate quest reward, without spending a tick.
@@ -163,10 +164,16 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
             Amount(p, ItemType::STEEL_BAR) == expectedSteel, "continuous Heart reward mismatch");
     };
     checkReward();
+    const int steelAfterClaim = Amount(p, ItemType::STEEL_BAR);
     Reject(run, QuestCompleteCommand{id, contact, session, QuestId::HEART_OF_THE_ASH});
     checkReward();
+    const int steelAfterDuplicate = Amount(p, ItemType::STEEL_BAR);
     run.Submit(DialogueCloseCommand{id, session});
     State(p, QuestId::FANGS_AT_THE_GATE, QuestState::COMPLETED, 3);
+    std::cerr << "continuous_heart_steel=before_fight:" << steelBeforeFight
+        << " before_claim:" << steel
+        << " after_claim:" << steelAfterClaim
+        << " after_duplicate:" << steelAfterDuplicate << std::endl;
     std::cerr << "continuous_heart_reward_contact=" << (alternate ? "Brann" : "Mara") << std::endl;
     mark("heart_claimed");
     return true;
