@@ -43,7 +43,7 @@ namespace
              "Check your supplies before requesting emergency tools.",
              DialogueNodeKind::TERMINAL, std::nullopt, {}},
             {DialogueNodeId::DEVELOPMENT_GUIDE_FUTURE,
-             "Tracks in the Ash follows Sera's report. After it, Torren offers Shield or Shelter; Sera's Ashfang task comes next.",
+             "After Tracks in the Ash, see Torren for Shield or Shelter, Sera for Fangs at the Gate, then me for Heart of the Ash.",
              DialogueNodeKind::TERMINAL,
              std::nullopt,
              {}}
@@ -93,7 +93,7 @@ namespace
           DialogueNodeKind::CONTINUE,
           DialogueNodeId::SERA_FLINT_FAREWELL, {}},
          {DialogueNodeId::SERA_FLINT_FAREWELL,
-          "After Shield or Shelter, accept Fangs at the Gate here. Defeat Ashfangs until your journal records three, then return to me for food.",
+          "After Shield or Shelter, accept Fangs at the Gate here. Defeat three Ashfangs, claim food here, then ask Mara for Heart of the Ash.",
           DialogueNodeKind::TERMINAL, std::nullopt, {}}}};
 }
 

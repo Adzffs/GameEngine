@@ -50,7 +50,7 @@ int main()
             "Prepare a sword, shield and food. Start with a Mossling; ask me about Tracks in the Ash when you want to follow Sera's report.",
             "Explanation text is exact");
         test.Expect(future->text ==
-            "Tracks in the Ash follows Sera's report. After it, Torren offers Shield or Shelter; Sera's Ashfang task comes next.",
+            "After Tracks in the Ash, see Torren for Shield or Shelter, Sera for Fangs at the Gate, then me for Heart of the Ash.",
             "Terminal text is exact");
         test.Expect(welcome->nextNodeId == DialogueNodeId::DEVELOPMENT_GUIDE_EXPLANATION,
                     "Welcome points to explanation");
@@ -100,6 +100,15 @@ int main()
         test.Expect(!ContentValidator::ValidateDialogueDefinitions({*dialogue, *dialogue}).IsValid(),
                     "Duplicate dialogue IDs are rejected");
     }
+
+    const auto *seraFarewell = DialogueDefinitionDatabase::TryGetNode(
+        DialogueId::SERA_FLINT_INTRO, DialogueNodeId::SERA_FLINT_FAREWELL);
+    test.Expect(seraFarewell != nullptr &&
+                    seraFarewell->kind == DialogueNodeKind::TERMINAL &&
+                    !seraFarewell->nextNodeId.has_value() &&
+                    seraFarewell->text ==
+                        "After Shield or Shelter, accept Fangs at the Gate here. Defeat three Ashfangs, claim food here, then ask Mara for Heart of the Ash.",
+                "Sera explains the Ashfang goal, reward and next quest contact");
 
     std::vector<std::pair<DialogueId, const DialogueDefinition *>> registrations;
     for (DialogueId id : DialogueDefinitionDatabase::GetAllDialogueIds())
