@@ -195,10 +195,7 @@ function auditRiverCrossing(snapshot) {
             ["resource.copper_rock","resource.tin_rock","resource.coal_rock","resource.iron_rock"].includes(p.definition_id)),
         byID("station.crafting_table.001")
     ];
-    function safetyScenario(name, crossingClosure, ordinary) {
-        const closed = new Set([...danger,...crossingClosure]);
-        const spawnSafe = walk(...spawn,closed);
-        const safe = spawnSafe ? distances(spawn,closed) : new Map();
+    function riskyShortestPaths(ordinary, crossingClosure) {
         // BFS insertion order is nondecreasing distance. A tile has a risky
         // shortest path if any legal shortest predecessor already has one, or
         // the edge enters the envelope (including diagonal corner clearance).
@@ -221,6 +218,13 @@ function auditRiverCrossing(snapshot) {
                 }
             }
         }
+        return risky;
+    }
+    function safetyScenario(name, crossingClosure, ordinary) {
+        const closed = new Set([...danger,...crossingClosure]);
+        const spawnSafe = walk(...spawn,closed);
+        const safe = spawnSafe ? distances(spawn,closed) : new Map();
+        const risky = riskyShortestPaths(ordinary, crossingClosure);
         const targets = servicePoints.map(p => {
             const ordinarySteps = cost(ordinary,p), safeSteps = cost(safe,p);
             const shortestRisk = ordinarySteps===null ? "unreachable" :
@@ -240,12 +244,17 @@ function auditRiverCrossing(snapshot) {
         });
         const workshopOrdinary = distancesFrom(approach(furnace), crossingClosure);
         const workshopSafe = distancesFrom(approach(furnace), closed);
+        const workshopRisky = riskyShortestPaths(workshopOrdinary, crossingClosure);
         // The static graph is undirected, so ore-to-furnace and the reverse
         // have the same minimum. Independent minima cannot be summed into
         // actual travel time or prove safe arrival from the player spawn.
         const workshopLegs = workshopTargets.map(p => {
             const ordinarySteps = cost(workshopOrdinary,p), safeSteps = cost(workshopSafe,p);
-            return {id:p.id, ordinarySteps, safeSteps,
+            const shortestRisk = ordinarySteps===null ? "unreachable" :
+                safeSteps!==ordinarySteps ? "none-safe" :
+                approach(p).some(t => workshopOrdinary.get(key(...t))===ordinarySteps &&
+                    workshopRisky.has(key(...t))) ? "mixed" : "all-safe";
+            return {id:p.id, ordinarySteps, safeSteps, shortestRisk,
                 detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps};
         });
         return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets,

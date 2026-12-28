@@ -212,3 +212,28 @@ const closedLegs=scenario(auditRiverCrossing(closedFurnace).safeRoutes,"open").w
 check(closedLegs.every(p=>p.ordinarySteps===null && p.safeSteps===null && p.detourSteps===null),
     "a furnace with no legal approaches cannot produce a local route");
 console.log("Local quarry/workshop routes: 12 checks passed");
+
+// Classify all shortest local approach pairs, not merely the existence of a
+// screened minimum. Synthetic hostile positions are diagnostic, not map edits.
+check(safety.scenarios.every(s => s.workshopLegs.every(p => p.shortestRisk === "all-safe")),
+    "all canonical local workshop minima avoid the conservative envelope");
+check(threatenedLegs.every(p => p.shortestRisk === "none-safe"),
+    "all threatened furnace starts are risky");
+check(closedLegs.every(p => p.shortestRisk === "unreachable"),
+    "blocked furnace approaches are unreachable, not unsafe routes");
+const mixedWorkshop = clone();
+mixedWorkshop.placements.find(p => p.id === "monster.aggressive_development.001").position =
+    {x:80,y:52,surface_id:"ground"};
+const mixedLegs = scenario(auditRiverCrossing(mixedWorkshop).safeRoutes,"open").workshopLegs;
+check(mixedLegs.filter(p => p.id.startsWith("resource.")).every(p =>
+    p.shortestRisk === "mixed" && p.safeSteps === p.ordinarySteps),
+    "equally short safe and risky quarry routes must be distinguished");
+check(mixedLegs.find(p => p.id === "station.crafting_table.001").shortestRisk === "all-safe",
+    "unaffected crafting-table route retains all-safe classification");
+const mixedStarts = clone();
+mixedStarts.placements.find(p => p.id === "monster.aggressive_development.001").position =
+    {x:68,y:43,surface_id:"ground"};
+const mixedStartLegs = scenario(auditRiverCrossing(mixedStarts).safeRoutes,"open").workshopLegs;
+check(mixedStartLegs.every(p => p.shortestRisk === "mixed"),
+    "multi-source propagation must include risky zero-distance furnace approaches");
+console.log("Local workshop shortest-path risk: 6 checks passed");
