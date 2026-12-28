@@ -8,8 +8,26 @@ import sys
 from check_warden_receipt import STAGES, check_directory
 
 
+def read_integer_json(path):
+    """Read the integer-only evidence format without ambiguous JSON members."""
+    def unique_members(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f'{path.name}: duplicate JSON member {key!r}')
+            result[key] = value
+        return result
+
+    def reject_number(value):
+        raise ValueError(f'{path.name}: non-integer JSON number {value}')
+
+    return json.loads(path.read_text(encoding='utf-8'),
+                      object_pairs_hook=unique_members,
+                      parse_float=reject_number, parse_constant=reject_number)
+
+
 def load_arm(root, funding):
-    manifest = json.loads((root / 'inputs.json').read_text(encoding='utf-8'))
+    manifest = read_integer_json(root / 'inputs.json')
     if not isinstance(manifest, dict) or manifest.get('funding') != funding:
         raise ValueError(f'{funding}: invalid manifest funding')
     target = manifest.get('target_tonics')
@@ -27,8 +45,9 @@ def load_arm(root, funding):
             not all(isinstance(h, str) and re.fullmatch(r'[0-9a-f]{64}', h) for h in hashes.values())):
         raise ValueError(f'{funding}: invalid manifest hashes')
     checked = check_directory(root, target, funding)
-    saved = json.loads((root / 'warden-receipt.json').read_text(encoding='utf-8'))
-    if checked != saved:
+    saved = read_integer_json(root / 'warden-receipt.json')
+    # Python equality treats True as 1 and False as 0; JSON does not.
+    if json.dumps(checked, sort_keys=True) != json.dumps(saved, sort_keys=True):
         raise ValueError(f'{funding}: saved receipt differs from rechecked logs')
     if any(not r['tonic_target_explicit'] or r['supplies'] is None for r in checked['routes'].values()):
         raise ValueError(f'{funding}: explicit target and healing evidence required')

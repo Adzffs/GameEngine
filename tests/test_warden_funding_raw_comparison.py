@@ -189,5 +189,48 @@ class RawFundingComparisonTests(unittest.TestCase):
             self.compare()
 
 
+    def test_duplicate_manifest_target_is_rejected(self):
+        path = self.root / 'shields' / 'inputs.json'
+        raw = path.read_text(encoding='utf-8')
+        path.write_text(raw.replace('"target_tonics": 28',
+                                    '"target_tonics": 12, "target_tonics": 28'), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'duplicate JSON member'):
+            self.compare()
+
+    def test_duplicate_nested_receipt_member_is_rejected(self):
+        path = self.root / 'copper' / 'warden-receipt.json'
+        raw = path.read_text(encoding='utf-8')
+        path.write_text(raw.replace('"coins": 5', '"coins": 99, "coins": 5', 1),
+                        encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'duplicate JSON member'):
+            self.compare()
+
+    def test_receipt_boolean_integer_substitution_is_rejected(self):
+        path = self.root / 'copper' / 'warden-receipt.json'
+        raw = path.read_text(encoding='utf-8')
+        for old, new in (('"warden_kills": 1', '"warden_kills": true'),
+                         ('"log_checks_passed": true', '"log_checks_passed": 1')):
+            with self.subTest(new=new):
+                path.write_text(raw.replace(old, new, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'saved receipt differs'):
+                    self.compare()
+
+    def test_noninteger_receipt_numbers_are_rejected(self):
+        path = self.root / 'copper' / 'warden-receipt.json'
+        raw = path.read_text(encoding='utf-8')
+        for number in ('1.0', '1e0', 'NaN', 'Infinity', '-Infinity', '1e999'):
+            with self.subTest(number=number):
+                path.write_text(raw.replace('"warden_kills": 1', '"warden_kills": ' + number, 1),
+                                encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'non-integer JSON number'):
+                    self.compare()
+
+    def test_reformatted_receipt_still_matches(self):
+        path = self.root / 'copper' / 'warden-receipt.json'
+        path.write_text(json.dumps(json.loads(path.read_text(encoding='utf-8')),
+                                   sort_keys=True, indent=4), encoding='utf-8')
+        self.assertTrue(self.compare()['log_comparison_passed'])
+
+
 if __name__ == '__main__':
     unittest.main()
