@@ -451,6 +451,32 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['ctest_nonpassing'], ['AudioFeedbackTests'])
         self.assertEqual(next(x for x in result['steps'] if x['name'] == 'ctest')['exit_code'], 0)
 
+    def test_invalid_inventory_retains_failed_receipt(self):
+        commit, tree = self.fixture()
+        valid = json.dumps({'tests': [{'name': name} for name in sorted(runner.REQUIRED_TESTS)]})
+        original_run = subprocess.run
+        for i, content in enumerate(('null', '[]', '{"tests": null}', '{"tests": {}}',
+                                     '{"tests": [null]}', '{"tests": [{"name": []}]}',
+                                     '{"tests": [{"name": ""}]}', '{"tests": [{"name": 7}]}',
+                                     '{"tests": [{"name": "A"}, {"name": "A"}]}',
+                                     '{"tests": [], ' + valid[1:],
+                                     '{"tests": [{"name": "A", "name": "B"}]}')):
+            with self.subTest(content=content):
+                def run(command, *args, **kwargs):
+                    if '--show-only=json-v1' in command:
+                        kwargs['stdout'].write(content.encode('utf-8'))
+                        return subprocess.CompletedProcess(command, 0)
+                    return original_run(command, *args, **kwargs)
+                output = self.root / f'evidence-{i}'
+                with patch.object(runner.subprocess, 'run', side_effect=run):
+                    result = runner.review(self.source, output, commit, tree, 1)
+                self.assertEqual(result['status'], 'failed')
+                self.assertIn('CTest inventory', result['error'])
+                self.assertEqual(result, json.loads((output / 'receipt.json').read_text()))
+                self.assertEqual((output / 'inventory.log').read_text(), content)
+                self.assertNotIn('ctest', {step['name'] for step in result['steps']})
+                self.assertFalse((output / 'ctest.junit.xml').exists())
+
     def test_incomplete_or_duplicate_junit_refused(self):
         report = self.root / 'report.xml'
         for content in ('<testsuite/>', '<testsuite><testcase name="A" status="run"/>'
