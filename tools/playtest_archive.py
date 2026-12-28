@@ -1,5 +1,6 @@
 """Verify a newly written playtest ZIP against its private staging directory."""
 import re
+import stat
 from zipfile import ZipFile
 
 
@@ -36,6 +37,14 @@ def verify_archive(archive, stage):
         if set(names) != set(expected) or any(entry.is_dir() for entry in entries):
             raise RuntimeError('Package archive inventory differs from stage')
         for entry in entries:
+            # The private Python writer emits DOS (Windows) or Unix metadata.
+            # is_dir() only checks the name; other extractors may honor the
+            # external attributes even when the name and bytes match.
+            if (entry.create_system not in (0, 3)
+                    or entry.external_attr & 0x18  # DOS volume label/directory
+                    or (entry.create_system == 3 and
+                        stat.S_IFMT(entry.external_attr >> 16) not in (0, stat.S_IFREG))):
+                raise RuntimeError(f'Nonregular archive member: {entry.filename}')
             path = expected[entry.filename]
             if entry.file_size != path.stat().st_size:
                 raise RuntimeError(f'Package archive bytes differ: {entry.filename}')

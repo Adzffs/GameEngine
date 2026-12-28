@@ -18,7 +18,7 @@ public:
 
         const int masterySteps =
             (skillLevel - recipe.GetRequiredLevel()) / 10;
-        const int minimumDuration = std::max(1, (baseDuration + 1) / 2);
+        const int minimumDuration = std::max(1, baseDuration / 2 + baseDuration % 2);
         return std::max(minimumDuration, baseDuration - masterySteps);
     }
 };

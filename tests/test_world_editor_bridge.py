@@ -243,6 +243,29 @@ class BridgeTests(unittest.TestCase):
             self.bridge.save(draft)
         self.assertFalse(draft.exists())
 
+    def test_save_rejects_symbolic_link_destination_without_redirecting(self):
+        self.bridge.paint(1, 0, 'D')
+        target = self.source.with_name('unrequested.json')
+        link = self.source.with_name('requested.json')
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"Symbolic links unavailable: {error}")
+        for exists in (False, True):
+            with self.subTest(target_exists=exists):
+                if exists:
+                    target.write_bytes(b'original target')
+                with self.assertRaisesRegex(StudioError, 'symbolic link'):
+                    self.bridge.save(link)
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(target.exists(), exists)
+                if exists:
+                    self.assertEqual(target.read_bytes(), b'original target')
+                self.assertTrue(self.bridge.dirty)
+                self.assertIsNone(self.bridge.last_saved)
+                self.assertEqual(self.bridge.commands, ['paint 1 0 D'])
+                self.assertEqual(json.loads(self.source.read_text()), self.world)
+
     def test_save_supports_spaces_and_stays_read_only(self):
         draft = self.source.with_name('new map draft.json')
         self.assertEqual(self.bridge.save(draft), str(draft))

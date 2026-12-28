@@ -1,5 +1,7 @@
 #include "TestSupport.h"
 
+#include <limits>
+
 #include "../src/Content/ContentValidator.h"
 #include "../src/Inventory/ItemType.h"
 #include "../src/Item/ItemDatabase.h"
@@ -85,6 +87,38 @@ int main()
         RecipeProductionPacing::GetDurationTicks(planks, 99),
         1,
         "Recipes without a governing skill keep their authored production time");
+
+    // Compare the production helper with a widened reference calculation.
+    // Include odd durations and INT_MAX: positive authored durations are valid.
+    for (int duration : {1, 2, 3, 4, 5, 6, 99, 100, 101,
+                         std::numeric_limits<int>::max() - 1,
+                         std::numeric_limits<int>::max()})
+    {
+        for (int requiredLevel : {1, 10, 20, 99})
+        {
+            const RecipeDefinition boundaryRecipe(
+                RecipeType::BRONZE_BAR, "Pacing boundary", StationType::FURNACE,
+                SkillType::SMITHING, requiredLevel, 0, duration,
+                {{ItemType::COPPER_ORE, 1}}, ItemType::BRONZE_BAR, 1);
+            for (int skillLevel = 1; skillLevel <= 99; ++skillLevel)
+            {
+                const long long base = duration;
+                const long long steps = std::max(0, skillLevel - requiredLevel) / 10;
+                const int expected = static_cast<int>(
+                    std::max((base + 1) / 2, base - steps));
+                test.ExpectEqual(
+                    RecipeProductionPacing::GetDurationTicks(boundaryRecipe, skillLevel),
+                    expected, "Mastery pacing agrees with widened reference");
+            }
+        }
+        const RecipeDefinition skilllessBoundary(
+            RecipeType::WOODEN_PLANKS, "Skillless boundary", StationType::CRAFTING_TABLE,
+            SkillType::NONE, 0, 0, duration,
+            {{ItemType::LOG, 1}}, ItemType::WOODEN_PLANKS, 4);
+        test.ExpectEqual(
+            RecipeProductionPacing::GetDurationTicks(skilllessBoundary, 99),
+            duration, "Skillless recipes preserve positive authored durations");
+    }
 
     test.Expect(
         planks.GetRequiredStationType() ==

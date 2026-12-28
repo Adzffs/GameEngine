@@ -6,22 +6,37 @@ import struct
 REPO = Path(__file__).resolve().parents[2]
 
 
+# GIF delays are unsigned 16-bit centiseconds; keep generated C++ integers
+# and preview metadata within the same representable range.
+MAX_DELAY_MS = 65535 * 10
+
+
+def validate_delay(ms):
+    if type(ms) is not int or not 10 <= ms <= MAX_DELAY_MS or ms % 10:
+        raise ValueError('Animation delay must be an integer multiple of 10ms in [10, 655350]')
+
+
+def validate_delays(durations, count):
+    if not isinstance(durations, list) or len(durations) != count:
+        raise ValueError(f'Animation timing requires {count} durations')
+    for ms in durations:
+        validate_delay(ms)
+
+
 def load_timing():
     timing = json.loads((REPO / 'assets/embervale/player-animation.json').read_text(encoding='utf-8'))
-    if any(timing[key] != 8 for key in ['walk_poses', 'melee_poses', 'chopping_poses']):
-        raise ValueError('Current authored atlases require eight poses per action')
-    if timing['mining_poses'] != 6:
-        raise ValueError('Existing mining masters require six poses')
-    for key in ['walk_preview_ms', 'chopping_ms', 'mining_ms']:
-        if len(timing[key]) != (6 if key == 'mining_ms' else 8) or any(ms < 10 or ms % 10 for ms in timing[key]):
-            raise ValueError('Animation timing must contain eight positive 10ms durations')
+    for key, count in [('walk_poses', 8), ('melee_poses', 8), ('chopping_poses', 8), ('mining_poses', 6)]:
+        if type(timing[key]) is not int or timing[key] != count:
+            raise ValueError(f'Current authored atlases require {count} poses for {key}')
+    for key, count in [('walk_preview_ms', 8), ('chopping_ms', 8), ('mining_ms', 6)]:
+        validate_delays(timing[key], count)
     if sum(timing['chopping_ms']) != 1200 or sum(timing['mining_ms']) != 1200:
-        raise ValueError('Chopping must retain its 1200ms cosmetic rhythm')
+        raise ValueError('Chopping and mining must retain their 1200ms cosmetic rhythm')
     if [profile['name'] for profile in timing['profiles']] != ['unarmed', 'sword', 'heavy', 'tool']:
         raise ValueError('Unknown melee timing profile order')
     for profile in timing['profiles']:
-        if len(profile['recovery_ms']) != 5 or any(ms < 10 or ms % 10 for ms in profile['recovery_ms']):
-            raise ValueError('Each weapon requires five positive 10ms recovery durations')
+        validate_delay(profile['windup_ms'])
+        validate_delays(profile['recovery_ms'], 5)
     return timing
 
 
@@ -56,6 +71,8 @@ namespace PlayerAnimationTiming
 
 def retime_gif(path, durations):
     """Edit only GIF Graphic Control Extension delays, in centiseconds."""
+    for ms in durations:
+        validate_delay(ms)
     data = bytearray(path.read_bytes())
     if data[:6] not in (b'GIF89a', b'GIF87a'):
         raise ValueError('Not a GIF')

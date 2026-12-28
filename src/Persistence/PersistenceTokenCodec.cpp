@@ -27,6 +27,24 @@ namespace
         return std::nullopt;
     }
 
+    // Persisted identities must be unambiguous in both directions. Catch
+    // accidental aliases during compilation, before any save can use them.
+    template <typename T, std::size_t N>
+    constexpr bool ValidMappings(const std::array<std::pair<T, std::string_view>, N> &mappings)
+    {
+        for (std::size_t i = 0; i < N; ++i)
+        {
+            const auto &[value, token] = mappings[i];
+            if (token.empty() || token.find_first_of(" \t\r\n\v\f") != std::string_view::npos ||
+                token.find('\0') != std::string_view::npos)
+                return false;
+            for (std::size_t j = 0; j < i; ++j)
+                if (value == mappings[j].first || token == mappings[j].second)
+                    return false;
+        }
+        return true;
+    }
+
     constexpr std::array ITEM_MAPPINGS{
         std::pair{ItemType::NONE, std::string_view{"NONE"}},
         std::pair{ItemType::LOG, std::string_view{"LOG"}},
@@ -68,6 +86,10 @@ namespace
         std::pair{EquipmentSlotType::LEGS, std::string_view{"LEGS"}},
         std::pair{EquipmentSlotType::WEAPON, std::string_view{"WEAPON"}},
         std::pair{EquipmentSlotType::SHIELD, std::string_view{"SHIELD"}}};
+
+    static_assert(ValidMappings(ITEM_MAPPINGS), "Invalid persisted item identities");
+    static_assert(ValidMappings(SKILL_MAPPINGS), "Invalid persisted skill identities");
+    static_assert(ValidMappings(SLOT_MAPPINGS), "Invalid persisted equipment slot identities");
 }
 
 std::optional<std::string_view> PersistenceTokenCodec::TryGetItemToken(ItemType value) { return GetToken(value, ITEM_MAPPINGS); }

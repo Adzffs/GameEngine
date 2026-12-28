@@ -11,7 +11,7 @@ Studio now keeps private recovery copies after accepted edits. These copies are 
 3. Press **Restore selected copy…** and choose a fresh .json filename.
 4. Studio opens the recovered draft. The original stays as it is, and the recovered draft starts with a fresh undo/redo history.
 
-**Recovery…** opens the chooser again. **Keep copies for later** and Escape leave the copies available. **Discard session…** requires an explicit confirmation and discards only that closed session's recovery generations. Another open editor's session is never offered for recovery or discard.
+**Recovery…** opens the chooser again. **Keep copies for later** and Escape leave the copies available. **Discard session…** requires an explicit confirmation and discards only that closed session's recovery generations. Another open editor's session is never offered for recovery or discard. If the selected recovery generation changes after the chooser opens, discard refuses the stale selection and preserves the session. Reopen the recovery list and confirm the current copy before discarding.
 
 If the original is missing, corrupt or blocked by an old save lock, the cached base can still be replayed and exported as a separate draft. If the original changed, Studio shows that conflict and never silently rebases edits onto it. An occupied destination is rejected. Choose a new filename rather than replacing your original.
 
@@ -45,6 +45,8 @@ Recovery stores complete original bytes, their SHA-256, accepted commands, a fin
 | Process stops during journal writing | Ignore the uncommitted temporary file; retain previous complete generations |
 | Three valid generations already exist | Commit the new one before pruning old copies; a crash before pruning can leave a fourth |
 | Live owner | Skip the session using an OS lock, without guessing from age or PID |
+| Linked, special or substituted recovery lock | Refuse unsafe ownership; preserve the names and data for inspection (POSIX descriptor identity rechecked at acquisition) |
+| Recovery file replaced while opening or reading | Refuse the read when available file identity changes; retain both files. Filesystems without usable inode identity receive type and size checks only. |
 | Storage failure | Keep the last complete copies and live edits; show a recovery-status error and allow Save new draft |
 | Storage budget reached | Refuse another checkpoint and show the error; do not delete unrelated or unresolved sessions |
 | Closed resolved session | Reclaim its known terminal metadata when a later session starts |

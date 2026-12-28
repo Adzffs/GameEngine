@@ -53,6 +53,23 @@ These statements are grounded in the [evidence ledger](../01-current-state/EVIDE
 
 Owner roles describe responsibilities; they do not assert that additional team members exist. The project owner can assign or combine them.
 
+### 27 December 2026 — public title and discoverability (RISK-023)
+
+Open; applies to REL-001/003 and future public website, storefront and community identities, not to GAME-006 local development.
+
+- Confirmed independent product: [Embervale on Steam](https://store.steampowered.com/app/2364430/Embervale/), app 2364430, developer/publisher Embervale.TV, released 12 June 2025. It is a fantasy RPG with MMO features; this is not the Adzffs/GameEngine project.
+- The exact public-facing title and overlapping product category create a credible discovery/confusion risk even without a registered mark. A subtitle alone is not assumed to resolve it.
+- This is a preliminary public listing check, not a finding of infringement, trademark registration, ownership or legal availability. The [UK IPO search guidance](https://www.gov.uk/search-for-trademark) and [pre-application guidance](https://www.gov.uk/how-to-register-a-trade-mark/before-you-apply) describe further checks; the register itself and other target territories have not been cleared.
+
+**Disposition:** retain Embervale as the internal working name and retain all world, map, quest, asset, code, save and repository identifiers. Continue the selected River Crossing acceptance pin unchanged. Before committing to a public product title, domain, storefront art, public community name or trademark application:
+
+1. Record exact and similar title searches in the UK IPO register and relevant intended markets, including relevant game/software/entertainment goods and services; record search terms, results, dates and limitations.
+2. Check storefronts, ordinary web search, potential domains and community handle collisions for shortlisted names; do not purchase or reserve anything.
+3. Present the project owner with keep/qualify/rename options and migration cost; seek qualified advice if rights remain uncertain. No public branding decision or spending without explicit owner approval.
+4. Record the approved public name separately from durable internal IDs and save compatibility. Update release metadata and website/community plans only after that decision.
+
+Review: 27 December 22:00 UTC, master `756d207`, PR #74 head `0a9eed3`, both roadmap/backlog versions, open issue #52/#53, 29 open PRs and all 28 other changed-file inventories. #51 remains proposed lore; #50 already changes this register as an ancestor, no independent sibling edit identified. Native checkout failed DNS again. This is a documentation-only risk entry; no tests, release gates, trademark searches, registrations, public announcements, payments or canon changes are claimed. QA-002 remains in progress; REL-001/002/003 and GAME-006 remain planned.
+
 ## 3. Open questions by decision point
 
 ### Before extending the current starter contract

@@ -3,6 +3,7 @@
 #include "../src/Scheduling/TickScheduler.h"
 
 #include <cstdint>
+#include <limits>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -99,6 +100,44 @@ int main()
     test.Expect(ordered, "Large batch preserves deterministic ordering");
     test.ExpectEqual(scheduler.GetScheduledCount(), std::size_t{0},
                      "No permanent fired-event history remains");
+
+    // Exercise the index and bucket together: remove the middle of one
+    // due-tick bucket, inspect the surviving payloads, and drain in order.
+    TickScheduler indexed;
+    const auto left = indexed.Schedule(7, 11, Respawn(101));
+    const auto middle = indexed.Schedule(7, 12, Respawn(102));
+    const auto right = indexed.Schedule(7, 13, Respawn(103));
+    const auto future = indexed.Schedule(std::numeric_limits<int>::max(), 14, Respawn(104));
+    const TickScheduler &view = indexed;
+    const auto snapshot = view.GetScheduledEvent(middle);
+    test.Expect(snapshot && snapshot->eventID == middle && snapshot->dueTick == 7 &&
+                    snapshot->ownerEntityID == 12 &&
+                    std::get<MonsterRespawnScheduledEvent>(snapshot->data).monsterEntityID == 102,
+                "Lookup returns the complete scheduled event");
+    test.Expect(indexed.Cancel(middle), "Cancel middle of a shared bucket");
+    test.Expect(!view.GetScheduledEvent(middle) && !view.IsScheduled(middle),
+                "Cancelled ID is absent from both query APIs");
+    test.Expect(snapshot && snapshot->eventID == middle,
+                "Previously returned event is an independent snapshot");
+    test.Expect(view.GetScheduledEvent(left).has_value() && view.GetScheduledEvent(right).has_value(),
+                "Sibling events survive cancellation");
+    test.ExpectEqual(view.GetScheduledCount(), std::size_t{3}, "Only the selected event is removed");
+    const auto replacement = indexed.Schedule(7, 15, Respawn(105));
+    test.Expect(replacement > future, "Cancelled IDs are not reused");
+    const auto siblings = indexed.PopDueEvents(7);
+    test.Expect(siblings.size() == 3 && siblings[0].eventID == left &&
+                    siblings[1].eventID == right && siblings[2].eventID == replacement,
+                "Survivors and new event retain insertion order");
+    test.Expect(!view.GetScheduledEvent(left) && !view.GetScheduledEvent(right) &&
+                    !view.GetScheduledEvent(replacement), "Drained events disappear from lookup");
+    test.ExpectEqual(view.GetScheduledCount(), std::size_t{1}, "Future event remains pending");
+    test.Expect(indexed.PopDueEvents(std::numeric_limits<int>::max() - 1).empty(),
+                "Maximum due tick is not fired early");
+    const auto finalBatch = indexed.PopDueEvents(std::numeric_limits<int>::max());
+    test.Expect(finalBatch.size() == 1 && finalBatch[0].eventID == future,
+                "Maximum due tick fires exactly once");
+    test.Expect(!view.GetScheduledEvent(future) && !view.IsScheduled(future) &&
+                    view.GetScheduledCount() == 0, "Final drain clears the index");
 
     return test.Finish();
 }

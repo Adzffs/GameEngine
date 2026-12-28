@@ -276,5 +276,37 @@ int main()
             "Tick performance stats update does not own or modify world tick state");
     }
 
+    {
+        Clock clock(origin + milliseconds(137));
+        const auto deadline = clock.GetNextTickDeadline();
+        const auto interval = clock.GetTickInterval();
+        const auto unit = Clock::Duration{1};
+        test.Expect(interval == milliseconds(600), "Tick interval stays at 600 ms");
+        test.Expect(deadline == origin + milliseconds(737), "Nonzero origin sets first deadline");
+        test.ExpectEqual(clock.GetDueTickCount(deadline - unit, 3), 0, "No tick one clock unit before deadline");
+        test.ExpectEqual(clock.GetDueTickCount(deadline, 3), 1, "Exactly one tick at deadline");
+        test.ExpectEqual(clock.GetDueTickCount(deadline + interval - unit, 3), 1, "No early second tick");
+        test.ExpectEqual(clock.GetDueTickCount(deadline + interval, 3), 2, "Second tick becomes due on boundary");
+        test.Expect(clock.GetBacklogDuration(deadline - unit) == Clock::Duration::zero(), "Early backlog clamps to zero");
+        test.Expect(clock.GetBacklogDuration(deadline) == Clock::Duration::zero(), "Exact deadline has zero backlog");
+        test.Expect(clock.GetBacklogDuration(deadline + unit) == unit, "Backlog retains clock precision");
+        const auto delayed = deadline + interval * 4;
+        test.ExpectEqual(clock.GetDueTickCount(delayed, 3), 3, "Backlog obeys catch-up cap");
+        clock.AdvanceTickDeadline();
+        test.Expect(clock.GetBacklogDuration(delayed) == interval * 3, "Advancing subtracts exactly one interval from backlog");
+        clock.Resynchronise(delayed);
+        test.ExpectEqual(clock.GetDueTickCount(delayed, 3), 0, "Resynchronisation discards pending deadlines");
+        test.Expect(clock.GetNextTickDeadline() == delayed + interval, "Resynchronisation schedules one full interval ahead");
+    }
+
+    {
+        TickPerformanceStats stats;
+        RecordTickDuration(stats, microseconds(600001), milliseconds(600));
+        test.Expect(!RecordTickDuration(stats, microseconds(-1), milliseconds(600)), "Negative sample does not count as overrun");
+        test.ExpectEqual(stats.lastDuration.count(), 0LL, "Negative sample clamps last duration to zero");
+        test.ExpectEqual(stats.maximumDuration.count(), 600001LL, "Negative sample preserves peak duration");
+        test.ExpectEqual(stats.overrunCount, std::uint64_t{1}, "Negative sample preserves overrun count");
+    }
+
     return test.Finish();
 }
