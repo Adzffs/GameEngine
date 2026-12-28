@@ -599,12 +599,16 @@ class DraftPlaytest:
         if not game.is_file():
             raise StudioError("Build the SDL game or select its executable with --game")
         target = bridge.last_saved or bridge.source
-        if target.is_symlink():
+        if target.is_symlink() or not target.is_file():
             raise StudioError("Select a regular saved world draft")
         try:
             if target.stat().st_size > 2 * 1024 * 1024:
                 raise StudioError("Saved draft exceeds the 2 MiB input limit")
-            content = target.read_bytes()
+            # Bound the actual read too: a file can grow after its size check.
+            with target.open("rb") as stream:
+                content = stream.read(2 * 1024 * 1024 + 1)
+            if len(content) > 2 * 1024 * 1024:
+                raise StudioError("Saved draft exceeds the 2 MiB input limit")
             verify_saved_world_parity(bridge.current_snapshot, content, bridge.placements, bridge.terrain)
             directory = tempfile.TemporaryDirectory(prefix="embervale-playtest-")
             try:
