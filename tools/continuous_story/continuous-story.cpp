@@ -2,6 +2,22 @@
 #include "pinned-story.cpp"
 #undef main
 
+#ifdef EMBERVALE_NESSA_CAPACITY_PROBE
+#include <algorithm>
+constexpr int CapacityFundingBatch(int remaining, int empty, int held)
+{
+    if (remaining <= 0 || remaining > 30 || empty < 0 || held < 0 ||
+        empty > 28 || held > 28 || empty + held > 28)
+        return 0;
+    return std::min(remaining, empty + held);
+}
+static_assert(CapacityFundingBatch(30, 11, 2) == 13);
+static_assert(CapacityFundingBatch(4, 13, 0) == 4);
+static_assert(CapacityFundingBatch(30, 0, 2) == 2);
+static_assert(CapacityFundingBatch(30, 0, 0) == 0);
+static_assert(CapacityFundingBatch(30, 28, 1) == 0);
+#endif
+
 bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
 {
     auto &world = run.world;
@@ -41,7 +57,12 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
         Need(Amount(p, reward) == prior + quantity, "earned reward delta mismatch");
         close(s);
     };
+#ifdef EMBERVALE_NESSA_CAPACITY_PROBE
+    Need(alternate, "capacity probe requires Nessa route");
+    std::cerr << "continuous_route=NessaCapacity" << std::endl;
+#else
     std::cerr << "continuous_route=" << (alternate ? "Nessa" : "Torren") << std::endl;
+#endif
     mark("tutorial_completed");
     Need(p.GetQuestJournal().TryGet(QuestId::GATHERING_BASICS)->state == QuestState::COMPLETED &&
         p.GetQuestJournal().TryGet(QuestId::MINING_BASICS)->state == QuestState::COMPLETED &&
@@ -78,6 +99,39 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
 
     run.Equip(ItemType::WOODEN_SHIELD);
     const int tonics = 4, budget = tonics * 20;
+#ifdef EMBERVALE_NESSA_CAPACITY_PROBE
+    Need(Amount(p, ItemType::COINS) == 35 && Amount(p, ItemType::COOKED_MEAT) == 3,
+         "capacity probe requires original earned purse and meat");
+    run.Equip(ItemType::BRONZE_PICKAXE);
+    int sold = 0;
+    for (int batch = 0; sold < 30; ++batch)
+    {
+        Need(batch < 30, "capacity probe funding exceeded bound");
+        const auto &slots = p.GetInventory().GetSlots();
+        const int empty = std::count_if(slots.begin(), slots.end(), [](const auto &q){return q.IsEmpty();});
+        const int held = Amount(p, ItemType::COPPER_ORE);
+        const int amount = CapacityFundingBatch(30 - sold, empty, held);
+        Need(amount > 0, "no earned bag capacity for funding");
+        const int start = run.ticks;
+        run.Gather(ResourceType::COPPER_ROCK, ItemType::COPPER_ORE, amount);
+        const int gathered = run.ticks;
+        auto s = run.OpenShop(mara);
+        const int opened = run.ticks;
+        const int pre = Amount(p, ItemType::COINS);
+        const int ore = Amount(p, ItemType::COPPER_ORE);
+        run.Submit(ShopSellCommand{id, s, ItemType::COPPER_ORE, amount});
+        Need(Amount(p, ItemType::COINS) == pre + 2 * amount &&
+             Amount(p, ItemType::COPPER_ORE) == ore - amount, "capacity probe sale delta changed");
+        run.Submit(ShopCloseCommand{id, s});
+        sold += amount;
+        std::cerr << "capacity_batch=" << amount << " empty=" << empty << " held=" << held
+                  << " sold_total=" << sold << " gather_ticks=" << gathered - start
+                  << " approach_ticks=" << opened - gathered << " sale_close_ticks=" << run.ticks - opened
+                  << std::endl;
+    }
+    Need(sold == 30 && Amount(p, ItemType::COINS) == 95 &&
+         Amount(p, ItemType::COOKED_MEAT) == 3, "capacity probe changed matched budget");
+#else
     if (Amount(p, ItemType::COINS) < budget)
     {
         run.Equip(ItemType::BRONZE_PICKAXE);
@@ -92,6 +146,7 @@ bool ContinueEarnedStory(AuthoritativeReplay &run, bool alternate)
             run.Submit(ShopCloseCommand{id, s});
         }
     }
+#endif
     const auto shop = run.OpenShop(mara);
     const int preCoins = Amount(p, ItemType::COINS);
     const int preTonics = Amount(p, ItemType::HEALING_TONIC);
