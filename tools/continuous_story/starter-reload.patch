@@ -1,0 +1,117 @@
+--- a/src/Tools/StarterJourneyReplay.cpp
++++ b/src/Tools/StarterJourneyReplay.cpp
+@@ -237,6 +237,10 @@
+     }
+ }
+ 
++#include <cstdlib>
++#include <iostream>
++bool ContinueEarnedStory(AuthoritativeReplay &, bool);
++
+ StarterJourneyReplayResult RunStarterJourneyContinuation(World &world, Player &player,
+     const StarterWorldExport::Snapshot &snapshot, int preparedTicks, bool shortRoute)
+ {
+@@ -268,7 +272,7 @@
+             "short route must enter combat with sword only and unpaid partial quests");
+     }
+     checkpoint("prepared", replay);
+-    RoundTrip(replay, "prepared", snapshot, saves, saveChecks);
++    if (!shortRoute) RoundTrip(replay, "prepared", snapshot, saves, saveChecks);
+     int foodUsed = 0, healthRestored = 0;
+     bool healedCombatInjury = false;
+     std::string foodStage = "equipment_health";
+@@ -357,7 +361,7 @@
+     const int firstFightFoodUsed = foodUsed - foodBeforeFirstFight;
+     const int firstFightTicks = firstKillTick - firstAttackCommandStartTick;
+     checkpoint("defeat_mossling", replay);
+-    RoundTrip(replay, "awaiting-bank", snapshot, saves, saveChecks);
++    if (!shortRoute) RoundTrip(replay, "awaiting-bank", snapshot, saves, saveChecks);
+     std::vector<ItemAmount> loot;
+     for (const auto item : ItemDatabase::GetAllItemTypes())
+     {
+@@ -421,8 +425,8 @@
+     {
+         // Keep the uninterrupted route as the pacing baseline. Independently
+         // finish from the saved bank checkpoint using a newly loaded World.
+-        auto awaitingMara = RoundTrip(replay, "awaiting-mara", snapshot, saves, saveChecks);
+-        const int resumeStartTick = replay.ticks + 1; // RoundTrip exercised one restored idle tick.
++
++
+         const auto finishShort = [&](AuthoritativeReplay &session, bool primary)
+         {
+             auto &actor = session.player;
+@@ -475,58 +479,22 @@
+             return expectedCoins;
+         };
+         Require(waitedForPostCombatBank, "short route advanced before banking loot");
+-        const int expectedCoins = finishShort(replay, true);
+-        const int tutorialReturnTick = replay.ticks;
+-        RoundTrip(replay, "post-combat", snapshot, saves, saveChecks);
+-
+-        auto &loadedPlayer = Actor(*awaitingMara.world, awaitingMara.actorID);
+-        AuthoritativeReplay resumed{*awaitingMara.world, loadedPlayer, resumeStartTick};
+-        Require(loadedPlayer.GetTutorialState().GetStep() == TutorialStep::RETURN_AND_CHOOSE,
+-            "restored short route lost the bank checkpoint");
+-        const int resumedCoins = finishShort(resumed, false);
+-        Require(resumedCoins == expectedCoins &&
+-            Owned(world, player) == Owned(*awaitingMara.world, loadedPlayer) &&
+-            loadedPlayer.GetInventory().GetItemAmount(ItemType::COINS) == player.GetInventory().GetItemAmount(ItemType::COINS),
+-            "restored short route changed earned rewards or owned quantities");
+-        for (const auto &item : loot)
+-            Require(loadedPlayer.GetBank().GetItemAmount(item.itemType) == player.GetBank().GetItemAmount(item.itemType),
+-                "restored short route lost banked combat loot");
+-        std::vector<SaveCheck> resumedChecks;
+-        RoundTrip(resumed, "resumed-post-combat", snapshot, saves, resumedChecks);
+-        const bool passed = true;
+-        std::ostringstream out;
+-        out << "{\n  \"all_checks_passed\": true,\n  \"authoritative_commands_only\": true,"
+-            << "\n  \"injected_damage_stats_items_or_xp\": false,"
+-            << "\n  \"human_pacing_measured\": false,\n  \"visible_playthrough_performed\": false,"
+-            << "\n  \"gathering_progress_before_combat\": " << gatheringBefore
+-            << ",\n  \"mining_progress_before_combat\": " << miningBefore
+-            << ",\n  \"first_combat_target\": \"owner_scoped_practice_mossling\","
+-            << "\n  \"first_combat_damage_dealt\": " << damageDealt
+-            << ",\n  \"first_combat_damage_taken\": " << damageTaken
+-            << ",\n  \"first_combat_minimum_health\": " << minimumHealth
+-            << ",\n  \"first_combat_attack_xp\": " << attackXPGained
+-            << ",\n  \"first_combat_defence_xp\": " << defenceXPGained
+-            << ",\n  \"first_kill_tick\": " << firstKillTick
+-            << ",\n  \"first_attack_command_start_tick\": " << firstAttackCommandStartTick
+-            << ",\n  \"first_combat_ticks\": " << firstFightTicks
+-            << ",\n  \"first_combat_food_consumed\": " << firstFightFoodUsed
+-            << ",\n  \"tutorial_return_tick\": " << tutorialReturnTick
+-            << ",\n  \"food_consumed\": " << foodUsed
+-            << ",\n  \"loot_quantity_banked\": " << lootQuantity
+-            << ",\n  \"quest_coins_earned_after_combat\": " << expectedCoins
+-            << ",\n  \"both_basic_quests_completed\": true,"
+-            << "\n  \"waited_for_post_combat_bank\": true,\n  \"waited_for_return_to_mara\": true,"
+-            << "\n  \"save_round_trip_count\": " << saveChecks.size()
+-            << ",\n  \"resumed_after_bank\": true,"
+-            << "\n  \"resumed_world_and_rng_restart\": true,"
+-            << "\n  \"resumed_owned_items_equal\": true,"
+-            << "\n  \"resumed_start_tick\": " << resumeStartTick
+-            << ",\n  \"resumed_tutorial_return_tick\": " << resumed.ticks
+-            << ",\n  \"resumed_quest_coins_earned_after_combat\": " << resumedCoins
+-            << ",\n  \"resumed_save_round_trip_count\": " << resumedChecks.size()
+-            << ",\n  \"death_recovery_exercised\": false,"
+-            << "\n  \"total_simulation_ticks\": " << replay.ticks << "\n}\n";
+-        return {out.str(), passed};
++        finishShort(replay, true);
++        Require(ContinueEarnedStory(replay, std::getenv("EMBERVALE_NESSA") != nullptr),
++            "continuous story did not complete");
++        const int timedEndpoint = replay.ticks;
++        auto check = RoundTrip(replay, "after-heart-accepted", snapshot, saves, saveChecks);
++        auto &loaded = Actor(*check.world, check.actorID);
++        Require(replay.ticks == timedEndpoint && loaded.IsAlive() &&
++            loaded.GetTutorialState().IsCompleted() && !loaded.GetTutorialState().IsSkipped() &&
++            loaded.GetCurrentHealth() == replay.player.GetCurrentHealth() &&
++            loaded.GetEquipment().IsEquipped(ItemType::BRONZE_SWORD) &&
++            loaded.GetEquipment().IsEquipped(ItemType::WOODEN_SHIELD) &&
++            questProgress(loaded, QuestId::FANGS_AT_THE_GATE, QuestState::COMPLETED) == 3 &&
++            questProgress(loaded, QuestId::HEART_OF_THE_ASH, QuestState::ACTIVE) == 0,
++            "post-clock reload changed tutorial, gear or story progress");
++        std::cerr << "post_clock_reload_pass=1\n";
++        return {"{}", true};
+     }
+     RoundTrip(replay, "awaiting-mara", snapshot, saves, saveChecks);
+     const bool waitedForReturn =

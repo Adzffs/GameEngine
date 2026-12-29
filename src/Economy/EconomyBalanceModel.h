@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <map>
 #include <optional>
 
@@ -140,25 +142,32 @@ public:
         return static_cast<double>(food->healAmount) / *entry->buyPrice;
     }
 
+    // Direct buy/craft/sell margin. nullopt also denotes invalid inputs or
+    // a result outside the representable int range, not a break-even trade.
     static std::optional<int> GetCraftingMargin(
         const RecipeDefinition &recipe,
         const ShopDefinition &shop)
     {
-        int ingredientCost = 0;
+        const ShopEntryDefinition *output = FindEntry(shop, recipe.GetOutputItem());
+        if (output == nullptr || !output->sellPrice || *output->sellPrice <= 0 ||
+            recipe.GetOutputAmount() <= 0 || recipe.GetIngredients().empty())
+            return std::nullopt;
+
+        // Subtract positive costs from widened revenue. Once below INT_MIN,
+        // no remaining ingredient can bring the margin back into int range.
+        std::int64_t margin = static_cast<std::int64_t>(*output->sellPrice) *
+            recipe.GetOutputAmount();
         for (const RecipeIngredient &ingredient : recipe.GetIngredients())
         {
-            const ShopEntryDefinition *entry =
-                FindEntry(shop, ingredient.itemType);
-            if (entry == nullptr || !entry->buyPrice.has_value())
+            const ShopEntryDefinition *entry = FindEntry(shop, ingredient.itemType);
+            if (entry == nullptr || !entry->buyPrice || *entry->buyPrice <= 0 ||
+                ingredient.amount <= 0)
                 return std::nullopt;
-            ingredientCost += *entry->buyPrice * ingredient.amount;
+            margin -= static_cast<std::int64_t>(*entry->buyPrice) * ingredient.amount;
+            if (margin < std::numeric_limits<int>::min()) return std::nullopt;
         }
-
-        const ShopEntryDefinition *output =
-            FindEntry(shop, recipe.GetOutputItem());
-        if (output == nullptr || !output->sellPrice.has_value())
-            return std::nullopt;
-        return *output->sellPrice * recipe.GetOutputAmount() - ingredientCost;
+        if (margin > std::numeric_limits<int>::max()) return std::nullopt;
+        return static_cast<int>(margin);
     }
 
 private:

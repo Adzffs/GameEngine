@@ -8,6 +8,10 @@ Each report describes a particular build or experiment. Follow its source pin fo
 
 | Record | What to look for |
 |---|---|
+| [River Crossing acceptance handoff](RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md) | Exact consolidated pin and serial Linux reproduction |
+| [River Crossing consolidated review](RIVER_CROSSING_CONSOLIDATED_2026-12-21.md) | Combined review inputs and remaining checks |
+| [River Crossing integration review](RIVER_CROSSING_INTEGRATION_REVIEW_2026-12-20.md) | Review branches and integration boundaries |
+| [River Crossing reconciled evidence](RIVER_CROSSING_RECONCILED_EVIDENCE_2026-12-20.md) | Exact results and pending acceptance gates |
 | [Character launcher and starter journey](./RIVER_CROSSING_LAUNCHER_2026-12-11.md) | Slot selection, recovery, Mara’s quest counters, tool protection, reward capacity and pending Windows checks |
 | [Player save safety and integration review](./PLAYER_SAVE_SAFETY_2026-12-11.md) | Single-session ownership, interruption tests, Windows recovery launcher and the archive of the earlier art draft |
 | [Documentation audit](DOCUMENTATION_REVIEW_2026-12-10.md) | Corrections, consolidation, checks and work still missing |

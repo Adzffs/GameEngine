@@ -19,8 +19,11 @@ std::vector<PathStep> Pathfinder::FindPath(
 
     std::vector<PathStep> path;
 
-    if (startX == destinationX &&
-        startY == destinationY)
+    // Reject invalid coordinates before subtraction or neighbour expansion.
+    // In-bounds blocked destinations still use the nearest reachable fallback.
+    if (!map.IsInBounds(startX, startY) ||
+        !map.IsInBounds(destinationX, destinationY) ||
+        (startX == destinationX && startY == destinationY))
     {
         return path;
     }

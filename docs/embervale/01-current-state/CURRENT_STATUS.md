@@ -1,14 +1,56 @@
 # Current project status
 
-**11 December 2026** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)
+**24 December 2026 — consolidated review navigation** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)
 
 Embervale is a playable local C++20 and SDL3 RPG with a map editor. River Crossing is the starter candidate. A complete uncoached visit, hardware review and wider release still need evidence.
 
 | Snapshot reviewed | What it means |
 |---|---|
-| [Character branch · 64e0319](https://github.com/Adzffs/GameEngine/commit/64e03194397671b1d7b6b78d057caa3042d9b631) | `feature/character-workshop` adds [character selection and starter fixes](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md) to the fitted character, F4 appearance profiles and [save protection](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md). Final build verification is pending. |
-| [Default branch · 756d207](https://github.com/Adzffs/GameEngine/commit/756d207d2715360289841c0b59c1b92e35f62670) | The [source candidate](https://github.com/Adzffs/GameEngine/compare/756d207d2715360289841c0b59c1b92e35f62670...64e03194397671b1d7b6b78d057caa3042d9b631) is 15 commits ahead of this snapshot. [Pull request 50](https://github.com/Adzffs/GameEngine/pull/50) tracks integration. |
-| Windows packages | The [save safety ZIP](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) predates the unified menu. Its checksum applies only to that build. |
+| [Default branch · 756d207](https://github.com/Adzffs/GameEngine/commit/756d207d2715360289841c0b59c1b92e35f62670) | Unchanged master, separate from the consolidated review. |
+| [Earlier character candidate · aad4cfa](https://github.com/Adzffs/GameEngine/commit/aad4cfaa9417199308292e3c44545c8e47769544) | [PR #50](https://github.com/Adzffs/GameEngine/pull/50) remains open; unified launcher and save protections originated here. |
+| [Last full passing Linux pin · 64780c1](https://github.com/Adzffs/GameEngine/commit/64780c14a442e08aa33d1a8cc96eec7b65eb8da9) | [21 December receipt](https://github.com/Adzffs/GameEngine/pull/74#issuecomment-7916836162): 142/142 CTest, 181/181 Python, documentation passed (163 pages, 2,502 links, 102 backlog tasks). Dummy SDL; not Windows or human acceptance. |
+| [Inspected consolidated source · eaf8278](https://github.com/Adzffs/GameEngine/commit/eaf8278fe87859b3dde052d4e603b97b72465d3c) | [PR #74](https://github.com/Adzffs/GameEngine/pull/74) is the primary review lane. Acceptance, audio authoring, Studio recovery and story replay tooling changed after the passing pin. Fresh native acceptance is still required; use the live PR head/tree and [receipt checklist](../06-development/RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md#evidence-checklist), not this dated inspection. |
+| Windows packages | The [historical save safety ZIP](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) predates the unified menu. No consolidated Windows archive verified. |
+
+### Selected native acceptance input — 27 December, 20:00 UTC
+
+**Freeze the following source for the next complete acceptance attempt.** This is an operational review selection, not a release or a passing build. It avoids restarting verification whenever a new documentation or focused-test commit appears.
+
+| Identity | Value |
+|---|---|
+| Reviewed commit | [`9177987f3c1e1be57c919de4561ef8d38aa1c5c8`](https://github.com/Adzffs/GameEngine/commit/9177987f3c1e1be57c919de4561ef8d38aa1c5c8) |
+| Git tree | `73551994909e442d1f81ab9ae9bec0bab2d4f509` |
+| Historical full passing Linux source | `64780c14a442e08aa33d1a8cc96eec7b65eb8da9` |
+| Delta from historical pass | [39 commits, 39 changed paths](https://github.com/Adzffs/GameEngine/compare/64780c14a442e08aa33d1a8cc96eec7b65eb8da9...9177987f3c1e1be57c919de4561ef8d38aa1c5c8) |
+
+The historical 142 CTest / 181 Python pass does not cover the later production pathfinding, persistence token decoding, recipe pacing or crafting-margin changes, nor the expanded regression, packaging, art/audio, editor and acceptance tooling. Focused evidence remains in the [ledger](EVIDENCE_LEDGER.md). The current documentation commit is deliberately outside the selected acceptance pin: any later candidate must retain its own evidence and be independently checked before release.
+
+After fetching the selected commit into a **separate clean detached checkout**, set `SDL_DIR` to the installed SDL3 (3.4+) CMake configuration directory and `CLIENT_EVIDENCE` / `HEADLESS_EVIDENCE` to distinct nonexistent directories outside that checkout. In Bash, from that checkout, use:
+
+```sh
+PIN=9177987f3c1e1be57c919de4561ef8d38aa1c5c8
+TREE=73551994909e442d1f81ab9ae9bec0bab2d4f509
+test "$(git rev-parse HEAD)" = "$PIN" && test "$(git rev-parse 'HEAD^{tree}')" = "$TREE" || exit 1
+required=(--require-test DialogueDefinitionTests --require-test QuestWorldIntegrationTests --require-test QuestDialogueIntegrationTests)
+python -B tools/run_headless_review.py . "$CLIENT_EVIDENCE" "$PIN" "$TREE" --jobs 8 --test-jobs 1 --sdl-dir "$SDL_DIR" "${required[@]}"
+python -B tools/run_headless_review.py . "$HEADLESS_EVIDENCE" "$PIN" "$TREE" --jobs 8 --test-jobs 1 "${required[@]}"
+python -B tools/check_review_pair.py "$CLIENT_EVIDENCE/receipt.json" "$HEADLESS_EVIDENCE/receipt.json" "$PIN" "$TREE" --verify-artifacts
+```
+
+Keep both original output directories even on failure; use new directories for any retries. Verify the individual exits, original command logs and paired artifact results using the [handoff checklist](../06-development/RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md#evidence-checklist). The pair checker checks consistency, not authenticity or release approval. A successful Linux pair still leaves Windows packaging/recovery, both earned Warden journeys, hardware and uncoached play open. If the selected pin fails, preserve the evidence and review only a targeted fix before choosing another pin. Do not substitute a newer branch tip without recording the delta.
+
+Review evidence: master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap/backlog versions, 29 open PRs, two open issues (#52/#53), all 28 other PR changed-path inventories and Burger's #51 proposal inspected. #50 already contains the earlier status document; no other sibling changes this path. #74 reported draft and mergeable at inspection (not a test result). Git commit and tree identities came from the GitHub Git data API; native `git ls-remote` failed DNS. Runner/checker argument names checked against the selected source. Commands above are not executed acceptance evidence; no runtime, CI, canonical lore, deployment or gate changes. QA-002 remains in progress; REL-002 and GAME-006 remain planned.
+
+### Readiness and coordination
+
+| Gate | Disposition |
+|---|---|
+| QA-002 / REL-002, order 1 | Open. [Exact-pin native acceptance](../06-development/RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md), then clean Windows extraction, both launchers, slot ownership and recovery using isolated saves. |
+| GAME-004/005/007, order 2 | Open. [Content validation #81](https://github.com/Adzffs/GameEngine/pull/81) needs native checks; [shield funding #80](https://github.com/Adzffs/GameEngine/pull/80) is an experiment stacked on #79, not production balancing. |
+| GAME-002 / ART-002/004 / QA-005, orders 3–4 | Open. [Landmark draft #82](https://github.com/Adzffs/GameEngine/pull/82) needs runtime import, matched screenshots and human/device acceptance. Canonical map remains selected. |
+| Expansion, website and public release | [Burger's proposal #51](https://github.com/Adzffs/GameEngine/pull/51) is not approved canon. Defer expansion, multiplayer, public announcements and hosting until starter foundations are accepted and any required authorisation is obtained. |
+
+Use the [evidence ledger](EVIDENCE_LEDGER.md) for precise review dispositions and the [release gates](../02-roadmap/RELEASE_GATES.md) for criteria. The implementation and test descriptions below retain their earlier scope. No gate is closed by this update.
 
 **Before saved play** — Close the game and back up the whole save folder. Never share a live slot with an old build. See [first visit and recovery](../05-game/CONTROLS_AND_RECOVERY.md).
 
@@ -39,7 +81,7 @@ Earlier evidence for [autosave](../06-development/PLAYER_AUTOSAVE_2026-11-20.md)
 
 The [November Windows checks](../06-development/WINDOWS_USABILITY_2026-11-20.md) covered queued closing, bank interaction and focus. [December captures](../06-development/playtest-research-2026-12-10/interface-and-world.md) show a bank click intercepted by Gear, an overflowing HP label and loss of an unapplied draft when a conversation begins. Keyboard coverage, scaling, new poses and audible quality remain open.
 
-## Executed checks
+## Historical executed checks
 
 An interim Windows build passed all 104 headless checks, a focused launcher test and the save and lesson regressions. Python ran 81 checks with two skips. The [launcher report](../06-development/RIVER_CROSSING_LAUNCHER_2026-12-11.md#verification) distinguishes those observations from the final source, which still needs a complete Windows run.
 
@@ -58,3 +100,5 @@ The [extended scripted route](../06-development/STARTER_COMBAT_RECOVERY_2026-11-
 ## Current work order
 
 The [roadmap](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) starts with a clean build and relaunch of the selected character, then checks the short and prepared starter routes. See the [backlog](../02-roadmap/BACKLOG.md) for task status and the [risk register](../07-decisions/RISKS_AND_QUESTIONS.md) for outstanding verification.
+
+23 December 22:00 source review: 29 open PR summaries, both open issues, both roadmap/backlog versions, release gates and relevant #50/#51/#74/#78/#80/#81/#82 metadata inspected. The entry pages previously foregrounded the 11 December character snapshot and historical package. This change distinguishes them from the consolidated candidate and its prior Linux receipt. Native Git access failed DNS; no new native suite, Windows archive or human acceptance. No CI, master, production gameplay, canon, spending or deployment changes.

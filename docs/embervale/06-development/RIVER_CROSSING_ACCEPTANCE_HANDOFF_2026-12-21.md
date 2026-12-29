@@ -1,0 +1,221 @@
+# River Crossing acceptance handoff — 21 December 2026
+
+Scope: #52, QA-002, GAME-005/007, REL-002; roadmap order 1–4. Review branch only, not a release or master merge.
+
+## Integrated review inputs
+
+- #74 base `a0fff34dda86994787077607931e5c961310d98e`
+- #75 archive verification `8fe0219b3b972eb0f9cf0449c8036a1d2e8e6293`
+- #76 continuous-story Python discovery `b2ba542a95c6124e224509912474f209dcd86711`
+
+All three heads were re-read before assembly. Relative to #74, #75 changes four files and #76 changes two; no overlap, no deletions. Preserve both exact source and test blobs with a three-parent commit, rather than opening another sibling PR. No C++/CMake/gameplay/map/assets/save schema/CI changes. Both prior PRs' focused synthetic receipts remain evidence for their own revisions; no new native execution is claimed.
+
+Default branch inspected at `756d207d2715360289841c0b59c1b92e35f62670`; reviewed both roadmaps, consolidated backlog, 25 open PR titles and changed-file inventories, two open issues, #59/#61/#72 receipts and #51 proposal. #51 is not approved canon and remains excluded.
+
+## Fresh consolidated acceptance (not yet run)
+
+Use a clean detached checkout of the exact reviewed #74 successor, separate from the developer's active tree. Choose an empty/nonexistent external evidence directory. Record the expected commit and tree from GitHub before checkout, and substitute those full values below (do not accept whichever revision happens to be checked out). Use Ninja and SDL 3.4 or newer, as required by the existing registered tests. Example from the clean checkout, with `PIN`, `TREE`, `SDL_DIR` and `EVIDENCE` set explicitly:
+
+```sh
+python -B tools/run_headless_review.py . "$EVIDENCE" "$PIN" "$TREE" \
+  --jobs 8 --test-jobs 1 --sdl-dir "$SDL_DIR"
+```
+
+As of 24 December, the runner requires `AudioPcmPeakTests` in both modes and selects Ninja explicitly in client mode, where `WorldArtPackagingIntegration` is mandatory. Historical runner versions still need the explicit `--require-test` options and a Ninja configuration. Ninja must be available in the acceptance environment; ordinary headless generator selection is unchanged. Review the receipt, complete JUnit inventory, Python discovery (including both newly integrated modules), documentation log and every failure/skip. Do not combine isolated retries with a failed full sweep. Keep the exact historical runtime/probe pins in the [continuous-story reproduction](../../../tools/continuous_story/README.md) distinct from this successor; that harness stops at Heart acceptance, not Warden completion. The [release process](RELEASE_PROCESS.md) remains the Windows clean-extraction and save recovery procedure. Do not publish a release from this review.
+
+## Evidence and remaining gates
+
+- Previous full Linux SDL 142/142 and Python 92/92: [original native receipt](https://github.com/Adzffs/GameEngine/pull/61#issuecomment-7894864150), not this successor.
+- Previous four continuous replay attempts: [original native receipt](https://github.com/Adzffs/GameEngine/pull/72#issuecomment-7894364272), not this successor.
+- #75 and #76 retain their individual fixture evidence. Current native `git ls-remote` failed to resolve github.com; no production build, full Python suite, Windows package execution, human playtest or physical audio acceptance in this run.
+- Next: run the fresh exact-pin consolidated native acceptance above, then Windows clean extraction/owned-save recovery. After that, capacity-bounded earned supply experiments and continuous Warden completion for both routes. No roadmap or release status is promoted by this integration.
+
+## 24 December 2026 — exact-pin acceptance queue and receipt review
+
+The inspected #74 source at 20:00 was [`eaf8278`](https://github.com/Adzffs/GameEngine/commit/eaf8278fe87859b3dde052d4e603b97b72465d3c), tree `f29daf2c68b389046b7b541eeb336af128e1a545`. This is an inspected source identity, not an executed acceptance result. The documentation-only successor also needs its own receipt. Before running, capture the full **live** [#74](https://github.com/Adzffs/GameEngine/pull/74) head SHA and its commit tree from GitHub, then use those exact values as PIN and TREE; do not substitute a local HEAD just to satisfy the preflight. If the branch advances, retain the original receipt at its original pin and review the new changes before choosing a new candidate.
+
+### Evidence checklist
+
+1. In an ordinary shell without repository-local Git overrides, clone into a new directory, fetch the #74 branch, and detach at the selected PIN. Keep the evidence directory outside this checkout and nonexistent before running. Do not reuse a working developer tree or live player slot. Verify SDL3 >= 3.4, Ninja, compiler, Python and CMake/CTest availability; record actual versions.
+2. Run the serial client command above. Inspect `receipt.json`: exact commit/tree, client scope, `test_jobs: 1`, every step exit code, `missing_required: []`, and `ctest_nonpassing: []`. At the inspected source there are 27 base required names plus 32 client names (59 total), **not** 59 expected total tests. Retain the complete `inventory.log`, `ctest.junit.xml`, and step logs. Require the inventory and JUnit counts to agree. In particular, the packaging test must be present and passing.
+3. Inspect `python-tests.json` and the receipt's embedded Python results, including `nonpassing_details` (IDs and skip reasons). `commands_passed` alone is insufficient for a claim that every discovered Python test passed: require `all_discovered_passed: true` for that claim. Record each remaining skip/expected failure as a limitation; never silently promote it. Retain `documentation.log`. New audio, Studio and story checkout checks have isolated evidence only, not an integrated pass on this pin.
+4. Repeat the runner without `--sdl-dir` into a different nonexistent output directory to exercise a genuinely SDL-free build; the client receipt does not prove that configuration. Preserve failures and rerun into a new directory, not over the first evidence.
+5. For Windows, follow the [release process](RELEASE_PROCESS.md) and [save-safety record](PLAYER_SAVE_SAFETY_2026-12-11.md). Keep the archive hash, toolchain, clean-extraction path, launcher outcomes, isolated slot save/relaunch/recovery evidence and before/after developer-save hashes. Dummy-driver Linux results do not establish these results or device audio, GPU rendering or human usability.
+
+### Parallel work disposition at the inspected source
+
+Comparison uses GitHub changed-file lists and exact blob IDs in the non-truncated #74 tree. Different blobs are not necessarily merge conflicts; absent paths are not necessarily missing requirements. These are review decisions, not merged features.
+
+| PR | Identical / different / absent paths | Next action |
+|---|---:|---|
+| [#78](https://github.com/Adzffs/GameEngine/pull/78) packaging | 3 / 0 / 0 | Already byte-identical; do not cherry-pick again. Execute clean Windows verification. |
+| [#79](https://github.com/Adzffs/GameEngine/pull/79) Warden | 0 / 1 / 9 | Separate historical-runtime experiment; preserve its handoff delta when reconciling documentation. |
+| [#80](https://github.com/Adzffs/GameEngine/pull/80) matched funding | 0 / 0 / 10 | Stacked on #79; run matched native arms, retain failures and actual measured supply/pacing. No production balance change. |
+| [#81](https://github.com/Adzffs/GameEngine/pull/81) content safety | 0 / 6 / 0 | Review the five C++/test changes and one documentation delta against the consolidated source; run focused native content/quest tests before inclusion and then repeat integrated acceptance. |
+| [#82](https://github.com/Adzffs/GameEngine/pull/82) geography | 0 / 3 / 6 | Separate candidate; native route tie-break, dynamic hostile behaviour, import and matched captures are unverified. Keep canonical map unchanged. |
+| [#51](https://github.com/Adzffs/GameEngine/pull/51) Burger lore | 0 / 2 / 3 | Proposed only; no adoption or runtime dependency without approval. |
+
+Order remains progress protection (QA-002 / REL-002 / GAME-011), recoverable starter routes (GAME-004/005/007), then pacing and presentation. [Issue #52](https://github.com/Adzffs/GameEngine/issues/52) and [#53](https://github.com/Adzffs/GameEngine/issues/53) remain open. No gate is promoted by this source review.
+
+## 25 December 2026 — integration disposition refresh (20:00 UTC)
+
+The previous table is historical. Default branch remains `756d207d2715360289841c0b59c1b92e35f62670`. The inspected [#74 head](https://github.com/Adzffs/GameEngine/commit/9978c9973ef9ff528ac817df14f02d4c5c741820) has tree `f4f41b65fd284bc8ed806508896ab0e8dd0f33a9` and 1,248 non-tree entries. Review of 30 open PR titles, two open issues (#52/#53), master and candidate roadmap/backlog, and the latest eight relevant PR path inventories found the following disposition. This records source identity and prior scoped evidence, not new gameplay results.
+
+| PR / inspected head | Identical / different / absent / deleted | Disposition and next evidence |
+|---|---:|---|
+| [#78](https://github.com/Adzffs/GameEngine/pull/78) `40ec5dc` | 2 / 1 / 0 / 0 | Package source and transaction tests identical; RELEASE_PROCESS.md retains #78 text plus the later Windows namespace preflight. Do not replay the older package PR. Run the actual Windows package, extraction, launcher and isolated save/recovery checks. |
+| [#77](https://github.com/Adzffs/GameEngine/pull/77) `88d7f4b` | 0 / 2 / 0 / 0 | Capacity experiment; keep separate from the default story harness. |
+| [#79](https://github.com/Adzffs/GameEngine/pull/79) `081dc99` | 0 / 1 / 9 / 0 | Historical runtime experiment and Warden endpoint; reconcile only the necessary handoff delta when integration is warranted. |
+| [#80](https://github.com/Adzffs/GameEngine/pull/80) `c1ae43e` | 0 / 0 / 11 / 0 | Child of #79, now with independent coin reward checks and 26 comparison metrics. Run equal-policy matched arms twice each, preserve raw logs and failures; actual pacing and steel-bar delivery are not established by synthetic logs. |
+| [#81](https://github.com/Adzffs/GameEngine/pull/81) `ceecfb1` | 0 / 10 / 0 / 0 | Seven C++/test paths, two acceptance-runner paths and one evidence document differ. Focused native quest, dialogue, content and spawn checks first. Preserve #74's later recovery changes when assembling a new candidate; never replace the whole tree. |
+| [#82](https://github.com/Adzffs/GameEngine/pull/82) `4debfee` | 0 / 3 / 6 / 0 | Optional viewing and mining/workshop routes now audited; native Node, importer, actual movement and paired renderer captures pending. Keep landmark draft separate from canonical world. |
+| [#83](https://github.com/Adzffs/GameEngine/pull/83) `00a372d` | 0 / 1 / 1 / 0 | Descriptor-based art resource reads; isolated Linux checks only. Run new regular-read tests, existing asset tests and Windows checks before inclusion. |
+| [#51](https://github.com/Adzffs/GameEngine/pull/51) `a0972bf` | 0 / 2 / 3 / 0 | Burger's optional clue brief remains proposed; no runtime dependency or canon adoption. |
+
+Totals: 52 changed-file entries (counted per PR; overlapping paths are counted again), 2 identical, 20 different, 30 absent, 0 deleted. Identity comparison uses path, object type, mode and SHA; a different blob does not itself prove a merge conflict. The #78 documentation comparison additionally confirms no old lines are missing; it is a line-content comparison, not semantic validation.
+
+### Prevent acceptance scope drift
+
+- On the inspected #74 runner: 27 base + 32 client mandatory names (59). On #81: 30 base + 32 client (62), adding `DialogueDefinitionTests`, `QuestWorldIntegrationTests`, `QuestDialogueIntegrationTests`. These are minimum registration gates, not expected complete suite totals. Require those three suites explicitly using repeated `--require-test` options for the #74 review as well, if the registered names exist on that pin; if missing, retain the failure and investigate rather than silently dropping the requirement.
+- The 25 December Studio recovery duplicate-key safeguard on #74 changes its source identity. Retain its separate focused evidence, and run the actual recovery test module on the exact accepted pin. Do not reuse the earlier 142 SDL / 181 Python receipt as a pass for this revision.
+- Freeze one exact source commit/tree for the complete serial client and independent SDL-free runs. Keep new proposals on review branches while verifying; a documentation-only successor also has a different commit/tree. Compare receipt identity against the selected GitHub pin, not an assumed moving branch tip.
+- Once the baseline is verified, review #81 and #83 as separate deltas with their native focused tests, then construct a fresh candidate only after checking overlap. Rerun full acceptance on that candidate. Do not interpret GitHub mergeability as test or design acceptance.
+
+Roadmap: QA-002 / REL-002 / GAME-011 progress protection remains P0, GAME-004/005/007 recovery and progression next, then ART-002/004/007, QA-005 and Studio presentation. No backlog completion, milestone or release gate changes; multiplayer, expansion and public release remain deferred.
+
+Fresh `git ls-remote https://github.com/Adzffs/GameEngine.git refs/heads/master` failed with DNS resolution in this environment. The new review is based on GitHub API source reads and inventory comparisons, not native compilation, complete documentation validation, Windows execution, physical audio, renderer or human acceptance. No changes to runtime, art, map, saves, CI, master or canon.
+
+## 25 December 2026 — paired acceptance summary preflight (22:00 UTC)
+
+QA-002 / REL-001 / REL-002; inspected #74 parent `746249abfbe0ddb6ef51ac015989e63e544b18af`. The earlier handoff requires independent client and SDL-free receipts, but manual comparison can accidentally combine historical pins or overlook a successful runner exit with skipped Python tests. Add the read-only [receipt pair checker](../../../tools/check_review_pair.py) and [synthetic regression suite](../../../tests/test_review_pair.py). It uses the runner's mandatory names plus the three story suites already identified above. No change to the runner, package, runtime or release gates.
+
+Select one independently reviewed candidate commit/tree. For **both** runner invocations add `--require-test DialogueDefinitionTests --require-test QuestWorldIntegrationTests --require-test QuestDialogueIntegrationTests` unless a newer runner already requires them. After running both in distinct evidence directories, from that candidate checkout run:
+
+```sh
+python -B tools/check_review_pair.py "$CLIENT_EVIDENCE/receipt.json" "$HEADLESS_EVIDENCE/receipt.json" "$PIN" "$TREE"
+```
+
+The checker requires the same externally supplied full pins, distinct client/headless scopes, serial execution, mandatory registration names (at least 62 client and 30 headless on the inspected runner), consistent passing CTest counts, all mandatory command steps with zero exits, and complete Python discovery with no skips or other nonpassing entries. Duplicate JSON fields are rejected. A successful summary check still prints `release_approved: false`. It does not authenticate receipts, inspect raw JUnit/inventory/step logs or prove the underlying execution; inspect those independently. A skipped test requires explicit review, not relabelling the receipt as a complete pass. Windows package/extraction, developer-save preservation, story completion, physical-device and human acceptance remain separate.
+
+Evidence: five actual new test methods executed on a disposable local reconstruction in normal and optimized Python (10/10 executions), including CLI exit behavior, wrong pins/scopes, missing story registrations, nonpassing or incomplete command/test counts, Python skips/details, malformed inputs and duplicate keys. The local runner substitute contains only its two mandatory-name sets transcribed from the inspected runner, not the actual build workflow; no production receipt or full test suite executed. New source/test Git blob hashes match the executed files. Reproduce with `python -B -m unittest discover -s tests -p test_review_pair.py -v` and repeat with `-O`.
+
+Coordination: master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmaps/backlogs, 30 open PRs, two issues, #51 proposal and the other 29 PR file inventories reviewed. No other PR has either new tool/test path; #79 has an earlier handoff delta, so preserve its separate experiment instructions at reconciliation. Keep one consolidated lane rather than opening another PR. Native GitHub checkout still fails DNS. No merge to master, public announcement, spending, CI change, deployment or gate promotion. REL-001/002 remain planned, QA-002 in progress. Next obtain the exact-pin full client/headless receipts and verify Windows recovery before integration of #81/#83 or public-facing work.
+
+## 26 December 2026 — paired raw artifact preflight (02:00 UTC)
+
+QA-002 / REL-002 / GAME-011 progress protection. The summary-only checker deliberately did not inspect the underlying CTest inventory or JUnit/Python reports. Add an opt-in read-only artifact check using the pinned runner's existing JUnit parser, without changing the runner (which has a separate #81 delta). For acceptance use the same previous invocation with `--verify-artifacts` appended. Keep each receipt in its own original evidence directory with `inventory.log`, `ctest.junit.xml` and `python-tests.json`. Require both summary_checks_passed and artifact_checks_passed; a summary-only pass is not a substitute.
+
+The artifact check rejects missing/malformed files, duplicate or substituted inventory names, missing mandatory registrations, JUnit names/outcomes inconsistent with the receipt, differing Python reports (including boolean/integer substitutions) and two receipts in the same directory. It is not authentication, a command-log audit, a full production execution or release approval. Retain original evidence separately; inspect command logs, the Windows package and actual save/recovery and playthrough evidence. Historical summary-only mode is unchanged.
+
+Verification: seven actual test methods run in normal and optimized Python (14/14 executions), including two new methods with disposable synthetic client/headless receipt, inventory, XML and Python report files. Original checker and test blobs were reconstructed exactly (020eb189a00a4cc658a2e566288747479a349d13 and eacffde1e2ca53a2cba16f76a4f02a5d1706cc1d); local dependency contains the pinned runner's mandatory sets and exact JUnit parser, not its full workflow. Tested new tool/test blobs 34b971cefa286abb0297088351b84dcce068f1ce and 8bc0c1eac4a1000c554b37b973344f0e84a3eddd. Reproduce with `python -B -m unittest discover -s tests -p test_review_pair.py -v` and repeat with `-O`.
+
+Coordination: default master 756d207d2715360289841c0b59c1b92e35f62670, consolidated parent c3fc94bc66716e3d722246f71d85f0854f73b677, both roadmaps/backlogs, 30 open PRs and two issues inspected. Other 29 open PR file inventories checked; no overlap on the checker/test files, #81 modifies the runner and #79 has an earlier handoff delta. #51 remains proposed lore, #74 remains primary review candidate. Native Git checkout still fails DNS; full native acceptance, Windows recovery and production gameplay remain unverified. No runtime, save format, CI, spending, deployment or release gate changes. Next: obtain full serial receipts for the refreshed pin and verify clean Windows recovery before expanding scope.
+
+## 26 December 2026 — content safety integration readiness (20:00 UTC)
+
+Scope: #52, QA-002 / GAME-007 / STUDIO-050; evidence-only update of the existing review lane. Master remains `756d207d2715360289841c0b59c1b92e35f62670`. Review #74's inspected source and #81's independent child before combining either. The following pins are historical inspection inputs, not claims that these builds have passed:
+
+| Input | Exact commit | Exact Git tree |
+|---|---|---|
+| #74 inspected baseline | `f6b9405733389e5de538c701178268d40133d603` | `a9ccb63b22f70934a1c5c5b5438597f6c939b278` |
+| #81 fork point | `a2d60128774880b88661ae1237e8d89ff5604ee7` | `9783b18a79c825d1f5aae0b941b83f13c332b558` |
+| #81 content safety candidate | `a33b6b2a6a78e6bd065d057f33dca2e4ac96a436` | `090c2f7d2de8879d7fff4d0ed75cd30b5e3d4b60` |
+
+### Three-way source disposition
+
+The complete recursive GitHub trees have 1,251, 1,248 and 1,248 non-tree entries respectively (none truncated). Compare path, object type, mode and SHA, treating a missing entry as distinct. All ten #81 changed paths are identical at the fork point and the inspected #74 baseline; no additions/deletions on #81. The 13-path #74 delta since the fork point is disjoint from those ten paths, including three new files. **No overlapping changed path at these pins; not a proof of semantic compatibility or permission to integrate before testing.** The table shows #81 target blob IDs (abbreviated to 12 hex digits for readability; use full IDs from the pinned tree for any actual assembly).
+
+| Path | #81 target blob prefix |
+|---|---|
+| `docs/embervale/06-development/RIVER_CROSSING_CONSOLIDATED_2026-12-21.md` | `b785255f5d0a` |
+| `src/Content/ContentValidator.cpp` | `b7bcc5c32a86` |
+| `src/Content/ContentValidator.h` | `4e9fc48065be` |
+| `src/World/Map.cpp` | `0995d1222da2` |
+| `src/World/Map.h` | `0df8fe80daa5` |
+| `tests/ContentValidationTests.cpp` | `ada62ab1706c` |
+| `tests/DialogueDefinitionTests.cpp` | `4595d2a6d266` |
+| `tests/QuestDefinitionTests.cpp` | `e6017d7b0cbe` |
+| `tests/test_run_headless_review.py` | `80b37c0386ae` |
+| `tools/run_headless_review.py` | `8fb509308195` |
+
+The seven C++/test files cover quest ownership/recipient references, dialogue catalogue registrations, grid recipe quantity bounds and initial-map spawn walkability. The runner adds three mandatory quest/dialogue registrations; direct text comparison found only the comment and required-name line added. Preserve the later #74 persistence codec, crash/save tests, Studio recovery code/tests/guide, descriptor-safe art reader/tests, paired receipt checker/tests, story timing checker and evidence/handoff changes. Do not replace #74 with the older child tree. #60 and #61 touch some of the same historical content/runner paths, but their later consolidated base versions are the ones compared above; do not replay those PRs independently.
+
+### Acceptance sequence and stop rules
+
+1. Freeze the inspected #74 source or a deliberately reviewed successor (record its actual commit and tree, including any documentation-only changes). Use the serial client and independent SDL-free runner commands above, with all three explicit story `--require-test` options. Retain the original inventories, JUnit, Python reports and command logs. Verify both using the paired checker with `--verify-artifacts`. A clean Linux result is not a clean Windows result.
+2. In a separate clean detached checkout of #81, exercise `ContentValidationTests`, `DialogueDefinitionTests`, `QuestDefinitionTests`, `QuestWorldIntegrationTests`, and `QuestDialogueIntegrationTests`, and the runner regression module. Run the full native client/headless sweeps there too (30 base/62 client required registrations, not total tests). Use different external evidence directories. Its branch lacks the later #74 recovery/art/pair-checker changes: do not interpret fewer discovered tests as a regression or as a pass for the newer candidate. Inspect the raw receipts against their own pin. The expanded #81 native map parity probe is isolated evidence, not a successful full production compile.
+3. Only after those focused native and full baseline checks pass, re-fetch both live heads and recompute the three-way inventory. If unchanged, assemble a new review-only candidate with the ten exact #81 blobs on the verified #74 tree; retain both parent identities. Compare the full resulting tree and verify every other entry remains unchanged (at these inspected pins, 1,241 untouched non-tree entries). If either head moves or a path overlaps, review the delta first. Do not merge to master, close sibling PRs, or assume source-level disjointness is sufficient.
+4. Run full serial client and independent headless acceptance again on the newly assembled exact pin, with paired raw artifact checks. Preserve failures and separate retries. Follow with clean Windows packaging/launcher/update/rollback and isolated save/relaunch/recovery, continuous earned Warden journeys for both routes, then renderer/device/human acceptance. The historical #72 timing endpoint is Heart acceptance, not Warden completion; #77/#79/#80 remain separate matched funding experiments. No economy or combat change based solely on those timings.
+
+### Coordination and status
+
+29 open PRs (all 28 other changed-path lists), both open issues #52/#53, default and candidate roadmap/backlog, recent default/candidate commits and Burger's [#51 lore proposal](https://github.com/Adzffs/GameEngine/pull/51) reviewed. #83 is now closed; its two exact art reader/test blobs are present in #74 (4d62f68172d1bbc37ce68e0b17432757e95b9826 and d18528946f9df2db9d7d54f1495f93161573f27f). Do not replay it. #82 remains a landmark/route experiment, #51 proposed canon only. #74 and #81 were draft and reported mergeable at inspection; that is not acceptance.
+
+QA-002, GAME-005/007/011 and STUDIO-050 remain in progress; GAME-006, REL-002 and STUDIO-071 remain planned. Preserve existing backlog priorities and distinguish the studio's operational P0 verification queue from formal backlog priority labels. Native `git ls-remote https://github.com/Adzffs/GameEngine.git HEAD` failed DNS again. The evidence in this section is remote tree/path identity and source review, not native testing or full documentation validation. No implementation transplant, gameplay/map/art/save/CI changes, spending, deployment, release gate promotion or master merge. Next action is the exact-pin native acceptance, not another speculative gameplay adjustment.
+
+## 26 December 2026 — paired registration scope preflight (22:00 UTC)
+
+QA-002 / REL-002 / GAME-011. On parent `3d436411dfacbe4da35ee799f3545e622b44cfb9`, each artifact inventory could agree with its own receipt and JUnit while the two inventories disagreed on nonmandatory headless registrations. The existing `--verify-artifacts` check now additionally compares the exact set of tests labelled `headless` in the client inventory to all tests in the independent headless inventory; it rejects unlabelled/non-headless entries in the latter and malformed or duplicate LABELS properties. A mismatch is a review stop, not proof of a production bug; inspect generator/platform differences and retain both original inventories rather than editing evidence. Summary-only mode and the runner remain unchanged. This is still a consistency check, not authentication or release approval.
+
+Evidence: a disposable native CMake/Ninja project confirmed CTest JSON-v1 emits LABELS as a list and `-L headless` selected the expected test. Eight isolated helper scenarios passed in each of normal and optimized Python (16 scenario executions), covering the valid pair, both directions of divergence, non-headless and unlabelled entries, malformed labels/properties and duplicate LABELS. Helper blob `91e627b64b0df571c5f9f0f79256dadc054d8f77` was tested with a local JSON reader substitute; the expanded repository CLI regression method was not executed here. Reproduce on a real checkout with `python -B -m unittest discover -s tests -p test_review_pair.py -v` and repeat with `-O`.
+
+Coordination: default and candidate roadmaps/backlogs, 29 open PRs and all 28 other changed-path inventories, two open issues and Burger's #51 proposal inspected. Neither checker nor test overlaps; #79 has an older handoff delta, so preserve its experiment instructions. #81 retains its independent runner/content changes. Native git ls-remote failed DNS; no integrated client/headless build, Windows install, story, renderer or human acceptance. QA-002 remains in progress, REL-002/GAME-006 planned; no runtime, map, save, CI, spending, deployment, master or release gate change. Next: freeze one reviewed pin and collect actual paired receipts before integrating further changes or public-facing work.
+
+## 27 December 2026 — paired command log retention preflight (00:00 UTC)
+
+QA-002 / REL-002. Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, consolidated parent `7cc573fc4ba021c4d2039dc6a47b9701c11a14a2` (tree `4e7fa4dfc748eff3a383cdac7d3fde56d8feb24f`), default/candidate roadmaps and backlogs, 29 open PRs and all 28 other changed-path inventories, both open issues, and #51 proposed lore. No other open PR modifies the paired checker or its tests; #81 has an independent runner change and #79 an older handoff delta. #74 remains the primary review-only lane.
+
+The previous artifact checker could pass even when the build, configure, CTest and other command logs were missing. In `--verify-artifacts` mode require each pinned runner step's exact adjacent `<name>.log` reference and a regular non-symlink file; reject unexpected step names and redirected paths. Empty files are not rejected merely for their size, and presence does not validate contents, commands, provenance or actual execution. Retain and independently inspect original logs. Summary-only behavior is unchanged. Existing inventory/JUnit/Python and paired registration checks remain in force. The runner, runtime, map, CI and save format are unchanged.
+
+Verification: the exact new helper was exercised with an isolated Python harness on the local filesystem, once normally and once with optimization (2/2 test methods passed, including valid logs, missing files, directory, four invalid references, unknown step and symlink). The permanent test and expanded CLI fixture are included but not executed in this run. Native Git checkout again failed DNS. Full production acceptance, Windows installation/recovery and continuous story evidence remain pending. No release gates closed; QA-002 remains in progress, REL-002/GAME-006 planned. Freeze a reviewed source pin for actual native acceptance; no speculative content expansion or master merge.
+
+## 27 December 2026 — paired Python discovery consistency (02:00 UTC)
+
+QA-002 / REL-002; master `756d207d2715360289841c0b59c1b92e35f62670`, consolidated parent `d9c65d33dbb4b03fe71b896e8d60164470dd60fd`, tree `b81e8225c09016fe24a10d0c4b9d990f4bf1f1eb`. Reviewed both roadmap/backlog versions, 29 open PRs and the 28 other changed-path inventories, open issues #52/#53 and Burger's #51 proposed lore. Neither checker nor test overlaps another PR; #79 has an earlier handoff delta, and #81/#61 touch the runner, which is intentionally unchanged.
+
+The runner discovers the same source-tree Python suite independently for both modes. Previously, two individually complete but differently sized Python runs could satisfy the paired summary check. Compare the discovered counts only after both individual summaries validate, rejecting differences in both directions before any raw artifact checks. The [Python unittest discovery contract](https://docs.python.org/3/library/unittest.html#test-discovery) permits discovery differences by environment/custom loading; treat a mismatch as an investigation stop rather than a production defect. Equal counts do not prove equal test identities or authenticity. Preserve both logs and investigate environment differences; do not edit receipts to make them match.
+
+Verification: three isolated unittest methods passed in normal and optimized Python (6 method executions, including equal/unequal counts, invalid individual summaries and invalid source pin). The local reconstruction exercised the new check_pair body with a substituted per-receipt validator, not the full production checker. Added a permanent regression method that validates both real individual summaries before comparing them; that repository method is not executed here. Native Git checkout still fails DNS. Full production builds, Windows installation/recovery and story/device acceptance remain pending. No runtime, CI, spending, deployment, public announcement, master merge or release gate change. QA-002 remains in progress; REL-002/GAME-006 planned. Next: freeze and execute native acceptance rather than treating preflight coverage as game readiness.
+
+
+## 28 December 2026 — frozen baseline and synchronized content candidate disposition (20:00 UTC)
+
+Scope: ENG-002 / QA-002 / GAME-005/007/011 / REL-002, #52/#53. The 26 December ten-path comparison above is superseded for integration planning by the following **inspected** source identities. Keep the already selected baseline from [Current status](../01-current-state/CURRENT_STATUS.md) frozen; a moving draft branch is not an acceptance pin.
+
+| Role | Full commit | Full Git tree |
+|---|---|---|
+| Frozen baseline (run first) | `9177987f3c1e1be57c919de4561ef8d38aa1c5c8` | `73551994909e442d1f81ab9ae9bec0bab2d4f509` |
+| Current #81 base / shared ancestor | `99fd60135dc8d07e7d1bbf0e737e197abc3f4ccb` | `1e04be7ba5b76821a413b1664ebb7641fd051db4` |
+| Inspected #74 | `a9190ef1b3873ac5538fc45f1828a4a191b2bf4d` | `6dcce7ece6d62083aeecf533a04734e711208ecc` |
+| Inspected #81 | `771e7c32a5a47369da72608f4dc3c269aa8ec511` | `85d65c4f68ddce2e17bfe403fa78cdf84fc4affe` |
+
+### Exact delta and ownership
+
+All three recursive trees for the shared ancestor, inspected #74 and inspected #81 contain 1,252 non-tree entries and report no truncation. Comparing path, mode, type and full object SHA gives **5 #74-only changed paths, 11 #81-only changed paths, zero overlap, 1,236 unchanged paths**; no additions or deletions. The eleven candidate paths match the current #81 PR file list. This is a source-identity comparison, not semantic compatibility or a successful merge/build. [GitHub compare guidance](https://docs.github.com/en/pull-requests/how-tos/commit-changes/comparing-commits) explains commit comparisons.
+
+| #81 changed path (relative to shared ancestor) | Target blob SHA |
+|---|---|
+| `docs/embervale/06-development/RIVER_CROSSING_CONSOLIDATED_2026-12-21.md` | `b785255f5d0aac3b7ca4132d4bcca768837f68f7` |
+| `src/Content/ContentValidator.cpp` | `b7bcc5c32a86d907f73239d5ef6e53c12103535d` |
+| `src/Content/ContentValidator.h` | `4e9fc48065be5166b2b06d8a42a4474f1951a247` |
+| `src/Dialogue/DialogueDefinitionDatabase.cpp` | `81e2a7f02b93bdd2ee2444326ff45d0f75306769` |
+| `src/World/Map.cpp` | `0995d1222da2bb5307cf965191e0a02416ba9235` |
+| `src/World/Map.h` | `0df8fe80daa5f567e0b25f80f78a8441122331c0` |
+| `tests/ContentValidationTests.cpp` | `ada62ab1706cae419eebde6c9d6570218dd879eb` |
+| `tests/DialogueDefinitionTests.cpp` | `106848bc68877812d28c9deb56e1d0b4349a6a05` |
+| `tests/QuestDefinitionTests.cpp` | `e6017d7b0cbe7ebe577e0639cff0e6e0f95be232` |
+| `tests/test_run_headless_review.py` | `909c052bb7e6bf50f4f077e420c172f439761809` |
+| `tools/run_headless_review.py` | `48b4f62408b273a2b5b783c0ce2786e3553bd3a3` |
+
+Preserve the five current #74-only paths: the evidence ledger, audio generator and its tests, world editor and its bridge tests. Preserve any later documentation, including this section, on their own pins. #81 was already synchronized with the shared ancestor ([28 December source-integration record](https://github.com/Adzffs/GameEngine/pull/81#issuecomment-8136298330)); do not replay the old ten-path recipe. Its newer runner owns CTest aggregate/inventory checks ([aggregate](https://github.com/Adzffs/GameEngine/pull/81#issuecomment-8138694320), [inventory](https://github.com/Adzffs/GameEngine/pull/81#issuecomment-8141057705)) and its dialogue change owns the Mara/Sera handoff ([story record](https://github.com/Adzffs/GameEngine/pull/81#issuecomment-8143699237)). No duplicate implementation on #74.
+
+The [frozen-to-inspected #74 compare](https://github.com/Adzffs/GameEngine/compare/9177987f3c1e1be57c919de4561ef8d38aa1c5c8...a9190ef1b3873ac5538fc45f1828a4a191b2bf4d) reports five commits ahead, zero behind and nine modified paths: three documentation files, plus the paired-receipt checker, audio generator and Studio bridge with their respective tests. No production C++, maps, assets or save schema changes in that interval. These later tool changes are not covered by a pass at the frozen pin. In particular, a newer verifier may be run as a separately identified supplemental check against the original raw artifacts, never as a substitute for the original receipt or as evidence that its own candidate passed native acceptance.
+
+### Execution queue and stop rules
+
+1. Execute the two serial native builds at the frozen commit/tree using the commands in Current status, including explicit story registrations and paired artifact verification. Retain both evidence directories, including failures. Do not move the pin because a branch advances.
+2. Independently exercise the inspected #81 content/quest/dialogue/world suites, the full runner regression module and full client/headless acceptance on its own exact pin. The extra runner and dialogue changes are included in this lane; the later #74 audio/editor changes are not.
+3. If both baselines and focused suites pass, re-fetch live heads and recompute the tree comparison. Only then assemble a review-only successor preserving the exact selected deltas and both histories. Repeat full paired native acceptance on the resulting commit/tree, including the paired-checker, audio and Studio bridge regression modules. If any path overlaps, reconcile it explicitly; do not wholesale replace either tree. No source assembly or master merge in this documentation run.
+4. Clean Windows extraction, launchers, slot ownership/relaunch/recovery and unchanged developer saves remain mandatory. Then perform matched earned Warden arms on the recorded #80 experiment, with raw logs retained; #80 now has 13 changed paths, steel reward and contradictory evidence guards, not native economy acceptance. #82 remains a separate route/capture candidate (nine paths); no canonical terrain change. #51 remains Burger's unapproved lore proposal. #79 has an older handoff delta: preserve its historical reproduction instructions when reconciling docs, not a wholesale copy.
+
+Coordination: verified default master `756d207d2715360289841c0b59c1b92e35f62670`, default and candidate roadmap/backlog, recent default and #74 commits, 29 open PR titles and all 29 changed-path inventories, both open issues, and relevant #74/#81 discussion updates. Only #79 among the parallel PRs changes this handoff document; append a new evidence section without replacing its separate branch. Native Git checkout again failed DNS resolution; GitHub connector reads and source identity comparisons succeeded. No native build, full tests, Windows, human, renderer or release acceptance in this run. ENG-002/QA-002 remain in progress; GAME-006/REL-002 remain planned, no gates promoted. No CI, spending, canon, production code, deployment or master changes.

@@ -8,6 +8,7 @@
 #include "../src/Movement/MovementDestinationRequest.h"
 #include "../src/Movement/MovementRequest.h"
 #include "../src/Player/Player.h"
+#include "../src/Pathfinding/Pathfinder.h"
 #include "../src/Reward/RewardTableType.h"
 #include "../src/Stats/CombatRatings.h"
 #include "../src/World/Event/ActionCancelledEvent.h"
@@ -16,6 +17,7 @@
 
 #include <array>
 #include <cstdlib>
+#include <limits>
 #include <optional>
 #include <string>
 #include <variant>
@@ -211,6 +213,39 @@ namespace
         }
 
         return false;
+    }
+
+    void TestPathfinderCoordinateBounds(TestContext &test)
+    {
+        Map map(8, 8);
+        Pathfinder pathfinder;
+        test.Expect(pathfinder.FindPath(map, -1, 2, 2, 2).empty(),
+                    "Pathfinder rejects a negative start X");
+        test.Expect(pathfinder.FindPath(map, 2, 2, 8, 2).empty(),
+                    "Pathfinder rejects an out-of-bounds destination X");
+        test.Expect(pathfinder.FindPath(map, 2, 2, 2, -1).empty(),
+                    "Pathfinder rejects a negative destination Y");
+        test.Expect(pathfinder.FindPath(map, 2, 8, 2, 2).empty(),
+                    "Pathfinder rejects an out-of-bounds start Y");
+        test.Expect(pathfinder.FindPath(map, 1, 1, std::numeric_limits<int>::min(), 1).empty(),
+                    "Pathfinder rejects extreme coordinates before signed subtraction");
+        const auto direct = pathfinder.FindPath(map, 1, 1, 4, 4);
+        test.Expect(direct.size() == 3 && direct.back().x == 4 && direct.back().y == 4,
+                    "Valid diagonal path remains unchanged");
+        map.SetTileType(4, 4, TileType::STATION);
+        const auto approach = pathfinder.FindPath(map, 1, 1, 4, 4);
+        test.Expect(approach.size() == 2 && approach.back().x == 3 && approach.back().y == 3,
+                    "Blocked in-bounds station retains nearest reachable approach");
+        map.SetTileType(1, 1, TileType::WALL);
+        const auto escape = pathfinder.FindPath(map, 1, 1, 2, 1);
+        test.Expect(escape.size() == 1 && escape.back().x == 2 && escape.back().y == 1,
+                    "In-bounds blocked start can still escape");
+        map.SetTileType(2, 1, TileType::WALL);
+        const auto detour = pathfinder.FindPath(map, 1, 1, 2, 2);
+        test.Expect(detour.size() == 2 && detour.front().x == 1 && detour.front().y == 2,
+                    "Diagonal corner cutting remains prohibited");
+        test.Expect(pathfinder.FindPath(map, 3, 3, 3, 3).empty(),
+                    "Same-tile path remains empty");
     }
 
     void TestMovementPrimitive(TestContext &test)
@@ -910,6 +945,7 @@ int main()
 {
     TestContext test;
 
+    TestPathfinderCoordinateBounds(test);
     TestMovementPrimitive(test);
     TestActivePathProgress(test);
     TestSuccessfulDynamicRecalculation(test);

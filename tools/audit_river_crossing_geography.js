@@ -1,0 +1,157 @@
+"use strict";
+
+function auditRiverCrossing(snapshot) {
+    // Design diagnostic for this exact flat River Crossing schema, not a runtime validator.
+    const {width, height} = snapshot.size;
+    if (snapshot.schema_version !== 4 || width !== 100 || height !== 100 ||
+        snapshot.surfaces.length !== 1 || snapshot.surfaces[0].id !== "ground" ||
+        snapshot.terrain.encoding !== "rows" || snapshot.terrain.rows.length !== height ||
+        snapshot.terrain.rows.some(row => row.length !== width || /[^GDSW]/.test(row)))
+        throw new Error("Expected the flat 100x100 River Crossing v4 snapshot");
+    const key = (x, y) => y * width + x;
+    const blocked = new Set(), occupied = new Set();
+    for (const p of snapshot.placements) {
+        const k = key(p.position.x, p.position.y);
+        if (p.kind === "resource" || p.kind === "station") blocked.add(k);
+        else if (p.kind === "npc_spawn" || p.kind === "monster_spawn") occupied.add(k);
+        else throw new Error("Unsupported placement kind: " + p.kind);
+    }
+    const inside = (x, y, b) => x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height;
+    for (const b of snapshot.buildings)
+        for (let y = b.y; y < b.y + b.height; y++)
+            for (let x = b.x; x < b.x + b.width; x++)
+                if ((x === b.x || y === b.y || x === b.x + b.width - 1 || y === b.y + b.height - 1) &&
+                    !(x === b.x + b.door_offset && y === b.y + b.height - 1)) blocked.add(key(x, y));
+    const walk = (x, y, closed = new Set()) => x >= 0 && y >= 0 && x < width && y < height &&
+        snapshot.terrain.rows[y][x] !== "W" && !blocked.has(key(x, y)) && !closed.has(key(x, y));
+    const cardinal = [[0,-1],[1,0],[0,1],[-1,0]];
+    const directions = [...cardinal, [1,-1],[1,1],[-1,1],[-1,-1]];
+    function distances(start, closed = new Set()) {
+        if (!walk(...start, closed)) throw new Error("Blocked player spawn");
+        const result = new Map([[key(...start), 0]]), queue = [start];
+        for (let i = 0; i < queue.length; i++) {
+            const [x, y] = queue[i];
+            for (const [dx, dy] of directions) {
+                const nx = x + dx, ny = y + dy, k = key(nx, ny);
+                if (!walk(nx, ny, closed) || result.has(k) ||
+                    (dx && dy && (!walk(x + dx, y, closed) || !walk(x, y + dy, closed)))) continue;
+                result.set(k, result.get(key(x, y)) + 1);
+                queue.push([nx, ny]);
+            }
+        }
+        return result;
+    }
+    const spawn = [snapshot.player_spawn.x, snapshot.player_spawn.y];
+    const all = distances(spawn);
+    const approach = p => cardinal.map(([dx,dy]) => [p.position.x+dx,p.position.y+dy])
+        .filter(([x,y]) => walk(x,y));
+    const cost = (d,p) => {
+        const value = Math.min(...approach(p).map(t => d.get(key(...t)) ?? Infinity));
+        return Number.isFinite(value) ? value : null;
+    };
+    const byID = id => {
+        const p = snapshot.placements.find(p => p.id === id);
+        if (!p) throw new Error("Missing expected River Crossing placement: " + id);
+        return p;
+    };
+    const points = snapshot.placements.map(p => ({
+        id:p.id, kind:p.kind, x:p.position.x, y:p.position.y,
+        cardinalApproaches:approach(p).length, spawnSteps:cost(all,p)
+    }));
+    const mossling = byID("monster.passive_development.001");
+    const ax = mossling.position.x, ay = mossling.position.y;
+    const near = (x,y,r) => Math.abs(x-ax)<=r && Math.abs(y-ay)<=r;
+    // Mirrors the current private-placement search. Occupancy is static except
+    // for the shared Mossling, conservatively tested across its whole square
+    // wander envelope; the anchor itself is always reserved.
+    function place(owner, shared) {
+        if (!walk(...owner) || !walk(ax,ay)) return null;
+        const queue = [[...owner,0]], seen = new Set([key(...owner)]);
+        for (let i=0;i<queue.length;i++) {
+            const [x,y,steps]=queue[i];
+            if (steps>=2 && (x!==ax || y!==ay) && near(x,y,3) &&
+                Math.abs(x-owner[0])+Math.abs(y-owner[1])>=2 &&
+                !occupied.has(key(x,y)) && key(x,y)!==shared &&
+                !snapshot.buildings.some(b=>inside(x,y,b))) return steps;
+            if (steps===12) continue;
+            for (const [dx,dy] of cardinal) {
+                const nx=x+dx,ny=y+dy,k=key(nx,ny);
+                if (walk(nx,ny) && !seen.has(k)) { seen.add(k);queue.push([nx,ny,steps+1]); }
+            }
+        }
+        return null;
+    }
+    const owners=[], wander=[];
+    const radius=mossling.spawn.wander_radius;
+    if (!Number.isInteger(radius)||radius<0||radius>6) throw new Error("Unsupported wander envelope");
+    for(let y=ay-6;y<=ay+6;y++)for(let x=ax-6;x<=ax+6;x++)
+        if(walk(x,y)) owners.push([x,y]);
+    for(let y=ay-radius;y<=ay+radius;y++)for(let x=ax-radius;x<=ax+radius;x++)
+        if(walk(x,y)) wander.push(key(x,y));
+    const failures=[], placementSteps={};
+    let scenarios=0;
+    for(const owner of owners)for(const shared of wander){
+        if(key(...owner)===shared)continue;
+        scenarios++;
+        const steps=place(owner,shared);
+        if(steps===null) failures.push({owner,shared:[shared%width,Math.floor(shared/width)]});
+        else placementSteps[steps]=(placementSteps[steps]??0)+1;
+    }
+    // River column 49 is an explicit design probe, not generic river detection.
+    const crossings=[];
+    for(let y=0;y<height;y++)if(walk(49,y))crossings.push(y);
+    const north=new Set(crossings.filter(y=>y<45).map(y=>key(49,y)));
+    const south=new Set(crossings.filter(y=>y>=45).map(y=>key(49,y)));
+    const northClosed=distances(spawn,north),southClosed=distances(spawn,south);
+    const bothClosed=distances(spawn,new Set([...north,...south]));
+    const routes=["npc.development_guide.001","station.bank.001","station.furnace.001",
+        "station.crafting_table.001","monster.passive_development.001","monster.aggressive_development.001"]
+        .map(id=>({id,open:cost(all,byID(id)),northClosed:cost(northClosed,byID(id)),
+            southClosed:cost(southClosed,byID(id)),bothClosed:cost(bothClosed,byID(id))}));
+    // Optimistic one-way movement bound between any cardinal interaction
+    // tiles. Do not sum a real journey from independent minima without
+    // accounting for actions, occupancy, actual approach selection and RNG.
+    const between = (from, to) => {
+        const values = approach(from).map(start => cost(distances(start), to))
+            .filter(value => value !== null);
+        return values.length ? Math.min(...values) : null;
+    };
+    // #52: separate repeated ore-sale travel from gathering and boss combat.
+    // Mara is the only actual shop. Brann is a location-only counterfactual,
+    // not a claim that he trades or that another shop is approved.
+    const fundingContacts = [
+        {id:"npc.development_guide.001", actualShop:true},
+        {id:"npc.brann_deepwell.001", actualShop:false}
+    ];
+    const fundingTravel = fundingContacts.map(contact => {
+        const target = byID(contact.id);
+        const copper = snapshot.placements.filter(p => p.definition_id === "resource.copper_rock")
+            .map(p => ({id:p.id, oneWaySteps:between(target,p)}));
+        if (!copper.length) throw new Error("Missing copper funding resource");
+        const reachable = copper.map(p => p.oneWaySteps).filter(v => v !== null);
+        const best = reachable.length ? Math.min(...reachable) : null;
+        return {...contact, copper, minimumRoundTripSteps:best === null ? null : 2 * best};
+    });
+    let walkable=0;
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(walk(x,y))walkable++;
+    return {walkable,reachable:all.size,points,crossingRows:crossings,routes,fundingTravel,
+        practice:{anchor:[ax,ay],ownerTiles:owners.length,wanderTiles:wander.length,
+            scenarios,failures,placementSteps}};
+}
+
+module.exports = { auditRiverCrossing };
+if (require.main === module) {
+    if (process.argv.length !== 3) {
+        console.error("Usage: node tools/audit_river_crossing_geography.js <world.json>");
+        process.exitCode = 2;
+    } else {
+        try {
+            const fs = require("node:fs");
+            const snapshot = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+            console.log(JSON.stringify(auditRiverCrossing(snapshot), null, 2));
+        } catch (error) {
+            console.error(error.message);
+            process.exitCode = 1;
+        }
+    }
+}

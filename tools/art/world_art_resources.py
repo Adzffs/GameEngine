@@ -3,8 +3,10 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
+import stat
 import struct
 import zlib
 
@@ -49,12 +51,33 @@ def pairs(values):
     return out
 
 def read_regular(path: Path, limit: int) -> bytes:
-    require(not path.is_symlink() and path.is_file(), f'Expected a regular non-symlink file: {path}')
-    require(path.stat().st_size <= limit, f'File exceeds {limit} bytes: {path}')
-    with path.open('rb') as stream:
-        data = stream.read(limit + 1)
-    require(len(data) <= limit, f'File grew beyond its limit: {path}')
-    return data
+    # Inspect the opened descriptor as well as the path. On POSIX a FIFO
+    # substituted after lstat must not block waiting for a writer.
+    try:
+        before = path.lstat()
+        require(stat.S_ISREG(before.st_mode), f'Expected a regular non-symlink file: {path}')
+        require(before.st_size <= limit, f'File exceeds {limit} bytes: {path}')
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0)
+        flags |= getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_NOFOLLOW', 0)
+        fd = os.open(path, flags)
+        try:
+            opened = os.fstat(fd)
+            current = path.lstat()
+            require(stat.S_ISREG(opened.st_mode) and stat.S_ISREG(current.st_mode),
+                    f'Expected a regular non-symlink file: {path}')
+            # Some platforms/filesystems do not expose descriptor identity.
+            for first, second in ((before, opened), (before, current)):
+                if first.st_ino and second.st_ino:
+                    require(os.path.samestat(first, second), f'File replaced while opening: {path}')
+            require(opened.st_size <= limit, f'File exceeds {limit} bytes: {path}')
+            with os.fdopen(fd, 'rb', closefd=False) as stream:
+                data = stream.read(limit + 1)
+            require(len(data) <= limit, f'File grew beyond its limit: {path}')
+            return data
+        finally:
+            os.close(fd)
+    except OSError as error:
+        raise ArtError(f'Cannot safely read art file: {path}: {error}') from error
 
 def json_file(path, limit):
     try:

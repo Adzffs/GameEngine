@@ -5,11 +5,12 @@ import json
 import os
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from embervale_world_editor import StudioBridge, StudioError, fitted_tile, scroll_fraction, tile_at, inspect_reachability
+from embervale_world_editor import DraftPlaytest, StudioBridge, StudioError, fitted_tile, scroll_fraction, tile_at, inspect_reachability
 
 FAKE_TOOL = r'''#!/usr/bin/env python3
 import hashlib
@@ -242,6 +243,29 @@ class BridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(StudioError, 'CONTENT_CONFLICT'):
             self.bridge.save(draft)
         self.assertFalse(draft.exists())
+
+    def test_save_rejects_symbolic_link_destination_without_redirecting(self):
+        self.bridge.paint(1, 0, 'D')
+        target = self.source.with_name('unrequested.json')
+        link = self.source.with_name('requested.json')
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"Symbolic links unavailable: {error}")
+        for exists in (False, True):
+            with self.subTest(target_exists=exists):
+                if exists:
+                    target.write_bytes(b'original target')
+                with self.assertRaisesRegex(StudioError, 'symbolic link'):
+                    self.bridge.save(link)
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(target.exists(), exists)
+                if exists:
+                    self.assertEqual(target.read_bytes(), b'original target')
+                self.assertTrue(self.bridge.dirty)
+                self.assertIsNone(self.bridge.last_saved)
+                self.assertEqual(self.bridge.commands, ['paint 1 0 D'])
+                self.assertEqual(json.loads(self.source.read_text()), self.world)
 
     def test_save_supports_spaces_and_stays_read_only(self):
         draft = self.source.with_name('new map draft.json')
@@ -573,6 +597,94 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.bridge.placements['resource.tree.001'][1:], (1, 1))
         with self.assertRaisesRegex(StudioError, 'no redo available'):
             self.bridge.redo()
+
+
+class DraftPlaytestInputTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.game = self.root / "game"
+        self.game.write_text("placeholder")
+        self.target = self.root / "draft.json"
+        world = {"terrain": {"rows": ["G"]}, "placements": []}
+        self.bridge = Mock(dirty=False, last_saved=self.target,
+                           current_snapshot=world, placements={},
+                           terrain=["G"], executable=str(self.game))
+        self.target.write_text(json.dumps(world))
+        self.player = DraftPlaytest()
+
+    def reject_without_open(self):
+        with patch.object(Path, "open", side_effect=AssertionError("unexpected open")) as read, \
+                patch("embervale_world_editor.subprocess.Popen") as spawn:
+            with self.assertRaisesRegex(StudioError, "regular saved world draft"):
+                self.player.start(self.bridge, self.game)
+            read.assert_not_called()
+            spawn.assert_not_called()
+        self.assertIsNone(self.player.directory)
+        self.assertIsNone(self.player.process)
+
+    def test_missing_and_directory(self):
+        self.target.unlink()
+        self.reject_without_open()
+        self.target.mkdir()
+        self.reject_without_open()
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "named pipes unavailable")
+    def test_fifo(self):
+        self.target.unlink()
+        os.mkfifo(self.target)
+        self.reject_without_open()
+
+    def test_links(self):
+        self.target.unlink()
+        referent = self.root / "referent"
+        try:
+            self.target.symlink_to(referent)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"Symbolic links unavailable: {error}")
+        self.reject_without_open()
+        referent.write_text("not touched")
+        self.reject_without_open()
+        self.assertEqual(referent.read_text(), "not touched")
+
+    def test_oversized(self):
+        with self.target.open("wb") as stream:
+            stream.truncate(2 * 1024 * 1024 + 1)
+        with patch.object(Path, "open", side_effect=AssertionError("unexpected open")) as read, \
+                patch("embervale_world_editor.subprocess.Popen") as spawn:
+            with self.assertRaisesRegex(StudioError, "2 MiB"):
+                self.player.start(self.bridge, self.game)
+            read.assert_not_called()
+            spawn.assert_not_called()
+
+    def test_growing_file(self):
+        stream = Mock()
+        stream.__enter__ = Mock(return_value=stream)
+        stream.__exit__ = Mock(return_value=False)
+        stream.read.return_value = b"x" * (2 * 1024 * 1024 + 1)
+        with patch.object(Path, "open", return_value=stream), \
+                patch("embervale_world_editor.subprocess.Popen") as spawn:
+            with self.assertRaisesRegex(StudioError, "2 MiB"):
+                self.player.start(self.bridge, self.game)
+            stream.read.assert_called_once_with(2 * 1024 * 1024 + 1)
+            spawn.assert_not_called()
+
+    def test_valid(self):
+        process = Mock()
+        process.poll.return_value = 0
+        with patch("embervale_world_editor.StudioBridge") as importer, \
+                patch("embervale_world_editor.subprocess.Popen", return_value=process) as launch:
+            self.player.start(self.bridge, self.game)
+            cwd = Path(launch.call_args.kwargs["cwd"])
+            snapshot = cwd / "world.json"
+            self.assertEqual(snapshot.read_bytes(), self.target.read_bytes())
+            importer.assert_called_once_with(self.game.resolve(), snapshot)
+            self.assertEqual(launch.call_args.args[0],
+                             [str(self.game.resolve()), "--world", str(snapshot),
+                              "--no-save", "--profile", "fresh"])
+        self.assertEqual(self.player.poll(), 0)
+        self.assertFalse(cwd.exists())
 
 
 class ViewportMathTests(unittest.TestCase):
