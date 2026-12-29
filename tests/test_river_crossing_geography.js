@@ -271,3 +271,33 @@ check(absentF.directSteps===null && absentF.viaSteps===null && absentF.extraStep
 check(JSON.stringify(unsafe.clueLegs)===JSON.stringify(scenario(safety,"open").clueLegs),
     "independent local story legs do not depend on a safe spawn");
 console.log("Optional story stop detours: 10 checks passed");
+
+
+// Distinguish an available shortest visit from an unavoidable one. The
+// excluded vertex is not a wall and must not alter diagonal corner clearance.
+for (const name of ["open","northClosed"]) {
+    const c=clueLeg(scenario(safety,name),"C");
+    check(c.directSteps===51 && c.viaSteps===51 && c.withoutViewSteps===51 &&
+        c.shortestVisit==="some", "repair verge is avoidable at no movement cost: "+name);
+}
+check(clueLeg(scenario(safety,"southClosed"),"C").shortestVisit==="none",
+    "closed southern crossing puts the repair verge off every shortest route");
+check(clueLeg(both,"C").shortestVisit==="unreachable" &&
+    clueLeg(both,"C").withoutViewSteps===null, "disconnected leg has no shortest visit");
+check(safety.scenarios.every(s=>s.clueLegs.filter(p=>p.id!=="C").every(p=>
+    p.shortestVisit==="none" && p.withoutViewSteps===p.directSteps)),
+    "landing and quarry cues are avoidable at the direct minimum");
+check(blockedB.shortestVisit==="none" && hostileF.shortestVisit==="none",
+    "unavailable optional vertices do not imply unavoidable visits");
+check(absentF.shortestVisit==="unreachable" && absentF.withoutViewSteps===null,
+    "missing exact endpoint remains unreachable");
+const forcedVisit=clone();
+forcedVisit.placements.find(p=>p.id==="npc.nessa_thorne.001").position=
+    {x:47,y:62,surface_id:"ground"};
+for (const [x,y] of [[47,61],[46,62],[48,62]])
+    forcedVisit.terrain.rows[y]=forcedVisit.terrain.rows[y].slice(0,x)+"W"+forcedVisit.terrain.rows[y].slice(x+1);
+const forcedC=clueLeg(scenario(auditRiverCrossing(forcedVisit).safeRoutes,"open"),"C");
+check(forcedC.directSteps!==null && forcedC.viaSteps===forcedC.directSteps &&
+    forcedC.withoutViewSteps===null && forcedC.shortestVisit==="all",
+    "a sole legal service approach at the view is an unavoidable visit");
+console.log("Shortest story visit classification: 8 checks passed");

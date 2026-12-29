@@ -67,11 +67,11 @@ function auditRiverCrossing(snapshot) {
     }
     // Multi-source BFS gives the minimum over legal interaction tiles without
     // assuming which tile the live movement system actually chooses.
-    function distancesFrom(starts, closed = new Set()) {
+    function distancesFrom(starts, closed = new Set(), avoidVisit = null) {
         const result = new Map(), queue = [];
         for (const start of starts) {
             const k = key(...start);
-            if (walk(...start, closed) && !result.has(k)) {
+            if (k !== avoidVisit && walk(...start, closed) && !result.has(k)) {
                 result.set(k, 0);
                 queue.push(start);
             }
@@ -80,7 +80,7 @@ function auditRiverCrossing(snapshot) {
             const [x, y] = queue[i];
             for (const [dx, dy] of directions) {
                 const nx = x + dx, ny = y + dy, k = key(nx, ny);
-                if (!walk(nx, ny, closed) || result.has(k) ||
+                if (k === avoidVisit || !walk(nx, ny, closed) || result.has(k) ||
                     (dx && dy && (!walk(x + dx, y, closed) || !walk(x, y + dy, closed)))) continue;
                 result.set(k, result.get(key(x, y)) + 1);
                 queue.push([nx, ny]);
@@ -269,15 +269,22 @@ function auditRiverCrossing(snapshot) {
             const source = snapshot.placements.find(p=>p.id===from);
             const destination = snapshot.placements.find(p=>p.id===to);
             if (!source || !destination)
-                return {id,from,to,directSteps:null,viaSteps:null,extraSteps:null};
+                return {id,from,to,directSteps:null,viaSteps:null,extraSteps:null,
+                    withoutViewSteps:null,shortestVisit:"unreachable"};
             const {x,y} = clueViews.find(p=>p.id===id);
             const origin = distancesFrom(approach(source), closed);
             const directSteps = cost(origin,destination);
             const first = origin.get(key(x,y));
             const second = cost(distancesFrom([[x,y]],closed),destination);
             const viaSteps = first===undefined || second===null ? null : first+second;
+            // Avoid entering the view vertex, not walking diagonally past it.
+            // Corner clearance is unchanged: this is a visit, not an obstacle.
+            const withoutViewSteps = cost(distancesFrom(approach(source), closed, key(x,y)),destination);
+            const shortestVisit = directSteps===null ? "unreachable" :
+                viaSteps!==directSteps ? "none" : withoutViewSteps===directSteps ? "some" : "all";
             return {id,from,to,directSteps,viaSteps,
-                extraSteps:directSteps===null || viaSteps===null ? null : viaSteps-directSteps};
+                extraSteps:directSteps===null || viaSteps===null ? null : viaSteps-directSteps,
+                withoutViewSteps,shortestVisit};
         });
         return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets,
             clueViews:views,workshopLegs,clueLegs};

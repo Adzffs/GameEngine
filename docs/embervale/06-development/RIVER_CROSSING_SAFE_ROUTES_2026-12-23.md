@@ -209,3 +209,21 @@ A safe view from spawn does not establish whether the cue interrupts a useful wo
 All distances are movement steps in the existing conservative static graph, not elapsed ticks, click-to-move choices, detection predictions or required detours. The three exact maps agree. C can fit an ordinary shortest screened working route when the southern crossing is open; it is the best first passive environmental cue to observe. B and F should remain optional exploration and not required journal objectives. In particular, F is a local eastern route even with both crossings closed, which does not imply reachability from the western spawn. Do not infer that players will actually choose the C viewing tile or see any cue; no props are installed.
 
 Verification: 92 actual check invocations passed in isolated V8 using the fetched exact source, augmented test module and canonical/published map blob `7b6bb74b8fed3b92117cd38a50b89ec84d0aa508` and landmark draft blob `8f10150f74bc19f543e64a4483efcf6db0b2aa3a`. Ten new checks cover the open/closure distances, disconnected routes, nonnegative detours, wet/hostile views, missing exact copper endpoint and independence from an unsafe spawn. Removing only the new clueLegs fields reproduces the previous full reports on all three maps. Native Git ls-remote failed DNS; Node CLI, actual engine route selection, visual recognition, importer and uncoached play remain unverified. GAME-002/003/005/007, W1/W2, STUDIO-051 and QA-002 remain open. Next: native acceptance first; then observe whether an uncoached player naturally passes the C view on the southern working route, compare B/F as optional stops, and retain the no-clue control. No runtime, map, canon, save, CI, spending or release changes.
+
+
+## 29 December 10:00 — distinguish optional shortest visits from unavoidable ones
+
+Reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, #74 `0fdd9ed1bf73c2479ea2621643157d98cd336eb1`, #82 `44eadbd774ea08caa1937dcd52872c507e8a55ae`, #51 `a0972bfa236cb1cf664f4149e08208695cc910c1`, both roadmap/backlog versions, 29 open PR inventories and two issues. #74/#61 contain earlier geography work; #82 owns this incremental diagnostic. #51 remains proposed lore. Native Git checkout again failed DNS, so integrated gameplay and Windows recovery remain first priority.
+
+The zero-detour result for C does not establish that every equally short route passes its exact view. For each screened leg, calculate a third minimum, `withoutViewSteps`, using the existing breadth-first search with that one destination/source vertex excluded from visits. Do not change diagonal flank clearance: a view is not a wall. Classify `shortestVisit` as all, some, none or unreachable by comparing direct, via and avoiding minima. This is a static exact-tile diagnostic, not a visibility cone, route likelihood or live movement prediction.
+
+| Crossing state | B | C | F |
+|---|---|---|---|
+| Open | none | some (51 via / 51 avoiding) | none |
+| North closed | none | some (51 / 51) | none |
+| South closed | none | none (91 via / 59 avoiding) | none |
+| Both closed | none | unreachable | none |
+
+All three exact snapshots agree. The repair verge is a reasonable first passive storytelling candidate, but a shortest route can miss it at no extra cost; observe natural camera-scale recognition rather than treating the cue as guaranteed or forcing a detour. Do not relocate or install props on this evidence alone.
+
+Verification: 100 check invocations passed in isolated V8, including eight new checks for mixed visit ties, off-shortest and disconnected cases, blocked/hostile views, missing endpoints and a synthetic unavoidable sole approach. Removing only the two new fields reproduces the previous complete reports for all three exact snapshots. Native Node CLI, importer, actual route choice, player-scale visibility and integrated gameplay remain unverified. GAME-002/003/005/007, W1/W2, STUDIO-051 and QA-002 remain open; no gate closed. Next: native verification, then paired C cue/no-cue observation at real game scale with unconstrained route choice. No map, runtime, canon, save, CI, spending or release changes.
