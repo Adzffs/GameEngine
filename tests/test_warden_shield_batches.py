@@ -42,6 +42,18 @@ class ShieldBatchTests(unittest.TestCase):
             with self.subTest(records=records), self.assertRaises(ValueError):
                 check_shield_batches(log(*records), 'shields', 1, 10, 5, 9, 1)
 
+    def test_zero_duration_phase_is_rejected(self):
+        for field, value in (('gather_ticks', 2), ('craft_ticks', 3), ('sale_ticks', 2)):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'positive phase duration'):
+                bad = BATCH.replace(f'{field}={value}', f'{field}=0')
+                check_shield_batches(log(bad), 'shields', 1, 10, 5, 9, 1)
+
+    def test_positive_minimum_durations(self):
+        minimal = BATCH.replace('gather_ticks=2', 'gather_ticks=1').replace(
+            'craft_ticks=3', 'craft_ticks=1').replace('sale_ticks=2', 'sale_ticks=1')
+        result = check_shield_batches(log(minimal), 'shields', 1, 3, 5, 9, 1)
+        self.assertEqual(result['other_prep_ticks'], 0)
+
     def test_bad_placement(self):
         for trace in (BATCH + '\n' + log(), log() + '\n' + BATCH,
                       log(BATCH).replace(TARGET, ''), log(BATCH).replace(TAG, '')):

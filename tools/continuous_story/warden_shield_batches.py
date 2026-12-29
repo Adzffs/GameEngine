@@ -32,6 +32,10 @@ def check_shield_batches(log, funding, sales, prep_ticks, coins_before,
         number, pairs, gather, craft, sale = map(int, match.groups())
         if number != expected or not 1 <= pairs <= 4:
             raise ValueError('invalid shield batch sequence or pair count')
+        # A nonempty batch executes gathering, crafting and shop commands.
+        # Zero ticks in any phase cannot describe the pinned wrapper's work.
+        if min(gather, craft, sale) <= 0:
+            raise ValueError('shield batch requires positive phase duration')
         batches.append(dict(batch=number, pairs=pairs, gather_ticks=gather,
                             craft_ticks=craft, sale_ticks=sale))
     totals = {key: sum(batch[key] for batch in batches)
