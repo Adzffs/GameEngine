@@ -237,3 +237,37 @@ const mixedStartLegs = scenario(auditRiverCrossing(mixedStarts).safeRoutes,"open
 check(mixedStartLegs.every(p => p.shortestRisk === "mixed"),
     "multi-source propagation must include risky zero-distance furnace approaches");
 console.log("Local workshop shortest-path risk: 6 checks passed");
+
+
+// Optional story stops must remain distinct from mandatory service routes.
+const clueLeg = (s,id) => s.clueLegs.find(p=>p.id===id);
+const expectedClueLegs = [
+    ["B",22,37,15],["C",51,51,0],["F",14,30,16]
+];
+for (const name of ["open","northClosed"]) {
+    check(JSON.stringify(scenario(safety,name).clueLegs.map(p=>[p.id,p.directSteps,p.viaSteps,p.extraSteps]))===
+        JSON.stringify(expectedClueLegs), "expected optional stop cost: "+name);
+}
+check(clueLeg(scenario(safety,"southClosed"),"C").extraSteps===32,
+    "visiting the south approach with its crossing closed requires a detour");
+check(clueLeg(both,"C").directSteps===null && clueLeg(both,"C").viaSteps===null &&
+    clueLeg(both,"C").extraSteps===null, "disconnected service leg does not report a detour");
+check(clueLeg(both,"F").extraSteps===16 && clueLeg(both,"B").extraSteps===15,
+    "independent local stops remain connected on each bank");
+check(safety.scenarios.every(s=>s.clueLegs.every(p=>p.viaSteps===null ||
+    (p.directSteps!==null && p.extraSteps===p.viaSteps-p.directSteps && p.extraSteps>=0))),
+    "screened stop cannot improve the direct minimum");
+const blockedB=clueLeg(scenario(auditRiverCrossing(wetView).safeRoutes,"open"),"B");
+check(blockedB.directSteps!==null && blockedB.viaSteps===null && blockedB.extraSteps===null,
+    "blocked optional view does not erase a viable direct service route");
+const hostileF=clueLeg(scenario(auditRiverCrossing(dangerView).safeRoutes,"open"),"F");
+check(hostileF.directSteps!==null && hostileF.viaSteps===null && hostileF.extraSteps===null,
+    "threatened optional view does not erase a viable direct service route");
+const missingClueOrigin=clone();
+missingClueOrigin.placements=missingClueOrigin.placements.filter(p=>p.id!=="resource.copper_rock.001");
+const absentF=clueLeg(scenario(auditRiverCrossing(missingClueOrigin).safeRoutes,"open"),"F");
+check(absentF.directSteps===null && absentF.viaSteps===null && absentF.extraSteps===null,
+    "missing exact service endpoint is not replaced with another copper node");
+check(JSON.stringify(unsafe.clueLegs)===JSON.stringify(scenario(safety,"open").clueLegs),
+    "independent local story legs do not depend on a safe spawn");
+console.log("Optional story stop detours: 10 checks passed");

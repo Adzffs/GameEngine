@@ -257,8 +257,30 @@ function auditRiverCrossing(snapshot) {
             return {id:p.id, ordinarySteps, safeSteps, shortestRisk,
                 detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps};
         });
+        // Optional #51 observation stops on illustrative service-to-service legs.
+        // The exact view is a shared intermediate vertex: the two screened
+        // minima can be added without assuming incompatible approach tiles.
+        // Local bounds only, not actual player itinerary or a canon decision.
+        const clueLegs = [
+            ["B","station.bank.001","npc.nessa_thorne.001"],
+            ["C","npc.nessa_thorne.001","station.furnace.001"],
+            ["F","resource.copper_rock.001","station.furnace.001"]
+        ].map(([id,from,to]) => {
+            const source = snapshot.placements.find(p=>p.id===from);
+            const destination = snapshot.placements.find(p=>p.id===to);
+            if (!source || !destination)
+                return {id,from,to,directSteps:null,viaSteps:null,extraSteps:null};
+            const {x,y} = clueViews.find(p=>p.id===id);
+            const origin = distancesFrom(approach(source), closed);
+            const directSteps = cost(origin,destination);
+            const first = origin.get(key(x,y));
+            const second = cost(distancesFrom([[x,y]],closed),destination);
+            const viaSteps = first===undefined || second===null ? null : first+second;
+            return {id,from,to,directSteps,viaSteps,
+                extraSteps:directSteps===null || viaSteps===null ? null : viaSteps-directSteps};
+        });
         return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets,
-            clueViews:views,workshopLegs};
+            clueViews:views,workshopLegs,clueLegs};
     }
     const safeRoutes = {
         excludedTiles:danger.size,
