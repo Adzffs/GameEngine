@@ -358,6 +358,39 @@ class ReviewTests(unittest.TestCase):
         self.assertIn('QuestDefinitionTests', runner.REQUIRED_TESTS)
         self.assert_missing_persistence_test('QuestDefinitionTests')
 
+    def test_missing_dialogue_definition_registration(self):
+        self.assertIn('DialogueDefinitionTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('DialogueDefinitionTests')
+
+    def test_client_mode_missing_dialogue_definition_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing_headless='DialogueDefinitionTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['DialogueDefinitionTests'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_missing_quest_world_integration_registration(self):
+        self.assertIn('QuestWorldIntegrationTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('QuestWorldIntegrationTests')
+
+    def test_client_mode_missing_quest_world_integration_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing_headless='QuestWorldIntegrationTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['QuestWorldIntegrationTests'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_missing_quest_dialogue_integration_registration(self):
+        self.assertIn('QuestDialogueIntegrationTests', runner.REQUIRED_TESTS)
+        self.assert_missing_persistence_test('QuestDialogueIntegrationTests')
+
+    def test_client_mode_missing_quest_dialogue_integration_registration(self):
+        sdl_dir, commit, tree = self.client_fixture(missing_headless='QuestDialogueIntegrationTests')
+        result = runner.review(self.source, self.output, commit, tree, 1, sdl_dir=sdl_dir)
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], ['QuestDialogueIntegrationTests'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
     def test_missing_pcm_peak_registration(self):
         self.assertIn('AudioPcmPeakTests', runner.REQUIRED_TESTS)
         self.assert_missing_persistence_test('AudioPcmPeakTests')
@@ -418,6 +451,32 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['ctest_nonpassing'], ['AudioFeedbackTests'])
         self.assertEqual(next(x for x in result['steps'] if x['name'] == 'ctest')['exit_code'], 0)
 
+    def test_invalid_inventory_retains_failed_receipt(self):
+        commit, tree = self.fixture()
+        valid = json.dumps({'tests': [{'name': name} for name in sorted(runner.REQUIRED_TESTS)]})
+        original_run = subprocess.run
+        for i, content in enumerate(('null', '[]', '{"tests": null}', '{"tests": {}}',
+                                     '{"tests": [null]}', '{"tests": [{"name": []}]}',
+                                     '{"tests": [{"name": ""}]}', '{"tests": [{"name": 7}]}',
+                                     '{"tests": [{"name": "A"}, {"name": "A"}]}',
+                                     '{"tests": [], ' + valid[1:],
+                                     '{"tests": [{"name": "A", "name": "B"}]}')):
+            with self.subTest(content=content):
+                def run(command, *args, **kwargs):
+                    if '--show-only=json-v1' in command:
+                        kwargs['stdout'].write(content.encode('utf-8'))
+                        return subprocess.CompletedProcess(command, 0)
+                    return original_run(command, *args, **kwargs)
+                output = self.root / f'evidence-{i}'
+                with patch.object(runner.subprocess, 'run', side_effect=run):
+                    result = runner.review(self.source, output, commit, tree, 1)
+                self.assertEqual(result['status'], 'failed')
+                self.assertIn('CTest inventory', result['error'])
+                self.assertEqual(result, json.loads((output / 'receipt.json').read_text()))
+                self.assertEqual((output / 'inventory.log').read_text(), content)
+                self.assertNotIn('ctest', {step['name'] for step in result['steps']})
+                self.assertFalse((output / 'ctest.junit.xml').exists())
+
     def test_incomplete_or_duplicate_junit_refused(self):
         report = self.root / 'report.xml'
         for content in ('<testsuite/>', '<testsuite><testcase name="A" status="run"/>'
@@ -425,6 +484,23 @@ class ReviewTests(unittest.TestCase):
             report.write_text(content)
             with self.assertRaises(ValueError):
                 runner.ctest_evidence(report, {'A'})
+
+    def test_contradictory_junit_aggregates_refused(self):
+        report = self.root / 'report.xml'
+        for attr in ('tests="2"', 'tests="0"', 'tests="oops"', 'failures="1"',
+                     'disabled="1"', 'skipped="1"', 'errors="1"', 'failures="-1"'):
+            with self.subTest(attr=attr):
+                report.write_text(f'<testsuite {attr}><testcase name="A" status="run"/></testsuite>')
+                with self.assertRaisesRegex(ValueError, 'CTest JUnit aggregate'):
+                    runner.ctest_evidence(report, {'A'})
+
+    def test_consistent_or_minimal_junit_aggregates_accepted(self):
+        report = self.root / 'report.xml'
+        for attr in ('', 'tests="1" failures="0" disabled="0" skipped="0"'):
+            with self.subTest(attr=attr):
+                report.write_text(f'<testsuite {attr}><testcase name="A" status="run"/></testsuite>')
+                self.assertEqual(runner.ctest_evidence(report, {'A'}),
+                                 {'ctest_reported': 1, 'ctest_nonpassing': [], 'ctest_passed': 1})
 
     def test_pin_mismatch_and_dirty_checkout_refused(self):
         commit, tree = self.fixture()

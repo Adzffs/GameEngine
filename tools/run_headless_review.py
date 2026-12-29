@@ -23,6 +23,8 @@ REQUIRED_TESTS = {
     'PlayerStatTotalTests', 'InventoryStackOperationsTests', 'AudioFeedbackTests',
     # Protect the authored-content and PCM gates in both build modes.
     'ContentValidationTests', 'QuestDefinitionTests', 'AudioPcmPeakTests',
+    # The content-safety candidate also requires the dialogue/quest journey gates.
+    'DialogueDefinitionTests', 'QuestWorldIntegrationTests', 'QuestDialogueIntegrationTests',
 }
 
 
@@ -103,6 +105,31 @@ def reject_git_overrides(source):
         raise ValueError('Unset repository-local Git environment variables: ' + ', '.join(inherited))
 
 
+def ctest_inventory_names(path):
+    def unique_object(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f'Duplicate field in CTest inventory: {key}')
+            obj[key] = value
+        return obj
+
+    try:
+        inventory = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_object)
+    except (json.JSONDecodeError, RecursionError) as exc:
+        raise ValueError('Invalid CTest inventory JSON') from exc
+    if not isinstance(inventory, dict) or not isinstance(inventory.get('tests'), list):
+        raise ValueError('Invalid CTest inventory tests list')
+    tests = inventory['tests']
+    if not all(isinstance(test, dict) and isinstance(test.get('name'), str) and test['name']
+               for test in tests):
+        raise ValueError('Invalid CTest inventory names')
+    names = {test['name'] for test in tests}
+    if len(names) != len(tests):
+        raise ValueError('Duplicate names in CTest inventory')
+    return names
+
+
 def ctest_evidence(path, expected):
     root = ET.parse(path).getroot()
     if root.tag != 'testsuite':
@@ -114,6 +141,14 @@ def ctest_evidence(path, expected):
     nonpassing = sorted(case.attrib['name'] for case in cases
                         if case.get('status') != 'run' or any(
                             case.find(tag) is not None for tag in ('failure', 'error', 'skipped')))
+    # CTest also emits aggregate counts. Never promote an internally
+    # contradictory report to a complete pass. Older/minimal reports may omit
+    # these attributes; the exact testcase inventory remains mandatory.
+    if 'tests' in root.attrib and root.get('tests') != str(len(cases)):
+        raise ValueError('CTest JUnit aggregate test count differs from testcase inventory')
+    if not nonpassing and any(root.get(key, '0') != '0'
+                              for key in ('failures', 'disabled', 'skipped', 'errors')):
+        raise ValueError('CTest JUnit aggregate counts contradict passing testcases')
     return {'ctest_reported': len(cases), 'ctest_nonpassing': nonpassing,
             'ctest_passed': len(cases) - len(nonpassing)}
 
@@ -215,10 +250,7 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
         ):
             if not run(name, command):
                 raise ValueError(f'{name} failed; see its log')
-        inventory = json.loads((output / 'inventory.log').read_text(encoding='utf-8'))
-        names = {test['name'] for test in inventory['tests']}
-        if len(names) != len(inventory['tests']):
-            raise ValueError('Duplicate names in CTest inventory')
+        names = ctest_inventory_names(output / 'inventory.log')
         missing = sorted(required - names)
         receipt.update({('registered_all' if client else 'registered_headless'): len(names),
                         'missing_required': missing})

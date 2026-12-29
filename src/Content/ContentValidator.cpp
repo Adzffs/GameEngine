@@ -287,20 +287,12 @@ ContentValidationReport ContentValidator::ValidateAll()
         else
             AppendShopDefinitionValidation(shopId, *shop, report);
     }
-    std::set<DialogueId> registeredDialogueIds;
+    std::vector<std::pair<DialogueId, const DialogueDefinition *>> dialogueRegistrations;
     for (DialogueId dialogueId : DialogueDefinitionDatabase::GetAllDialogueIds())
-    {
-        if (!registeredDialogueIds.insert(dialogueId).second)
-        {
-            report.AddError("DialogueDefinition", "duplicate", "registered dialogue ID must be unique");
-            continue;
-        }
-        const DialogueDefinition *dialogue = DialogueDefinitionDatabase::TryGet(dialogueId);
-        if (dialogue == nullptr)
-            report.AddError("DialogueDefinition", "missing", "registered dialogue must resolve");
-        else
-            AppendDialogueDefinitionValidation(*dialogue, report);
-    }
+        dialogueRegistrations.emplace_back(dialogueId, DialogueDefinitionDatabase::TryGet(dialogueId));
+    const ContentValidationReport dialogueReport = ValidateDialogueRegistrations(dialogueRegistrations);
+    for (const ContentValidationIssue &issue : dialogueReport.GetIssues())
+        report.AddError(issue.category, issue.contentID, issue.message);
     ContentValidationReport questReport =
         ValidateQuestDefinitions(QuestDefinitionDatabase::GetAll());
     for (const ContentValidationIssue &issue : questReport.GetIssues())
@@ -338,19 +330,38 @@ void ContentValidator::AppendQuestDefinitionValidation(
     if (!QuestDefinitionDatabase::IsValidDefinition(definition))
         report.AddError("QuestDefinition", contentID,
             "quest definition fields are invalid");
-    const NpcDefinition *giver =
-        NpcDefinitionDatabase::TryGet(definition.giver.npcType);
-    const DialogueDefinition *dialogue =
-        DialogueDefinitionDatabase::TryGet(definition.giver.dialogueId);
-    if (giver == nullptr || giver->kind != NpcKind::FRIENDLY)
+    const auto isTalkable = [](const NpcDefinition *npc)
+    {
+        return npc != nullptr && npc->kind == NpcKind::FRIENDLY &&
+            std::find(npc->interactions.begin(), npc->interactions.end(),
+                NpcInteractionType::TALK) != npc->interactions.end() &&
+            DialogueDefinitionDatabase::TryGet(npc->dialogueId) != nullptr;
+    };
+    const auto validateRecipient = [&](NpcType type, DialogueId dialogueId,
+        DialogueNodeId nodeId, const std::string &role)
+    {
+        const NpcDefinition *npc = NpcDefinitionDatabase::TryGet(type);
+        if (!isTalkable(npc))
+            report.AddError("QuestDefinition", contentID,
+                role + " must be a known friendly NPC with dialogue");
+        if (npc != nullptr && npc->dialogueId != dialogueId)
+            report.AddError("QuestDefinition", contentID,
+                role + " dialogue must match the NPC's registered dialogue");
+        if (DialogueDefinitionDatabase::TryGet(dialogueId) == nullptr ||
+            DialogueDefinitionDatabase::TryGetNode(dialogueId, nodeId) == nullptr)
+            report.AddError("QuestDefinition", contentID,
+                role + " dialogue node must resolve");
+    };
+    validateRecipient(definition.giver.npcType, definition.giver.dialogueId,
+        definition.giver.interactionNodeId, "quest giver");
+    const auto &alternate = definition.alternateCompletion;
+    if (alternate.npcType != NpcType::NONE)
+        validateRecipient(alternate.npcType, alternate.dialogueId,
+            alternate.interactionNodeId, "alternate quest recipient");
+    if (definition.objectiveType == QuestObjectiveType::TALK_TO_CHARACTER &&
+        !isTalkable(NpcDefinitionDatabase::TryGet(definition.objectiveNpc)))
         report.AddError("QuestDefinition", contentID,
-            "quest giver must be a known friendly NPC");
-    if (dialogue == nullptr ||
-        DialogueDefinitionDatabase::TryGetNode(
-            definition.giver.dialogueId,
-            definition.giver.interactionNodeId) == nullptr)
-        report.AddError("QuestDefinition", contentID,
-            "quest giver dialogue node must resolve");
+            "talk objective must target a known friendly NPC with dialogue");
 }
 
 ContentValidationReport ContentValidator::ValidateItemDefinition(
@@ -621,6 +632,36 @@ ContentValidationReport ContentValidator::ValidateDialogueDefinitions(
                     report.AddError("DialogueDefinition", "duplicate",
                                     "choice IDs must be globally unique across dialogues");
     }
+    return report;
+}
+
+ContentValidationReport ContentValidator::ValidateDialogueRegistrations(
+    const std::vector<std::pair<DialogueId, const DialogueDefinition *>> &registrations)
+{
+    ContentValidationReport report;
+    std::set<DialogueId> registeredIds;
+    std::vector<DialogueDefinition> definitions;
+    definitions.reserve(registrations.size());
+    for (const auto &[id, definition] : registrations)
+    {
+        const std::string contentID = std::to_string(static_cast<int>(id));
+        if (!registeredIds.insert(id).second)
+        {
+            report.AddError("DialogueDefinition", contentID, "registered dialogue ID must be unique");
+            continue;
+        }
+        if (definition == nullptr)
+        {
+            report.AddError("DialogueDefinition", contentID, "registered dialogue must resolve");
+            continue;
+        }
+        if (definition->id != id)
+            report.AddError("DialogueDefinition", contentID, "registered dialogue ID must match definition ID");
+        definitions.push_back(*definition);
+    }
+    const ContentValidationReport catalogueReport = ValidateDialogueDefinitions(definitions);
+    for (const ContentValidationIssue &issue : catalogueReport.GetIssues())
+        report.AddError(issue.category, issue.contentID, issue.message);
     return report;
 }
 
@@ -1614,12 +1655,27 @@ void ContentValidator::AppendRecipeValidation(
             patternCounts[slot.itemType]++;
         }
 
+        std::size_t remaining = pattern.slots.size();
+        bool quantitiesFitGrid = true;
         for (const RecipeIngredient &ingredient : ingredients)
         {
+            if (ingredient.amount <= 0 ||
+                static_cast<std::size_t>(ingredient.amount) > remaining)
+            {
+                quantitiesFitGrid = false;
+                break;
+            }
+            remaining -= static_cast<std::size_t>(ingredient.amount);
             ingredientCounts[ingredient.itemType] += ingredient.amount;
         }
 
-        if (containsTag)
+        if (!quantitiesFitGrid)
+        {
+            report.AddError(
+                "Recipe", contentID,
+                "crafting ingredient quantities must fit the grid");
+        }
+        else if (containsTag)
         {
             CraftingPattern ingredientSetPattern = pattern;
             ingredientSetPattern.type = CraftingPatternType::SHAPELESS;
@@ -1650,8 +1706,8 @@ void ContentValidator::AppendRecipeValidation(
             }
         }
 
-        if ((patternCounts.empty() && !containsTag) ||
-            (!containsTag && patternCounts != ingredientCounts))
+        if (quantitiesFitGrid && !containsTag &&
+            (patternCounts.empty() || patternCounts != ingredientCounts))
         {
             report.AddError(
                 "Recipe",
@@ -1996,9 +2052,8 @@ void ContentValidator::AppendNpcSpawnValidation(
         return;
     }
 
-    Map map(mapWidth, mapHeight);
-
-    if (!map.IsValidPosition(
+    if (!Map::IsInitialPositionWalkable(
+            mapWidth, mapHeight,
             definition.spawnPosition.GetX(),
             definition.spawnPosition.GetY()))
     {

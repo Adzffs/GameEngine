@@ -1,5 +1,6 @@
 #include "TestSupport.h"
 
+#include <limits>
 #include <type_traits>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "../src/Reward/RewardTableRegistry.h"
 #include "../src/Reward/WeightedRewardEntry.h"
 #include "../src/World/Development/DevelopmentWorldContent.h"
+#include "../src/World/Map.h"
 #include "../src/World/Object/Resource/ResourceDatabase.h"
 #include "../src/NPC/NpcDefinitionDatabase.h"
 #include "../src/NPC/NpcSpawnDatabase.h"
@@ -925,6 +927,42 @@ int main()
                 .IsValid(),
             "Skillless Crafting Table recipe with an exact pattern validates");
 
+        // Both item and tag patterns must reject before unbounded aggregation.
+        CraftingPattern fullTaggedPattern{};
+        fullTaggedPattern.type = CraftingPatternType::SHAPELESS;
+        fullTaggedPattern.slots.fill(CraftingIngredient::ForTag(ItemTag::LOGS));
+        const CraftingPattern taggedLogPattern{
+            CraftingPatternType::SHAPELESS,
+            {CraftingIngredient::ForTag(ItemTag::LOGS)}};
+        const auto validateGrid = [](std::vector<RecipeIngredient> ingredients,
+                                     const CraftingPattern &pattern)
+        {
+            const RecipeDefinition recipe(
+                RecipeType::WOODEN_PLANKS, "Grid boundary fixture",
+                StationType::CRAFTING_TABLE, SkillType::NONE, 0, 0, 1,
+                ingredients, ItemType::WOODEN_PLANKS, 4, pattern, false);
+            return ContentValidator::ValidateRecipeDefinition(
+                RecipeType::WOODEN_PLANKS, recipe);
+        };
+        test.Expect(validateGrid({{ItemType::LOG, 9}}, fullTaggedPattern).IsValid(),
+                    "A tagged recipe may fill all nine grid slots");
+        const int largestQuantity = std::numeric_limits<int>::max();
+        for (const CraftingPattern &pattern : {logPattern, taggedLogPattern})
+        {
+            for (const auto &ingredients : std::vector<std::vector<RecipeIngredient>>{
+                     {{ItemType::LOG, 10}},
+                     {{ItemType::LOG, largestQuantity}},
+                     {{ItemType::LOG, largestQuantity}, {ItemType::LOG, 1}},
+                     {{ItemType::LOG, 5}, {ItemType::OAK_LOG, 5}},
+                     {{ItemType::LOG, std::numeric_limits<int>::min()}}})
+            {
+                const auto report = validateGrid(ingredients, pattern);
+                test.Expect(!report.IsValid() &&
+                    ContainsMessage(report, "crafting ingredient quantities must fit the grid"),
+                    "Out-of-range grid ingredient quantities reject before aggregation or expansion");
+            }
+        }
+
         RecipeDefinition missingCraftingPattern(
             RecipeType::WOODEN_PLANKS,
             "Missing crafting pattern",
@@ -1183,6 +1221,62 @@ int main()
                  false)
                  .IsValid(),
             "Blocked-tile monster spawn is rejected");
+
+        // Initial map semantics must agree with actual small maps, including
+        // the seeded pond and positions just outside their boundaries.
+        bool initialWalkabilityMatches = true;
+        for (int width = 0; width <= 32; ++width)
+            for (int height = 0; height <= 32; ++height)
+            {
+                Map map(width, height);
+                for (int x = -1; x <= width; ++x)
+                    for (int y = -1; y <= height; ++y)
+                        if (map.IsValidPosition(x, y) !=
+                            Map::IsInitialPositionWalkable(width, height, x, y))
+                            initialWalkabilityMatches = false;
+            }
+        test.Expect(initialWalkabilityMatches,
+                    "Initial walkability agrees with constructed maps");
+        const int largest = std::numeric_limits<int>::max();
+        const int smallest = std::numeric_limits<int>::min();
+        test.Expect(Map::IsInitialPositionWalkable(largest, largest, largest - 1, largest - 1) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, largest, 0) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, 0, largest) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, smallest, 0) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, 0, smallest) &&
+                    !Map::IsInitialPositionWalkable(largest, largest, 10, 10) &&
+                    !Map::IsInitialPositionWalkable(smallest, largest, 0, 0) &&
+                    !Map::IsInitialPositionWalkable(largest, smallest, 0, 0),
+                    "Initial walkability handles extreme coordinates and dimensions without allocation");
+        test.Expect(Map::IsInitialPositionWalkable(11, 11, 9, 10) &&
+                    Map::IsInitialPositionWalkable(11, 11, 10, 9),
+                    "Only the seeded pond tile is blocked on an initial map");
+        Map alteredMap(20, 20);
+        alteredMap.SetTileType(2, 3, TileType::WALL);
+        alteredMap.SetTileType(10, 10, TileType::GRASS);
+        test.Expect(!alteredMap.IsValidPosition(2, 3) &&
+                    Map::IsInitialPositionWalkable(20, 20, 2, 3) &&
+                    alteredMap.IsValidPosition(10, 10) &&
+                    !Map::IsInitialPositionWalkable(20, 20, 10, 10),
+                    "Initial walkability is not a substitute for authored live map collision");
+        NpcSpawnDefinition extremeSpawn = validSpawn;
+        extremeSpawn.spawnPosition.SetPosition(largest - 1, largest - 1);
+        test.Expect(ContentValidator::ValidateNpcSpawnDefinition(
+                        extremeSpawn, largest, largest, false).IsValid(),
+                    "Point validation does not allocate a map of the given dimensions");
+        extremeSpawn.spawnPosition.SetPosition(largest, 0);
+        test.Expect(!ContentValidator::ValidateNpcSpawnDefinition(
+                        extremeSpawn, largest, largest, false).IsValid(),
+                    "Point on extreme upper bound rejects without allocation");
+        test.Expect(!ContentValidator::ValidateNpcSpawnDefinition(
+                        blockedTileSpawn, largest, largest, false).IsValid(),
+                    "Seeded pond remains blocked at extreme dimensions");
+        test.Expect(!ContentValidator::ValidateNpcSpawnDefinition(
+                        validSpawn, 0, largest, false).IsValid(),
+                    "Zero dimension remains invalid");
+        test.Expect(!ContentValidator::ValidateNpcSpawnDefinition(
+                        validSpawn, largest, -1, false).IsValid(),
+                    "Negative dimension remains invalid");
 
         NpcDefinition invalidHealth =
             *NpcDefinitionDatabase::TryGet(validSpawn.npcType);

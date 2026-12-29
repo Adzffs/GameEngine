@@ -34,11 +34,18 @@ Map::Map(int width, int height)
 
     tiles.resize(static_cast<size_t>(width) * height);
 
-    if (width > 10 && height > 10)
+    if (width > InitialPondCoordinate && height > InitialPondCoordinate)
     {
-        GetTile(10, 10).SetType(TileType::WATER);
+        GetTile(InitialPondCoordinate, InitialPondCoordinate).SetType(TileType::WATER);
     }
 }
+
+bool Map::IsInitialPositionWalkable(int width, int height, int x, int y)
+{
+    return x >= 0 && y >= 0 && x < width && y < height &&
+           !(x == InitialPondCoordinate && y == InitialPondCoordinate);
+}
+
 void Map::SetTileType(int x, int y, TileType type)
 {
     GetTile(x, y).SetType(type);
