@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from playtest_archive import verify_archive
+from playtest_archive import validate_windows_paths, verify_archive
 
 ROOT = Path(__file__).resolve().parents[1]
 WORLD = Path('content/worlds/river-crossing.blockout.json')
@@ -167,6 +167,15 @@ def checked_build_assets(build, root, stage=None):
     return sorted(expected)
 
 
+def dependency_names(listing):
+    """Validate each UCRT64 import before using it as a filesystem name."""
+    for name in re.findall(r'^[ \t]*DLL Name:[ \t]*([^\r\n]*)', listing, re.MULTILINE):
+        if '/' in name or len(name) <= 4 or not name.lower().endswith('.dll'):
+            raise RuntimeError(f'Invalid DLL dependency name: {name!r}')
+        validate_windows_paths([name])
+        yield name
+
+
 def stage_notice(prefix, stage, name):
     target = stage / 'licenses' / name
     shutil.copytree(prefix / 'share/licenses' / name, target)
@@ -205,10 +214,7 @@ def package(build, prefix, output):
         seen = set()
         while pending:
             listing = subprocess.check_output([dlls / 'objdump.exe', '-p', pending.pop()], text=True, errors='replace')
-            for name in re.findall(r'DLL Name:\s*([^\r\n]+)', listing):
-                name = name.strip()
-                if Path(name).name != name:
-                    raise ValueError('Unexpected dependency path')
+            for name in dependency_names(listing):
                 if name.lower() in seen:
                     continue
                 seen.add(name.lower())
