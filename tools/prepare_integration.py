@@ -16,8 +16,22 @@ def git(repo, *args):
     return result.stdout.strip()
 
 
+def reject_git_overrides(repo):
+    # Discover Git's repository-local environment keys without inheriting them.
+    # In particular, GIT_DIR/GIT_WORK_TREE can redirect the requested checkout.
+    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    result = subprocess.run(['git', 'rev-parse', '--local-env-vars'], cwd=repo, env=env,
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError(f'Cannot discover repository-local Git environment: {result.stderr}')
+    inherited = sorted(set(result.stdout.splitlines()).intersection(os.environ))
+    if inherited:
+        raise RuntimeError('Unset repository-local Git environment variables: ' + ', '.join(inherited))
+
+
 def prepare(repo, destination, base, children, expected_tree=None):
     """Merge sibling commits without touching the active checkout or remote refs."""
+    reject_git_overrides(repo)
     repo = Path(git(repo, 'rev-parse', '--show-toplevel')).resolve()
     # Exact pins must also mean the same thing to subsequent ordinary Git commands.
     # Refuse local history/object overrides rather than removing the user's refs.
