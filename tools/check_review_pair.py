@@ -119,6 +119,17 @@ def check_command_logs(folder, receipt):
     return errors
 
 
+def check_passing_junit_totals(path, count):
+    """CTest's suite totals must also describe a complete pass."""
+    root = ET.parse(path).getroot()
+    totals = {'tests': str(count), 'failures': '0', 'disabled': '0', 'skipped': '0'}
+    if 'errors' in root.attrib:
+        totals['errors'] = '0'
+    for name, expected in totals.items():
+        if root.get(name) != expected:
+            raise ValueError(f'CTest JUnit suite total {name} differs from complete pass')
+
+
 def check_artifacts(path, receipt, *, client):
     """Cross-check existing runner outputs; do not treat them as authenticated."""
     errors = []
@@ -137,9 +148,11 @@ def check_artifacts(path, receipt, *, client):
         count = receipt['registered_all' if client else 'registered_headless']
         if len(names) != count or not set(receipt['required_tests']) <= names:
             raise ValueError('Inventory does not establish all claimed registrations')
-        evidence = ctest_evidence(require_regular_file(folder / 'ctest.junit.xml'), names)
+        junit = require_regular_file(folder / 'ctest.junit.xml')
+        evidence = ctest_evidence(junit, names)
         if any(evidence[key] != receipt[key] for key in evidence):
             raise ValueError('CTest JUnit outcomes differ from receipt')
+        check_passing_junit_totals(junit, count)
     except (OSError, ValueError, TypeError, KeyError, RecursionError, ET.ParseError) as exc:
         errors.append(f'CTest artifacts: {exc}')
     try:

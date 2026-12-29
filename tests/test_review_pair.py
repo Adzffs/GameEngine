@@ -118,7 +118,8 @@ class ReviewPairTests(unittest.TestCase):
                 entries = [{'name': n, 'properties': [{'name': 'LABELS',
                             'value': ['headless' if n in core else 'client']}]} for n in names]
                 (folder / 'inventory.log').write_text(json.dumps({'tests': entries}), encoding='utf-8')
-                suite = ET.Element('testsuite')
+                suite = ET.Element('testsuite', tests=str(len(names)), failures='0',
+                                   disabled='0', skipped='0')
                 for name in names:
                     ET.SubElement(suite, 'testcase', name=name, status='run')
                 ET.ElementTree(suite).write(folder / 'ctest.junit.xml', encoding='utf-8')
@@ -180,6 +181,24 @@ class ReviewPairTests(unittest.TestCase):
             inventory.write_text(original, encoding='utf-8')
             junit = folder / 'ctest.junit.xml'
             original = junit.read_bytes()
+            # Keep every testcase passing while contradicting the suite totals.
+            for field, invalid in (('tests', '0'), ('failures', '1'), ('disabled', '1'),
+                                   ('skipped', '1'), ('errors', '1'), ('tests', None),
+                                   ('failures', None), ('disabled', None), ('skipped', None),
+                                   ('tests', 'invalid')):
+                with self.subTest(junit_total=field, invalid=invalid):
+                    suite = ET.fromstring(original)
+                    if invalid is None:
+                        del suite.attrib[field]
+                    else:
+                        suite.set(field, invalid)
+                    ET.ElementTree(suite).write(junit, encoding='utf-8')
+                    self.assertIn(f'CTest JUnit suite total {field}', run(False)['headless'][0])
+            suite = ET.fromstring(original)
+            suite.set('errors', '0')
+            ET.ElementTree(suite).write(junit, encoding='utf-8')
+            run(True)
+            junit.write_bytes(original)
             suite = ET.parse(junit).getroot()
             ET.SubElement(suite[0], 'failure')
             ET.ElementTree(suite).write(junit, encoding='utf-8')
@@ -207,7 +226,8 @@ class ReviewPairTests(unittest.TestCase):
             names = data['required_tests']
             (folder / 'inventory.log').write_text(json.dumps({
                 'tests': [{'name': name} for name in names]}), encoding='utf-8')
-            suite = ET.Element('testsuite')
+            suite = ET.Element('testsuite', tests=str(len(names)), failures='0',
+                                   disabled='0', skipped='0')
             for name in names:
                 ET.SubElement(suite, 'testcase', name=name, status='run')
             ET.ElementTree(suite).write(folder / 'ctest.junit.xml', encoding='utf-8')
