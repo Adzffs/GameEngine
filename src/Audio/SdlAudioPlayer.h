@@ -26,7 +26,7 @@ public:
 private:
     struct Clip { std::vector<Uint8> samples; };
     struct Voice { SDL_AudioStream *stream = nullptr; Uint64 busyUntil = 0; };
-    std::array<std::array<Clip, 2>, AudioCues.size()> clips;
+    std::array<std::array<Clip, MaximumAudioCueVariants>, AudioCues.size()> clips;
     std::array<Voice, MaximumVoices> voices;
     std::array<unsigned, AudioCues.size()> nextVariant{};
     std::array<Uint64, AudioCues.size()> nextAllowed{};

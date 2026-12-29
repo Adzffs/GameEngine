@@ -1,6 +1,15 @@
 #include "../src/Audio/AudioPcmPeak.h"
+#include "../src/Audio/AudioCue.h"
 #include <array>
 #include <iostream>
+
+static_assert(HasValidAudioCueBounds({"test", 1, 1}));
+static_assert(HasValidAudioCueBounds({"test", MaximumAudioCueVariants, 250}));
+static_assert(!HasValidAudioCueBounds({"test", 0, 250}));
+static_assert(!HasValidAudioCueBounds({"test", -1, 250}));
+static_assert(!HasValidAudioCueBounds({"test", MaximumAudioCueVariants + 1, 250}));
+static_assert(!HasValidAudioCueBounds({"test", 1, 0}));
+static_assert(!HasValidAudioCueBounds({"test", 1, -1}));
 
 int main()
 {

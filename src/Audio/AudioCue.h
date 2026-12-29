@@ -10,6 +10,8 @@ enum class AudioCue : std::size_t
     GATHER, CRAFT, EQUIP, INVENTORY, EAT, COUNT
 };
 
+inline constexpr int MaximumAudioCueVariants = 2;
+
 struct AudioCueDefinition
 {
     const char *file;
@@ -23,6 +25,15 @@ inline constexpr std::array<AudioCueDefinition, static_cast<std::size_t>(AudioCu
     {"miss", 1, 100}, {"gather", 1, 180}, {"craft", 1, 120},
     {"equip", 1, 100}, {"inventory", 1, 90}, {"eat", 1, 150}
 }};
+
+constexpr bool HasValidAudioCueBounds(const AudioCueDefinition &cue)
+{
+    return cue.variants >= 1 && cue.variants <= MaximumAudioCueVariants &&
+        cue.minimumIntervalMs > 0;
+}
+
+static_assert(std::all_of(AudioCues.begin(), AudioCues.end(), HasValidAudioCueBounds),
+    "Audio cue variants must fit playback storage and cooldowns must be positive");
 
 class AudioSettings
 {
