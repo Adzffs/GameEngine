@@ -326,3 +326,29 @@ playtest remain outside this verification. See the [Windows integration
 record](../06-development/STUDIO_WINDOWS_INTEGRATION_VERIFICATION_2026-11-19.md).
 
 </details>
+
+## 29 December — bounded snapshot reads (review candidate)
+
+STUDIO-021/030, QA-002 and #52: the editor's 2 MiB input limit previously
+checked file size before opening but read the whole file during source open and
+saved-draft receipt verification. A file growing between those operations could
+bypass the Python memory bound. All three snapshot read paths (open, saved draft
+receipt, isolated playtest) now share a size precheck and a read of at most the
+limit plus one byte. Exact-limit input remains eligible for the existing schema,
+revision and hash checks. An oversized receipt is not accepted as a saved
+checkpoint; an uncertain output file is left untouched. No C++ write authority,
+world format, gameplay or file-size policy changes. This is a byte-count bound,
+not a general race-free filesystem or hostile-file replacement guarantee.
+
+Evidence: six isolated native Python 3.13.5 checks of the shared helper and
+receipt function passed in both normal and optimized mode: exact limit,
+pre-open oversize rejection, simulated growth, matching receipt, mismatched
+receipt hash and oversized content even with a matching hash. Three permanent
+bridge tests exercise the boundary, growth during open (no backend invocation)
+and growth during receipt (dirty state retained, file not deleted). Existing
+playtest tests use the shared helper. Native checkout DNS failed; the full
+bridge test module, actual C++ session, GUI and integrated acceptance have not
+been executed on this pin. Run the bridge, recovery and publication tests
+before accepting STUDIO-021/030 or REL-002. #51 proposed lore and the frozen
+#74 acceptance baseline are unchanged. This is a narrow review-only child of
+#84, not a new integration baseline.

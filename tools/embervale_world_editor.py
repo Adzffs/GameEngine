@@ -24,6 +24,7 @@ SOURCE_HASH = re.compile(r"^Source SHA-256: ([0-9a-f]{64})$", re.MULTILINE)
 PLACEMENT = re.compile(r"^([RSMN])  ([A-Za-z0-9._-]+)  \((\d+), (\d+)\)", re.MULTILINE)
 KINDS = {"R": "Resource", "S": "Station", "N": "NPC spawn", "M": "Monster spawn"}
 MAX_COMMANDS = 256
+MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024
 PLAYTEST_PROFILES = {"Fresh player": "fresh", "Development": "development"}
 EditorResponse = tuple[str, dict[str, tuple[str, int, int]], str, list[str], str, dict]
 REPLAYABLE_EDIT = re.compile(r"(?:move [A-Za-z0-9._-]+ [0-9]+ [0-9]+|place [a-z0-9._-]+ [0-9]+ [0-9]+|remove [A-Za-z0-9._-]+|spawn [A-Za-z0-9._-]+ [0-9]+ [0-9]+ [0-9]+ [01] [0-9]+|paint [0-9]+ [0-9]+ [GDSW]|undo|redo)\Z")
@@ -104,6 +105,17 @@ def fitted_tile(viewport_width: int, viewport_height: int,
 
 class StudioError(RuntimeError):
     """A user-visible validation or tool error."""
+
+
+def read_bounded_snapshot(path: Path, label: str) -> bytes:
+    """Check the input size before opening and cap the actual read."""
+    if path.stat().st_size > MAX_SNAPSHOT_BYTES:
+        raise StudioError(f"{label} exceeds the 2 MiB editor input limit")
+    with path.open("rb") as stream:
+        content = stream.read(MAX_SNAPSHOT_BYTES + 1)
+    if len(content) > MAX_SNAPSHOT_BYTES:
+        raise StudioError(f"{label} exceeds the 2 MiB editor input limit")
+    return content
 
 
 def validate_replayable_editor_command(command: str) -> None:
@@ -281,9 +293,7 @@ def verify_saved_draft_receipt(transcript: str, destination: Path) -> bytes:
     try:
         if destination.is_symlink() or not destination.is_file():
             raise StudioError("Editor did not publish a regular draft file")
-        if destination.stat().st_size > 2 * 1024 * 1024:
-            raise StudioError("Saved draft exceeds the 2 MiB input limit")
-        saved_bytes = destination.read_bytes()
+        saved_bytes = read_bounded_snapshot(destination, "Saved draft")
     except OSError as error:
         raise StudioError(f"Cannot verify saved draft: {error}") from error
     if hashlib.sha256(saved_bytes).hexdigest() != digests[0]:
@@ -330,10 +340,8 @@ class StudioBridge:
         self.source = Path(source).resolve()
         if not self.source.is_file():
             raise StudioError("Select a regular starter-world snapshot file")
-        if self.source.stat().st_size > 2 * 1024 * 1024:
-            raise StudioError("Snapshot exceeds the 2 MiB editor input limit")
         try:
-            source_bytes = self.source.read_bytes()
+            source_bytes = read_bounded_snapshot(self.source, "Snapshot")
             display_hash = hashlib.sha256(source_bytes).hexdigest()
             self.snapshot = json.loads(source_bytes.decode("utf-8"))
             terrain = self.snapshot["terrain"]["rows"]
@@ -602,13 +610,7 @@ class DraftPlaytest:
         if target.is_symlink() or not target.is_file():
             raise StudioError("Select a regular saved world draft")
         try:
-            if target.stat().st_size > 2 * 1024 * 1024:
-                raise StudioError("Saved draft exceeds the 2 MiB input limit")
-            # Bound the actual read too: a file can grow after its size check.
-            with target.open("rb") as stream:
-                content = stream.read(2 * 1024 * 1024 + 1)
-            if len(content) > 2 * 1024 * 1024:
-                raise StudioError("Saved draft exceeds the 2 MiB input limit")
+            content = read_bounded_snapshot(target, "Saved draft")
             verify_saved_world_parity(bridge.current_snapshot, content, bridge.placements, bridge.terrain)
             directory = tempfile.TemporaryDirectory(prefix="embervale-playtest-")
             try:

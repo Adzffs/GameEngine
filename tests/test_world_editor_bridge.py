@@ -10,7 +10,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from embervale_world_editor import DraftPlaytest, StudioBridge, StudioError, fitted_tile, scroll_fraction, tile_at, inspect_reachability
+from embervale_world_editor import (DraftPlaytest, StudioBridge, StudioError,
+    fitted_tile, scroll_fraction, tile_at, inspect_reachability,
+    MAX_SNAPSHOT_BYTES, read_bounded_snapshot)
 
 FAKE_TOOL = r'''#!/usr/bin/env python3
 import hashlib
@@ -152,6 +154,47 @@ class BridgeTests(unittest.TestCase):
         }
         self.source.write_text(json.dumps(self.world), encoding='utf-8')
         self.bridge = StudioBridge(self.tool, self.source)
+
+    def test_snapshot_read_accepts_exact_limit_and_rejects_larger_before_open(self):
+        data = b"x" * MAX_SNAPSHOT_BYTES
+        self.source.write_bytes(data)
+        self.assertEqual(read_bounded_snapshot(self.source, "Snapshot"), data)
+        with self.source.open("ab") as stream:
+            stream.write(b"x")
+        with patch.object(Path, "open", side_effect=AssertionError("unexpected open")) as read:
+            with self.assertRaisesRegex(StudioError, "2 MiB"):
+                read_bounded_snapshot(self.source, "Snapshot")
+            read.assert_not_called()
+
+    def test_open_rejects_snapshot_growth_before_backend(self):
+        stream = Mock()
+        stream.__enter__ = Mock(return_value=stream)
+        stream.__exit__ = Mock(return_value=False)
+        stream.read.return_value = b"x" * (MAX_SNAPSHOT_BYTES + 1)
+        with patch.object(Path, "open", return_value=stream), \
+                patch("embervale_world_editor.subprocess.run") as backend:
+            with self.assertRaisesRegex(StudioError, "Snapshot exceeds the 2 MiB"):
+                StudioBridge(self.tool, self.source)
+            stream.read.assert_called_once_with(MAX_SNAPSHOT_BYTES + 1)
+            backend.assert_not_called()
+        self.assertEqual(json.loads(self.source.read_text()), self.world)
+
+    def test_save_rejects_growth_without_accepting_or_deleting_draft(self):
+        self.bridge.paint(1, 0, "D")
+        draft = self.source.with_name("growing draft.json")
+        stream = Mock()
+        stream.__enter__ = Mock(return_value=stream)
+        stream.__exit__ = Mock(return_value=False)
+        stream.read.return_value = b"x" * (MAX_SNAPSHOT_BYTES + 1)
+        with patch.object(Path, "open", return_value=stream):
+            with self.assertRaisesRegex(StudioError, "Saved draft exceeds the 2 MiB"):
+                self.bridge.save(draft)
+            stream.read.assert_called_once_with(MAX_SNAPSHOT_BYTES + 1)
+        self.assertTrue(draft.is_file())
+        self.assertTrue(self.bridge.dirty)
+        self.assertIsNone(self.bridge.last_saved)
+        self.assertEqual(self.bridge.commands, ["paint 1 0 D"])
+        self.assertEqual(json.loads(self.source.read_text()), self.world)
 
     def test_unsaved_state_tracks_verified_world_and_saved_checkpoint(self):
         self.assertFalse(self.bridge.dirty)
