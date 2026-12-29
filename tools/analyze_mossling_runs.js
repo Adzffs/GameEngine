@@ -65,6 +65,9 @@ function analyzeCsv(csv) {
             hp, minimumOne: Boolean(min), route: route || "both",
             runs: rs.length,
             medianSeconds: round(median(ticks) * 0.6),
+            medianStartToBankSeconds: round(median(rs.map(r=>r.bank_close_tick)) * 0.6),
+            p90StartToBankSeconds: round(p90(rs.map(r=>r.bank_close_tick)) * 0.6),
+            maxDamageTaken: Math.max(...rs.map(r=>r.damage_taken)),
             p90Seconds: round(p90(ticks) * 0.6),
             medianPairedSavingSeconds: round(median(savings) * 0.6),
             pairedFaster: savings.filter(t => t > 0).length,
@@ -82,11 +85,30 @@ function analyzeCsv(csv) {
             pooledFightsPerFightMinute: round(rs.length*100/sum(ticks))
         };
     };
+    // Match routes within each variant by the exact same combat seed.
+    // Route bundles differ in gear, food, materials and quest progress; not a shield-only effect.
+    const comparePreparation = (hp, min) => {
+        const pairs = select(hp,min,"short").map(short => [short, rows.get(key(hp,min,"prepared",short.seed))]);
+        const extraTicks = pairs.map(([s,p]) => p.bank_close_tick - s.bank_close_tick);
+        const savedDamage = pairs.map(([s,p]) => s.damage_taken - p.damage_taken);
+        return {
+            hp, minimumOne: Boolean(min), pairs: pairs.length,
+            medianPreparedExtraStartToBankSeconds: round(median(extraTicks) * 0.6),
+            preparedFaster: extraTicks.filter(t=>t<0).length,
+            preparedTied: extraTicks.filter(t=>t===0).length,
+            preparedSlower: extraTicks.filter(t=>t>0).length,
+            medianDamageSaved: median(savedDamage),
+            preparedLessDamage: savedDamage.filter(d=>d>0).length,
+            preparedSameDamage: savedDamage.filter(d=>d===0).length,
+            preparedMoreDamage: savedDamage.filter(d=>d<0).length
+        };
+    };
     return {
         evidence: "Archived Accurate-style solo encounters, not live runtime tests",
         rows: rows.size,
         tickSeconds: 0.6,
-        groups: variants.flatMap(([hp,min]) => [undefined,...routes].map(route=>summarize(hp,min,route)))
+        groups: variants.flatMap(([hp,min]) => [undefined,...routes].map(route=>summarize(hp,min,route))),
+        preparationComparisons: variants.map(([hp,min])=>comparePreparation(hp,min))
     };
 }
 
@@ -98,6 +120,26 @@ function selfTest(csv) {
        candidate.p90Seconds!==38.4 || candidate.in20to40Seconds!==91 ||
        candidate.unhurtRuns!==16 || candidate.pairedFaster!==100 || candidate.medianPairedSavingSeconds!==98.4)
         throw new Error("Published reference summary mismatch");
+    const preparation = (hp,min) => out.preparationComparisons.find(g=>g.hp===hp&&g.minimumOne===min);
+    const candidatePreparation = preparation(10,true);
+    const baselinePreparation = preparation(20,false);
+    const route = (hp,min,name) => out.groups.find(g=>g.hp===hp&&g.minimumOne===min&&g.route===name);
+    if (out.preparationComparisons.length!==6 ||
+        candidatePreparation.medianPreparedExtraStartToBankSeconds!==138.6 ||
+        candidatePreparation.preparedLessDamage!==40 || candidatePreparation.preparedSameDamage!==7 ||
+        candidatePreparation.preparedMoreDamage!==3 || candidatePreparation.medianDamageSaved!==1 ||
+        baselinePreparation.medianPreparedExtraStartToBankSeconds!==143.4 ||
+        baselinePreparation.preparedLessDamage!==43 || baselinePreparation.medianDamageSaved!==5 ||
+        route(10,true,"short").medianStartToBankSeconds!==215.4 ||
+        route(10,true,"prepared").p90StartToBankSeconds!==361.2 ||
+        route(10,true,"short").maxDamageTaken!==7 ||
+        route(10,true,"prepared").maxDamageTaken!==5)
+        throw new Error("Published preparation comparison mismatch");
+    for (const p of out.preparationComparisons) {
+        if (p.pairs!==50 || p.preparedFaster+p.preparedTied+p.preparedSlower!==p.pairs ||
+            p.preparedLessDamage+p.preparedSameDamage+p.preparedMoreDamage!==p.pairs)
+            throw new Error("Preparation comparison totals mismatch");
+    }
     if (JSON.stringify(analyzeCsv(csv.replace(/\r?\n/g,"\r\n"))) !== JSON.stringify(out))
         throw new Error("CRLF changed results");
     const lines=csv.replace(/\r\n/g,"\n").trimEnd().split("\n");
@@ -121,7 +163,7 @@ function selfTest(csv) {
         try { analyzeCsv(fixture); } catch(e) { error=e; }
         if (!error || !pattern.test(error.message)) throw new Error(`Did not reject ${name} correctly`);
     }
-    return {referenceSummary:"pass",crlf:"pass",rejectedInvalidFixtures:failures.length};
+    return {referenceSummary:"pass",preparationComparison:"pass",crlf:"pass",rejectedInvalidFixtures:failures.length};
 }
 
 if (require.main === module) {

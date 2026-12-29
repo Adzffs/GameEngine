@@ -176,3 +176,46 @@ QA-002 / REL-002; master `756d207d2715360289841c0b59c1b92e35f62670`, consolidate
 The runner discovers the same source-tree Python suite independently for both modes. Previously, two individually complete but differently sized Python runs could satisfy the paired summary check. Compare the discovered counts only after both individual summaries validate, rejecting differences in both directions before any raw artifact checks. The [Python unittest discovery contract](https://docs.python.org/3/library/unittest.html#test-discovery) permits discovery differences by environment/custom loading; treat a mismatch as an investigation stop rather than a production defect. Equal counts do not prove equal test identities or authenticity. Preserve both logs and investigate environment differences; do not edit receipts to make them match.
 
 Verification: three isolated unittest methods passed in normal and optimized Python (6 method executions, including equal/unequal counts, invalid individual summaries and invalid source pin). The local reconstruction exercised the new check_pair body with a substituted per-receipt validator, not the full production checker. Added a permanent regression method that validates both real individual summaries before comparing them; that repository method is not executed here. Native Git checkout still fails DNS. Full production builds, Windows installation/recovery and story/device acceptance remain pending. No runtime, CI, spending, deployment, public announcement, master merge or release gate change. QA-002 remains in progress; REL-002/GAME-006 planned. Next: freeze and execute native acceptance rather than treating preflight coverage as game readiness.
+
+
+## 28 December 2026 — frozen baseline and synchronized content candidate disposition (20:00 UTC)
+
+Scope: ENG-002 / QA-002 / GAME-005/007/011 / REL-002, #52/#53. The 26 December ten-path comparison above is superseded for integration planning by the following **inspected** source identities. Keep the already selected baseline from [Current status](../01-current-state/CURRENT_STATUS.md) frozen; a moving draft branch is not an acceptance pin.
+
+| Role | Full commit | Full Git tree |
+|---|---|---|
+| Frozen baseline (run first) | `9177987f3c1e1be57c919de4561ef8d38aa1c5c8` | `73551994909e442d1f81ab9ae9bec0bab2d4f509` |
+| Current #81 base / shared ancestor | `99fd60135dc8d07e7d1bbf0e737e197abc3f4ccb` | `1e04be7ba5b76821a413b1664ebb7641fd051db4` |
+| Inspected #74 | `a9190ef1b3873ac5538fc45f1828a4a191b2bf4d` | `6dcce7ece6d62083aeecf533a04734e711208ecc` |
+| Inspected #81 | `771e7c32a5a47369da72608f4dc3c269aa8ec511` | `85d65c4f68ddce2e17bfe403fa78cdf84fc4affe` |
+
+### Exact delta and ownership
+
+All three recursive trees for the shared ancestor, inspected #74 and inspected #81 contain 1,252 non-tree entries and report no truncation. Comparing path, mode, type and full object SHA gives **5 #74-only changed paths, 11 #81-only changed paths, zero overlap, 1,236 unchanged paths**; no additions or deletions. The eleven candidate paths match the current #81 PR file list. This is a source-identity comparison, not semantic compatibility or a successful merge/build. [GitHub compare guidance](https://docs.github.com/en/pull-requests/how-tos/commit-changes/comparing-commits) explains commit comparisons.
+
+| #81 changed path (relative to shared ancestor) | Target blob SHA |
+|---|---|
+| `docs/embervale/06-development/RIVER_CROSSING_CONSOLIDATED_2026-12-21.md` | `b785255f5d0aac3b7ca4132d4bcca768837f68f7` |
+| `src/Content/ContentValidator.cpp` | `b7bcc5c32a86d907f73239d5ef6e53c12103535d` |
+| `src/Content/ContentValidator.h` | `4e9fc48065be5166b2b06d8a42a4474f1951a247` |
+| `src/Dialogue/DialogueDefinitionDatabase.cpp` | `81e2a7f02b93bdd2ee2444326ff45d0f75306769` |
+| `src/World/Map.cpp` | `0995d1222da2bb5307cf965191e0a02416ba9235` |
+| `src/World/Map.h` | `0df8fe80daa5f567e0b25f80f78a8441122331c0` |
+| `tests/ContentValidationTests.cpp` | `ada62ab1706cae419eebde6c9d6570218dd879eb` |
+| `tests/DialogueDefinitionTests.cpp` | `106848bc68877812d28c9deb56e1d0b4349a6a05` |
+| `tests/QuestDefinitionTests.cpp` | `e6017d7b0cbe7ebe577e0639cff0e6e0f95be232` |
+| `tests/test_run_headless_review.py` | `909c052bb7e6bf50f4f077e420c172f439761809` |
+| `tools/run_headless_review.py` | `48b4f62408b273a2b5b783c0ce2786e3553bd3a3` |
+
+Preserve the five current #74-only paths: the evidence ledger, audio generator and its tests, world editor and its bridge tests. Preserve any later documentation, including this section, on their own pins. #81 was already synchronized with the shared ancestor ([28 December source-integration record](https://github.com/Adzffs/GameEngine/pull/81#issuecomment-8136298330)); do not replay the old ten-path recipe. Its newer runner owns CTest aggregate/inventory checks ([aggregate](https://github.com/Adzffs/GameEngine/pull/81#issuecomment-8138694320), [inventory](https://github.com/Adzffs/GameEngine/pull/81#issuecomment-8141057705)) and its dialogue change owns the Mara/Sera handoff ([story record](https://github.com/Adzffs/GameEngine/pull/81#issuecomment-8143699237)). No duplicate implementation on #74.
+
+The [frozen-to-inspected #74 compare](https://github.com/Adzffs/GameEngine/compare/9177987f3c1e1be57c919de4561ef8d38aa1c5c8...a9190ef1b3873ac5538fc45f1828a4a191b2bf4d) reports five commits ahead, zero behind and nine modified paths: three documentation files, plus the paired-receipt checker, audio generator and Studio bridge with their respective tests. No production C++, maps, assets or save schema changes in that interval. These later tool changes are not covered by a pass at the frozen pin. In particular, a newer verifier may be run as a separately identified supplemental check against the original raw artifacts, never as a substitute for the original receipt or as evidence that its own candidate passed native acceptance.
+
+### Execution queue and stop rules
+
+1. Execute the two serial native builds at the frozen commit/tree using the commands in Current status, including explicit story registrations and paired artifact verification. Retain both evidence directories, including failures. Do not move the pin because a branch advances.
+2. Independently exercise the inspected #81 content/quest/dialogue/world suites, the full runner regression module and full client/headless acceptance on its own exact pin. The extra runner and dialogue changes are included in this lane; the later #74 audio/editor changes are not.
+3. If both baselines and focused suites pass, re-fetch live heads and recompute the tree comparison. Only then assemble a review-only successor preserving the exact selected deltas and both histories. Repeat full paired native acceptance on the resulting commit/tree, including the paired-checker, audio and Studio bridge regression modules. If any path overlaps, reconcile it explicitly; do not wholesale replace either tree. No source assembly or master merge in this documentation run.
+4. Clean Windows extraction, launchers, slot ownership/relaunch/recovery and unchanged developer saves remain mandatory. Then perform matched earned Warden arms on the recorded #80 experiment, with raw logs retained; #80 now has 13 changed paths, steel reward and contradictory evidence guards, not native economy acceptance. #82 remains a separate route/capture candidate (nine paths); no canonical terrain change. #51 remains Burger's unapproved lore proposal. #79 has an older handoff delta: preserve its historical reproduction instructions when reconciling docs, not a wholesale copy.
+
+Coordination: verified default master `756d207d2715360289841c0b59c1b92e35f62670`, default and candidate roadmap/backlog, recent default and #74 commits, 29 open PR titles and all 29 changed-path inventories, both open issues, and relevant #74/#81 discussion updates. Only #79 among the parallel PRs changes this handoff document; append a new evidence section without replacing its separate branch. Native Git checkout again failed DNS resolution; GitHub connector reads and source identity comparisons succeeded. No native build, full tests, Windows, human, renderer or release acceptance in this run. ENG-002/QA-002 remain in progress; GAME-006/REL-002 remain planned, no gates promoted. No CI, spending, canon, production code, deployment or master changes.

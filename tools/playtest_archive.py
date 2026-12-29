@@ -31,6 +31,10 @@ def verify_archive(archive, stage):
     validate_windows_paths(expected)
     with ZipFile(archive) as zipped:
         entries = zipped.infolist()
+        # ZipInfo can truncate NULs and normalize path separators. The
+        # private writer must emit the exact staged names, not aliases.
+        if any(entry.orig_filename != entry.filename for entry in entries):
+            raise RuntimeError('Noncanonical archive member name')
         names = [entry.filename for entry in entries]
         if len({name.casefold() for name in names}) != len(names):
             raise RuntimeError('Duplicate or case-colliding archive member')

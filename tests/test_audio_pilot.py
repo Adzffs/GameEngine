@@ -73,6 +73,29 @@ class AudioPilotTests(unittest.TestCase):
                             audio.build(check=check)
                         self.assertEqual(clip.read_bytes(), b"preserved")
 
+    def test_late_invalid_clip_preserves_batch(self):
+        invalid = [1] + self.pcm[1:]
+        for existing in (False, True):
+            with self.subTest(existing=existing), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                directory = root / "assets"
+                old = {"wood-1.wav": b"old wood", "stone-1.wav": b"old stone",
+                       "manifest.json": b"old manifest"}
+                if existing:
+                    directory.mkdir()
+                    for name, data in old.items():
+                        (directory / name).write_bytes(data)
+                with patch.object(audio, "ROOT", root), patch.object(audio, "DIRECTORY", directory), \
+                        patch.object(audio, "CUES", [("wood", 1), ("stone", 1)]), \
+                        patch.object(audio, "synthesize", side_effect=[
+                            (wav_bytes(self.pcm), self.pcm), (wav_bytes(invalid), invalid)]):
+                    with self.assertRaisesRegex(ValueError, "endpoints"):
+                        audio.build()
+                if existing:
+                    self.assertEqual({p.name: p.read_bytes() for p in directory.iterdir()}, old)
+                else:
+                    self.assertFalse(directory.exists())
+
     def test_check_mode_never_repairs_stale_clip(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

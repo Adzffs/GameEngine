@@ -1,4 +1,5 @@
 #include "TestSupport.h"
+#include "IntroductoryPlacementCases.h"
 #include "../src/World/World.h"
 #include "../src/Player/Player.h"
 #include "../src/NPC/NPC.h"
@@ -42,6 +43,7 @@ namespace
 int main()
 {
     TestContext test;
+    TestIntroductoryPlacementBoundaries(test);
     {
         using namespace IntroductoryMosslingPlacement;
         using PlacementTile = IntroductoryMosslingPlacement::Tile;

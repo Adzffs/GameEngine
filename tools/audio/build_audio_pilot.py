@@ -90,6 +90,8 @@ def build(check=False):
         "provenance": "Original mathematical synthesis created for Adzffs/GameEngine with AI assistance; no sampled or third-party audio input. No separate licence grant; repository distribution policy applies.",
         "clips": [],
     }
+    # Preflight every clip before modifying any existing asset.
+    pending = []
     for index, (name, variants, *_) in enumerate(CUES):
         for variant in range(variants):
             data, pcm = synthesize(index, variant)
@@ -100,14 +102,16 @@ def build(check=False):
                 if not path.is_file() or path.read_bytes() != data:
                     raise ValueError(f"Missing/stale sound: {path.relative_to(ROOT)}")
             else:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(data)
+                pending.append((path, data))
     encoded = json.dumps(manifest, indent=2) + "\n"
     path = DIRECTORY / "manifest.json"
     if check:
         if not path.is_file() or path.read_text() != encoded:
             raise ValueError("Missing/stale audio manifest")
     else:
+        DIRECTORY.mkdir(parents=True, exist_ok=True)
+        for clip_path, data in pending:
+            clip_path.write_bytes(data)
         path.write_text(encoded)
     print(f"{'Verified' if check else 'Wrote'} {len(manifest['clips'])} original PCM effects")
 
