@@ -210,6 +210,9 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
         # Python process-level regressions use assert; never inherit optimization.
         env = {**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}
         env.pop('PYTHONOPTIMIZE', None)
+        # Do not let an unrelated checkout or globally configured module path
+        # shadow the reviewed test modules or Python standard library.
+        env.pop('PYTHONPATH', None)
         # Do not inherit a host-specific CTest concurrency setting.
         env.pop('CTEST_PARALLEL_LEVEL', None)
         if client:

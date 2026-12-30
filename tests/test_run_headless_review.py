@@ -620,6 +620,30 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['ctest_nonpassing'], [])
 
 
+    def test_inherited_pythonpath_cannot_shadow_review_modules(self):
+        self.fixture()
+        foreign = self.root / 'foreign-python'
+        foreign.mkdir()
+        (foreign / 'unittest.py').write_text(
+            'raise RuntimeError("foreign unittest loaded")\n')
+        with (self.source / 'CMakeLists.txt').open('a') as cmake:
+            cmake.write('add_test(NAME PythonPathProbe COMMAND "${Python3_EXECUTABLE}" '
+                        '-c "import os, unittest; assert \'PYTHONPATH\' not in os.environ")\n'
+                        'set_tests_properties(PythonPathProbe PROPERTIES LABELS headless)\n')
+        (self.source / 'tools/check_documentation.py').write_text(
+            'import os, unittest\n'
+            'if "PYTHONPATH" in os.environ: raise RuntimeError("foreign search path")\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'External Python path fixture')
+        with patch.dict(os.environ, {'PYTHONPATH': str(foreign)}):
+            result = runner.review(self.source, self.output, self.git('rev-parse', 'HEAD'),
+                                   self.git('rev-parse', 'HEAD^{tree}'), 1)
+            self.assertEqual(os.environ['PYTHONPATH'], str(foreign))
+        self.assertEqual(result['status'], 'commands_passed', result)
+        self.assertEqual(result['ctest_nonpassing'], [])
+        self.assertTrue(result['python_tests']['all_discovered_passed'])
+
+
     def test_existing_output_refused(self):
         commit, tree = self.fixture()
         self.output.mkdir()
