@@ -5,7 +5,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 import wave
 
 
@@ -111,6 +111,44 @@ class AudioPilotTests(unittest.TestCase):
                     audio.build(check=True)
                 self.assertEqual(clip.read_bytes(), b"stale")
                 self.assertEqual((directory / "manifest.json").read_bytes(), manifest)
+
+
+    def test_check_mode_bounded_comparison(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "assets"
+            with patch.object(audio, "ROOT", root), patch.object(audio, "DIRECTORY", directory), \
+                    patch.object(audio, "CUES", [audio.CUES[0]]):
+                audio.build()
+                clip = directory / "wood-1.wav"
+                manifest = directory / "manifest.json"
+                original_clip = clip.read_bytes()
+                original_manifest = manifest.read_bytes()
+                with patch.object(Path, "read_bytes", side_effect=AssertionError("unbounded binary read")), \
+                        patch.object(Path, "read_text", side_effect=AssertionError("unbounded text read")):
+                    audio.build(check=True)
+                    manifest.write_bytes(original_manifest.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+                    audio.build(check=True)
+                    for bad in (original_clip[:-1], original_clip + b"x"):
+                        clip.write_bytes(bad)
+                        with self.assertRaisesRegex(ValueError, "Missing/stale sound"):
+                            audio.build(check=True)
+                        with clip.open("rb") as stream:
+                            self.assertEqual(stream.read(len(bad) + 1), bad)
+                    clip.write_bytes(original_clip)
+                    for bad in (original_manifest[:-2], original_manifest + b"x", b"\xff"):
+                        manifest.write_bytes(bad)
+                        with self.assertRaisesRegex(ValueError, "Missing/stale audio manifest"):
+                            audio.build(check=True)
+                        with manifest.open("rb") as stream:
+                            self.assertEqual(stream.read(len(bad) + 1), bad)
+
+    def test_comparison_limits_requested_read(self):
+        for expected in (b"abc", "abc"):
+            with self.subTest(expected=expected), patch.object(Path, "is_file", return_value=True), \
+                    patch.object(Path, "open", mock_open(read_data=expected)) as opened:
+                self.assertTrue(audio.matches_expected_file(Path("fixture"), expected))
+                opened().read.assert_called_once_with(len(expected) + 1)
 
 
 if __name__ == "__main__":
