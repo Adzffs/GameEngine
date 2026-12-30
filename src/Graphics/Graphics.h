@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 #include "ForestSprites.h"
+#include "MinimapViewport.h"
 #ifdef EMBERVALE_CHARACTER_FIT
 #include "../Tools/AppearancePanel.h"
 #endif
@@ -632,8 +633,7 @@ private:
     bool cameraTransformLockedForNextRender = false;
     bool cameraInitialized = false;
     bool runTogglePending = false;
-    int minimapOriginX = 0;
-    int minimapOriginY = 0;
+    MinimapViewport minimapViewport;
     Uint64 lastPresentationTick = 0;
     float presentationDeltaSeconds = 1.0f / 60.0f;
     bool gameGuideVisible = false;

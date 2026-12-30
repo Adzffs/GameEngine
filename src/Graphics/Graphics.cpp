@@ -2831,18 +2831,12 @@ void Graphics::AdjustCameraZoom(
 
 bool Graphics::HandleMinimapClick(float screenX, float screenY)
 {
-    constexpr SDL_FRect mapBounds{1040.0f, 42.0f, 210.0f, 154.0f};
-    constexpr float minimapTileSize = 7.0f;
-    if (!IsPointInsideRectangle(screenX, screenY, mapBounds))
-    {
+    if (!minimapViewport.ContainsPanelMap(screenX, screenY))
         return false;
-    }
 
-    walkTileX = minimapOriginX + static_cast<int>(
-        (screenX - mapBounds.x) / minimapTileSize);
-    walkTileY = minimapOriginY + static_cast<int>(
-        (screenY - mapBounds.y) / minimapTileSize);
-    walkClickPending = true;
+    if (minimapViewport.TryScreenToTile(screenX, screenY, walkTileX, walkTileY))
+        walkClickPending = true;
+    // Blank panel space and the far boundary must not fall through to world input.
     return true;
 }
 
@@ -2856,23 +2850,9 @@ void Graphics::DrawMinimap(
     int recoveryPileX,
     int recoveryPileY)
 {
-    constexpr int columns = 30;
-    constexpr int rows = 22;
-    constexpr float minimapTileSize = 7.0f;
+    constexpr float minimapTileSize = MinimapViewport::TileSize;
     constexpr SDL_FRect panel{1030.0f, 18.0f, 230.0f, 188.0f};
-    constexpr SDL_FRect mapBounds{1040.0f, 42.0f, 210.0f, 154.0f};
-    minimapOriginX = std::clamp(
-        playerX - columns / 2,
-        0,
-        std::max(0, map.GetWidth() - columns));
-    minimapOriginY = std::clamp(
-        playerY - rows / 2,
-        0,
-        std::max(0, map.GetHeight() - rows));
-    minimapOriginX = std::clamp(playerX - columns / 2, 0,
-        std::max(0, map.GetWidth() - columns));
-    minimapOriginY = std::clamp(playerY - rows / 2, 0,
-        std::max(0, map.GetHeight() - rows));
+    minimapViewport.Reset(map.GetWidth(), map.GetHeight(), playerX, playerY);
 
     SDL_SetRenderDrawColor(renderer, 17, 21, 23, 238);
     SDL_RenderFillRect(renderer, &panel);
@@ -2882,13 +2862,13 @@ void Graphics::DrawMinimap(
     SDL_RenderDebugText(renderer, panel.x + 10.0f, panel.y + 10.0f,
         "AREA MAP - CLICK TO WALK");
 
-    for (int localY = 0; localY < rows; ++localY)
+    for (int localY = 0; localY < minimapViewport.rows; ++localY)
     {
-        for (int localX = 0; localX < columns; ++localX)
+        for (int localX = 0; localX < minimapViewport.columns; ++localX)
         {
             const TileType tileType = map.GetTileType(
-                minimapOriginX + localX,
-                minimapOriginY + localY);
+                minimapViewport.originX + localX,
+                minimapViewport.originY + localY);
             switch (tileType)
             {
             case TileType::DIRT:
@@ -2915,8 +2895,8 @@ void Graphics::DrawMinimap(
                 break;
             }
             const SDL_FRect tile{
-                mapBounds.x + localX * minimapTileSize,
-                mapBounds.y + localY * minimapTileSize,
+                MinimapViewport::ScreenX + localX * minimapTileSize,
+                MinimapViewport::ScreenY + localY * minimapTileSize,
                 minimapTileSize,
                 minimapTileSize};
             SDL_RenderFillRect(renderer, &tile);
@@ -2927,15 +2907,13 @@ void Graphics::DrawMinimap(
         int worldX, int worldY, Uint8 red, Uint8 green, Uint8 blue,
         float size)
     {
-        constexpr float mapX = 1040.0f;
-        constexpr float mapY = 42.0f;
-        constexpr float scale = 7.0f;
-        const int localX = worldX - minimapOriginX;
-        const int localY = worldY - minimapOriginY;
-        if (localX < 0 || localY < 0 || localX >= 30 || localY >= 22)
-        {
+        constexpr float mapX = MinimapViewport::ScreenX;
+        constexpr float mapY = MinimapViewport::ScreenY;
+        constexpr float scale = MinimapViewport::TileSize;
+        if (!minimapViewport.ContainsTile(worldX, worldY))
             return;
-        }
+        const int localX = worldX - minimapViewport.originX;
+        const int localY = worldY - minimapViewport.originY;
         const SDL_FRect marker{
             mapX + localX * scale + (scale - size) * 0.5f,
             mapY + localY * scale + (scale - size) * 0.5f,

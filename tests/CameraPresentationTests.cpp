@@ -55,8 +55,14 @@ struct GraphicsTestAccess
 
     static void SetMinimapOrigin(Graphics &graphics, int x, int y)
     {
-        graphics.minimapOriginX = x;
-        graphics.minimapOriginY = y;
+        graphics.minimapViewport.Reset(100, 100,
+            x + MinimapViewport::MaxColumns / 2,
+            y + MinimapViewport::MaxRows / 2);
+    }
+
+    static void DrawMinimap(Graphics &graphics, Map &map, int x, int y)
+    {
+        graphics.DrawMinimap(map, {}, {}, {}, x, y, -1, -1);
     }
 
     static bool HandleMinimapClick(Graphics &graphics, float x, float y)
@@ -153,12 +159,34 @@ int main()
     test.ExpectEqual(walkY, 34,
         "Minimap click converts its local row to a world tile");
 
+    test.Expect(GraphicsTestAccess::HandleMinimapClick(graphics, 1250.0f, 42.0f),
+        "Far minimap edge is consumed without world click-through");
+    test.Expect(!graphics.ConsumeWalkTile(walkX, walkY),
+        "Far minimap edge does not create an extra column");
+    test.Expect(GraphicsTestAccess::HandleMinimapClick(graphics, 1040.0f, 196.0f),
+        "Bottom minimap edge is consumed without world click-through");
+    test.Expect(!graphics.ConsumeWalkTile(walkX, walkY),
+        "Bottom minimap edge does not create an extra row");
+
     Graphics walkingCamera;
     if (!walkingCamera.Initialize())
     {
         test.Expect(false, "Walking camera renderer initializes");
         return test.Finish();
     }
+    Map smallMap(3, 2);
+    GraphicsTestAccess::DrawMinimap(walkingCamera, smallMap, 2, 1);
+    test.Expect(GraphicsTestAccess::HandleMinimapClick(walkingCamera, 1055.0f, 50.0f),
+        "Small-map final visible tile is clickable");
+    test.Expect(walkingCamera.ConsumeWalkTile(walkX, walkY),
+        "Small-map valid click creates a walk request");
+    test.ExpectEqual(walkX, 2, "Small-map navigation column is in bounds");
+    test.ExpectEqual(walkY, 1, "Small-map navigation row is in bounds");
+    test.Expect(GraphicsTestAccess::HandleMinimapClick(walkingCamera, 1061.0f, 50.0f),
+        "Unused minimap space is consumed");
+    test.Expect(!walkingCamera.ConsumeWalkTile(walkX, walkY),
+        "Unused minimap space does not create a walk request");
+
     Player walker(1, PlayerInitializationMode::FRESH_START);
     GraphicsTestAccess::DrawWalkingFrame(walkingCamera, map, walker, 40);
     float previousY = GraphicsTestAccess::FootScreenY(walkingCamera);
