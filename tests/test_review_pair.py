@@ -203,6 +203,10 @@ class ReviewPairTests(unittest.TestCase):
             ET.SubElement(suite[0], 'failure')
             ET.ElementTree(suite).write(junit, encoding='utf-8')
             self.assertIn('outcomes differ', run(False)['headless'][0])
+            suite = ET.fromstring(original)
+            suite.tag = 'unexpected'
+            ET.ElementTree(suite).write(junit, encoding='utf-8')
+            self.assertIn('Unexpected CTest JUnit root', run(False)['headless'][0])
             junit.write_text('<invalid', encoding='utf-8')
             self.assertTrue(run(False)['headless'])
             junit.write_bytes(original)
