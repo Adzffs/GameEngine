@@ -303,3 +303,25 @@ Read the blob IDs at the respective source commits and at the inspected #88 head
 5. [#80](https://github.com/Adzffs/GameEngine/pull/80) at `5ed9a2afbb2bd08e3f65e5a6366d7da131a43c3e` remains a separate historical Warden funding experiment with matched steel inventory evidence; #82 at `97c76e089dd4efb411d62b1021786cdedc0a5f4f` is a geography diagnostic/candidate. Neither is automatically incorporated by the above queue. Burger's [#51](https://github.com/Adzffs/GameEngine/pull/51) at `a0972bfa236cb1cf664f4149e08208695cc910c1` remains proposed lore, not approved canon.
 
 Coordination and evidence: inspected default master `756d207d2715360289841c0b59c1b92e35f62670`, recent default commits, both default and #74 roadmap/backlog, 35 open PR summaries, two open issues and relevant PR head metadata. Checked seven forward and two reverse parent/child comparisons, the cumulative #74-to-#88 comparison and nine target/leaf path identities. This is a selective path audit, not a complete new recursive tree audit or a line-by-line review of all 35 PRs. Native `git ls-remote https://github.com/Adzffs/GameEngine.git refs/heads/master` again failed with "Could not resolve host: github.com". No native build, full tests, Windows or player acceptance executed. ENG-002 / QA-002 / GAME-005 remain in progress; GAME-006 / REL-002 remain planned. This documentation-only update stays on the existing #88 review leaf to avoid further divergence on an upstream branch. No source assembly, merge, CI, master, spending, deployment, public announcement or canon changes.
+
+
+## 30 December 2026 — exercise the consolidation mechanism (22:00 UTC)
+
+Scope: ENG-002 / QA-002 / DOC-003 / GAME-006 / REL-002 and #52. The two diverged edges recorded above still need reconciliation; the frozen acceptance pin is unchanged. Before any actual source assembly, verify that the existing [local integration preparer](../../../tools/prepare_integration.py) can retain late parent changes and independent changes without disturbing the active checkout. Git's [merge-tree documentation](https://git-scm.com/docs/git-merge-tree/2.43.0) describes its index/worktree-independent merge calculation; a resulting tree alone is not native game evidence.
+
+Added [three executable stack regressions](../../../tests/test_prepare_integration_stack.py) using disposable real Git repositories:
+
+- Two late parent updates plus an independent reward change are combined with the serial leaf. The expected complete tree is independently authored; exact tree identity, all seven file contents, all four input ancestries, clean detached candidate, dirty and untracked source files, active HEAD and source refs are checked.
+- A stale expected tree is rejected before creating or registering a worktree, with source HEAD and refs preserved.
+- A conflict between a late parent and the leaf is rejected before creating or registering a worktree, with source HEAD and refs preserved.
+
+Verification: reconstructed the unchanged production preparer from the inspected #88 source; local Git blob SHA `836ae9558aefff19878ff53c2fe3467581bfab0f` matched GitHub. The three new methods passed under Python 3.13.5 with Git 2.47.3 in both normal and optimized execution (6/6 method executions, no skips). Test blob `6b06025285ebad720fccc8af4fb880ff72938dce` is the tested file. Reproduce from the repository root:
+
+```sh
+python -B -m unittest discover -s tests -p test_prepare_integration_stack.py -v
+python -OB -m unittest discover -s tests -p test_prepare_integration_stack.py -v
+```
+
+These are synthetic Git histories with the production preparation code, not a merge of Embervale's actual commits. They do not prove that the live branches merge cleanly or that a candidate builds. Do not assemble the live successor until the preceding native acceptance stop rules are met. Then re-fetch heads, independently establish the expected complete tree and check all selected object identities (including the nine paths above), preserve each selected history and run paired native acceptance at the resulting exact commit/tree.
+
+Coordination: reviewed master `756d207d2715360289841c0b59c1b92e35f62670`, recent default history, default and #88 roadmap/backlog, 35 open PR summaries, both open issues, #51 lore status, and integration-related changed-path inventories for #61/#74/#81/#84–#89 (excluding closed/non-stack #83). The existing #88 leaf carries only the new regression module and this record, rather than another upstream divergence. Native repository fetch still fails DNS; no full game build, full test discovery, Windows packaging/recovery, live consolidation or gameplay evidence produced. ENG-002/QA-002 remain in progress; GAME-006/REL-002 acceptance pending. No CI/master changes, paid credits, deployment, canon approval or public announcement.
