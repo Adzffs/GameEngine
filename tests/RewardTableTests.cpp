@@ -689,5 +689,55 @@ int main()
             "Development monster Iron ore weight is 10");
     }
 
+    {
+        RewardTable table;
+        test.Expect(table.AddGuaranteed(ItemType::COAL, 1, 1).valid,
+            "Fixed guaranteed prefix is valid");
+        test.Expect(table.AddGuaranteed(ItemType::LOG, 2, 4).valid,
+            "Ranged guaranteed entry is valid");
+        test.Expect(table.AddWeighted(ItemType::COPPER_ORE, 1, 1, 2).valid,
+            "First weighted entry is valid");
+        test.Expect(table.AddWeighted(ItemType::TIN_ORE, 3, 5, 3).valid,
+            "Second weighted entry is valid");
+
+        struct InvalidDraw
+        {
+            std::vector<int> values;
+            int expectedCalls;
+        };
+        const std::vector<InvalidDraw> invalid{
+            {{1}, 2}, {{5}, 2}, {{INT_MIN}, 2}, {{INT_MAX}, 2},
+            {{2, 0}, 3}, {{2, -1}, 3}, {{2, 6}, 3},
+            {{2, INT_MIN}, 3}, {{2, INT_MAX}, 3},
+            {{2, 3, 2}, 4}, {{2, 3, 6}, 4},
+            {{2, 3, INT_MIN}, 4}, {{2, 3, INT_MAX}, 4}};
+        for (const auto &scenario : invalid)
+        {
+            SequenceRandomSource random(scenario.values);
+            RewardTableRoller roller(random);
+            test.Expect(roller.Roll(table).empty(),
+                "Out-of-range draw rejects the entire reward bundle");
+            test.ExpectEqual(random.GetCallCount(), scenario.expectedCalls,
+                "Invalid draw stops without retries or later draws");
+        }
+
+        for (int guaranteedQuantity : {2, 4})
+        for (int weight = 1; weight <= 5; ++weight)
+        for (int weightedQuantity : {3, 5})
+        {
+            SequenceRandomSource random({guaranteedQuantity, weight, weightedQuantity});
+            RewardTableRoller roller(random);
+            const auto rewards = roller.Roll(table);
+            const std::vector<ItemReward> expected{
+                {ItemType::COAL, 1}, {ItemType::LOG, guaranteedQuantity},
+                {weight <= 2 ? ItemType::COPPER_ORE : ItemType::TIN_ORE,
+                 weight <= 2 ? 1 : weightedQuantity}};
+            test.Expect(SameRewards(rewards, expected),
+                "Valid inclusive draws preserve quantities, selection and order");
+            test.ExpectEqual(random.GetCallCount(), 4,
+                "Valid roll preserves draw count, including fixed quantities");
+        }
+    }
+
     return test.Finish();
 }
