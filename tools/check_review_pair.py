@@ -149,10 +149,12 @@ def check_artifacts(path, receipt, *, client):
         if len(names) != count or not set(receipt['required_tests']) <= names:
             raise ValueError('Inventory does not establish all claimed registrations')
         junit = require_regular_file(folder / 'ctest.junit.xml')
+        # Report the stricter paired-gate totals before the shared runner
+        # can reject the same fields with a less specific diagnostic.
+        check_passing_junit_totals(junit, count)
         evidence = ctest_evidence(junit, names)
         if any(evidence[key] != receipt[key] for key in evidence):
             raise ValueError('CTest JUnit outcomes differ from receipt')
-        check_passing_junit_totals(junit, count)
     except (OSError, ValueError, TypeError, KeyError, RecursionError, ET.ParseError) as exc:
         errors.append(f'CTest artifacts: {exc}')
     try:
