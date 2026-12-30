@@ -227,3 +227,21 @@ The zero-detour result for C does not establish that every equally short route p
 All three exact snapshots agree. The repair verge is a reasonable first passive storytelling candidate, but a shortest route can miss it at no extra cost; observe natural camera-scale recognition rather than treating the cue as guaranteed or forcing a detour. Do not relocate or install props on this evidence alone.
 
 Verification: 100 check invocations passed in isolated V8, including eight new checks for mixed visit ties, off-shortest and disconnected cases, blocked/hostile views, missing endpoints and a synthetic unavoidable sole approach. Removing only the two new fields reproduces the previous complete reports for all three exact snapshots. Native Node CLI, importer, actual route choice, player-scale visibility and integrated gameplay remain unverified. GAME-002/003/005/007, W1/W2, STUDIO-051 and QA-002 remain open; no gate closed. Next: native verification, then paired C cue/no-cue observation at real game scale with unconstrained route choice. No map, runtime, canon, save, CI, spending or release changes.
+
+
+## 30 December 10:00 — expose individual service approaches
+
+Reviewed default branch master, roadmap/backlog on master and #82, 34 open PR summaries and their changed-file inventories, two open issues, recent default history, #51 proposed lore and #88 map/minimap work. #61/#74 contain earlier geography tests; continue #82 only. Git ls-remote again failed DNS; full native baseline and Windows recovery remain P0.
+
+The best safe route to a service does not mean every interaction tile is safe. Extend each spawn-centred target with cardinal approach coordinates and independent ordinary/screened distances (null means unreachable in that graph). Reuse existing BFS results; no new searches or changes to traversal. This supports recording the actual approach tile during a future playtest rather than comparing only a service-wide minimum. [The Level Design Book: Wayfinding](https://book.leveldesignbook.com/process/blockout/wayfinding) motivates checking navigation choices, not forcing a single critical path.
+
+| Crossing state | Legal service approaches | Ordinary reachable | Screened reachable |
+|---|---:|---:|---:|
+| Open | 108 | 108 | 108 |
+| North closed | 108 | 108 | 108 |
+| South closed | 108 | 108 | 108 |
+| Both closed | 108 | 64 | 64 |
+
+All three exact snapshot inputs agree (canonical and published blob 7b6bb74b8fed3b92117cd38a50b89ec84d0aa508; landmark draft 8f10150f74bc19f543e64a4483efcf6db0b2aa3a). A synthetic hostile home at (21,25) leaves the guide's best route all-safe (8 steps), but its east approach (15,25) has ordinary distance 10 and no screened route. Three other approaches remain screened reachable. This demonstrates why the added detail matters without asserting the synthetic placement is a valid production map.
+
+Verification: 323 actual check invocations passed executing the complete fetched test module with the changed source and exact JSON inputs in isolated V8 (custom require shim; not native Node CLI). Removing only approaches reproduces the previous complete reports on all three maps. No runtime, world, lore, save, CI or release changes. Static terrain, cardinal approaches, conservative leash and diagonal clearance only; no prediction of controller approach selection, detection, occupancy or timing. GAME-002/003/005/006, STUDIO-051 and QA-002 remain open. Next: native acceptance first, then record actual approach coordinates on both crossings and compare with these per-tile distances; do not add forced detours or adopt #51 canon on this evidence.

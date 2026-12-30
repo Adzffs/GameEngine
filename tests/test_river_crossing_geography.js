@@ -301,3 +301,40 @@ check(forcedC.directSteps!==null && forcedC.viaSteps===forcedC.directSteps &&
     forcedC.withoutViewSteps===null && forcedC.shortestVisit==="all",
     "a sole legal service approach at the view is an unavoidable visit");
 console.log("Shortest story visit classification: 8 checks passed");
+
+
+// Preserve exact legal service approaches, not merely the best one.
+for (const name of ["open","northClosed","southClosed","bothClosed"]) {
+    const targets=scenario(safety,name).targets;
+    const allApproaches=targets.flatMap(t=>t.approaches);
+    const expected=name==="bothClosed"?64:108;
+    check(allApproaches.length===108 &&
+        allApproaches.filter(a=>a.ordinarySteps!==null).length===expected &&
+        allApproaches.filter(a=>a.safeSteps!==null).length===expected,
+        "canonical approach counts: "+name);
+    for (const t of targets) {
+        const minimum=field=>{
+            const values=t.approaches.map(a=>a[field]).filter(n=>n!==null);
+            return values.length?Math.min(...values):null;
+        };
+        check(minimum("ordinarySteps")===t.ordinarySteps &&
+            minimum("safeSteps")===t.safeSteps,
+            "approach minima reproduce target totals: "+t.id+" "+name);
+        check(t.approaches.every(a=>a.safeSteps===null ||
+            (a.ordinarySteps!==null && a.safeSteps>=a.ordinarySteps)),
+            "screened approach cannot beat ordinary distance: "+t.id+" "+name);
+    }
+}
+const partlyThreatened=clone();
+partlyThreatened.placements.find(p=>p.id==="monster.aggressive_development.001").position=
+    {x:21,y:25,surface_id:"ground"};
+const partialGuide=target(scenario(auditRiverCrossing(partlyThreatened).safeRoutes,"open"),
+    "npc.development_guide.001");
+check(partialGuide.shortestRisk==="all-safe" && partialGuide.safeSteps===8 &&
+    partialGuide.approaches.length===4,"best safe path alone conceals a threatened approach");
+check(partialGuide.approaches.some(a=>a.x===15&&a.y===25&&a.ordinarySteps===10&&a.safeSteps===null) &&
+    partialGuide.approaches.filter(a=>a.safeSteps!==null).length===3,
+    "east approach is threatened but the other three remain screened-reachable");
+check(unsafe.targets.every(t=>t.approaches.every(a=>a.safeSteps===null)),
+    "unsafe spawn must not produce reachable individual screened approaches");
+console.log("Individual service approach distances: 223 checks passed");

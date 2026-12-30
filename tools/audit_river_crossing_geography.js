@@ -231,8 +231,14 @@ function auditRiverCrossing(snapshot) {
                 safeSteps!==ordinarySteps ? "none-safe" :
                 approach(p).some(t => ordinary.get(key(...t))===ordinarySteps &&
                     risky.has(key(...t))) ? "mixed" : "all-safe";
+            // Retain each legal interaction tile: a reachable minimum does not
+            // establish that the live controller selects a screened approach.
+            const approaches = approach(p).map(([x,y]) => ({x,y,
+                ordinarySteps:ordinary.get(key(x,y)) ?? null,
+                safeSteps:safe.get(key(x,y)) ?? null}));
             return {id:p.id, ordinarySteps,safeSteps,shortestRisk,
-                detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps};
+                detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps,
+                approaches};
         });
         const views = clueViews.map(({id,x,y}) => {
             const k=key(x,y);
