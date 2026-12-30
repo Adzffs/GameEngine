@@ -59,6 +59,8 @@ TileType Map::GetTileType(int x, int y)
 
 Tile &Map::GetTile(int x, int y)
 {
+    if (!IsInBounds(x, y))
+        throw std::out_of_range("Tile coordinate outside map bounds");
     return tiles[static_cast<size_t>(y) * width + x];
 }
 

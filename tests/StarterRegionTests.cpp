@@ -4,12 +4,55 @@
 #include "../src/World/World.h"
 
 #include <array>
+#include <limits>
+#include <stdexcept>
 #include <queue>
 #include <set>
 #include <utility>
 
 namespace
 {
+    void CheckMapTileBounds(TestContext &test)
+    {
+        Map map(4, 3);
+        map.SetTileType(0, 1, TileType::DIRT);
+        map.SetTileType(3, 0, TileType::STONE);
+        const auto revision = map.GetRevision();
+        const std::array<std::pair<int, int>, 8> invalid{{
+            {4, 0}, {-1, 1}, {0, -1}, {0, 3},
+            {std::numeric_limits<int>::min(), 1}, {std::numeric_limits<int>::max(), 1},
+            {1, std::numeric_limits<int>::min()}, {1, std::numeric_limits<int>::max()}}};
+        const auto rejects = [](auto operation)
+        {
+            try { operation(); }
+            catch (const std::out_of_range &) { return true; }
+            return false;
+        };
+        for (const auto &[x, y] : invalid)
+        {
+            test.Expect(!map.IsInBounds(x, y) && !map.IsValidPosition(x, y),
+                "Invalid coordinates remain nonwalkable");
+            test.Expect(rejects([&] { map.GetTileType(x, y); }), "Invalid tile read is rejected");
+            test.Expect(rejects([&] { map.GetGroundType(x, y); }), "Invalid ground read is rejected");
+            test.Expect(rejects([&] { map.SetTileType(x, y, TileType::WATER); }),
+                "Invalid tile write is rejected");
+        }
+        test.ExpectEqual(map.GetRevision(), revision, "Rejected writes preserve map revision");
+        for (int y = 0; y < map.GetHeight(); ++y)
+            for (int x = 0; x < map.GetWidth(); ++x)
+            {
+                const auto expected = x == 0 && y == 1 ? TileType::DIRT :
+                    x == 3 && y == 0 ? TileType::STONE : TileType::GRASS;
+                test.Expect(map.GetTileType(x, y) == expected && map.GetGroundType(x, y) == expected &&
+                    map.IsValidPosition(x, y), "Rejected writes preserve every valid tile");
+            }
+        map.SetTileType(3, 2, TileType::TREE);
+        test.Expect(map.GetTileType(3, 2) == TileType::TREE &&
+            map.GetGroundType(3, 2) == TileType::GRASS && !map.IsValidPosition(3, 2),
+            "Valid corner write preserves authored ground and blocks movement");
+        test.ExpectEqual(map.GetRevision(), revision + 1, "Valid write advances revision");
+    }
+
     bool CanReachAdjacentTile(Map &map, int targetX, int targetY)
     {
         using Point = std::pair<int, int>;
@@ -48,6 +91,7 @@ namespace
 int main()
 {
     TestContext test;
+    CheckMapTileBounds(test);
     World world;
     Map &map = world.GetMap();
 

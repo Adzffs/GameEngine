@@ -17,6 +17,7 @@ public:
     int GetWidth() const;
     int GetHeight() const;
 
+    // Tile reads and writes require in-bounds coordinates; otherwise throw std::out_of_range.
     void SetTileType(int x, int y, TileType type);
     TileType GetTileType(int x, int y);
     // Objects retain their collision type while preserving the authored floor.
