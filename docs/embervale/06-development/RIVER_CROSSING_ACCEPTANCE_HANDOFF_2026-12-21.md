@@ -260,3 +260,46 @@ For each lane, compare its head to its common ancestor with #85 input, then clas
 4. Keep the #82 landmark trial and #51 lore outside the canonical world until their separate acceptance and creative decisions. No new feature branches are needed merely to repeat already represented changes; use existing lanes and exact ancestry (see [GitHub's stacked PR guidance](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs)).
 
 Verification this run: native `git ls-remote https://github.com/Adzffs/GameEngine.git refs/heads/master` failed DNS. GitHub connector source reads, Git commit/tree metadata and recursive inventory comparisons succeeded. No native compilation, CTest, Python suite, actual gameplay or Windows recovery was executed. ENG-002, QA-002, GAME-005/007 remain in progress; GAME-006 and REL-002 acceptance pending. No roadmap task promoted, no CI/master changes, branch deletion, merge, spending, deployment or canon approval. The existing #85 review branch carries this coordination-only addition to avoid another competing PR.
+
+
+## 30 December 2026 — prevent lost downstream fixes (20:00 UTC)
+
+Scope: #52 / ENG-002 / QA-002 / DOC-003 / REL-002 / GAME-005/006. The latest serial review leaf is [#88](https://github.com/Adzffs/GameEngine/pull/88), but it is **not** a complete consolidation of today's changes. Preserve the frozen acceptance baseline above. The following exact comparisons supersede the 29 December stack disposition; they are source evidence, not runtime results.
+
+| Parent PR / child PR | Inspected parent commit | Inspected child commit | Child ahead / behind parent |
+|---|---|---|---:|
+| #74 / #81 | `0fdd9ed1bf73c2479ea2621643157d98cd336eb1` | `399f541e05043e596d51023514b9e30330a9fb9e` | 12 / 0 |
+| #81 / #84 | `399f541e05043e596d51023514b9e30330a9fb9e` | `10e45e670e683253754eee1c6a7fd02541a967df` | 2 / 0 |
+| #84 / #85 | `10e45e670e683253754eee1c6a7fd02541a967df` | `a17b97ddf3818762b6cb7014bf7438bf16bec264` | 3 / 1 |
+| #85 / #86 | `a17b97ddf3818762b6cb7014bf7438bf16bec264` | `1a50e6db6666c15dc40d1cb27ed8325ed9c98284` | 1 / 1 |
+| #86 / #87 | `1a50e6db6666c15dc40d1cb27ed8325ed9c98284` | `d3057c9c7beb2b43a8bb520b8b68f472bbc43b74` | 2 / 0 |
+| #87 / #88 | `d3057c9c7beb2b43a8bb520b8b68f472bbc43b74` | `8b231504da0d15ac4eb89830136f2b978f539a8c` | 3 / 0 |
+| #74 / #89 (independent) | `0fdd9ed1bf73c2479ea2621643157d98cd336eb1` | `b72069062fccc7df9af6e1c543f50ed611bb639d` | 1 / 0 |
+
+The seven forward comparisons and two reverse comparisons show two diverged edges. Their common ancestors are `dd4534100e46f152da7caace1f1b9cac510e1b24` (#84/#85) and `228588e397e9c6061de60dbae4d9d58b2b6a65fc` (#85/#86). At each edge the parent-only and child-only changed path sets are disjoint. #88 is 21 commits ahead of #74, zero behind, with 29 changed paths. None of #89's three changed paths appears in that comparison. These comparisons do not establish semantic compatibility, an integrated test pass or automatic merge safety.
+
+### Missing exact source deltas on the serial leaf
+
+Read the blob IDs at the respective source commits and at the inspected #88 head. All nine paths below differ or are absent. The first six are the missing parent updates; the last three are the independent reward validation proposal, not a lost ancestor. Use the full source SHA in the table above rather than a moving branch name.
+
+| Source PR | Path | Desired blob | Inspected #88 blob |
+|---|---|---|---|
+| #84 | `docs/embervale/06-development/AUDIO_PILOT_BOUNDED_CHECK_2026-12-30.md` | `c4f0797644a2aff61ff1a8d16c84075d5a4cde48` | absent |
+| #84 | `tests/test_audio_pilot.py` | `373653967d62bb7018612137b2a6acb3be2b0757` | `d7a55973e0b8a86d7ecb099c71f0557702cdf795` |
+| #84 | `tools/audio/build_audio_pilot.py` | `3f6fd8bc0611d7abf5283c11b5244567b2e386ae` | `af7d8133db199f0c08eaaf7b07eb7e2c128a994e` |
+| #85 | `docs/embervale/04-studio/VISUAL_WORLD_EDITOR.md` | `9ef7fa7bf02f7a9e7a04c204fe4eef004feebd27` | `e0115fd45ae74ea92471d68329fe551333c5721b` |
+| #85 | `tests/test_world_editor_bridge.py` | `ba9f1fb5855fccfc8d55b5cfef473f08330e2fa5` | `60e6456d5d9b1fe1f0fa6a4362c34c9527f75c07` |
+| #85 | `tools/embervale_world_editor.py` | `f14cc05a8c2eb83906027e020d84d507febb51c5` | `ffc5a9f6362e17098fe9d929e74f7adc381ccc17` |
+| #89 | `docs/embervale/06-development/REWARD_DRAW_RANGE_VALIDATION_2026-12-30.md` | `e8770f4d9e9bc6ce60727d41d5f557bcfb37eba0` | absent |
+| #89 | `src/Reward/RewardTableRoller.cpp` | `970e27a7e130aa72c1cb3c3fe8471484e7b8dd5c` | `2b6e23e30c63d849ffde22ae958d40f09e84948a` |
+| #89 | `tests/RewardTableTests.cpp` | `5515cc6666e20ebb02637bbe8d313d50e6a6aad8` | `3e8bd9fc89102748f916736dfb3547052498910e` |
+
+### Execution and integration stop rules
+
+1. Run the original frozen commit/tree first, with independent serial client/headless receipts and raw artifacts as described above. Do not substitute #88 merely because it is newer.
+2. Review the current #84 and #85 focused changes and execute their actual audio-pilot and world-editor bridge modules (normal and optimized Python). Retain original failures, not just reruns. Check #89's native RewardTableTests and review its production caller behavior before deciding inclusion. No price or drop-rate tuning.
+3. After required native evidence exists, re-fetch heads and recompute exact deltas. Reconcile #84's late update through #85, then #85 through #86 and the remaining stack, or assemble one review-only successor that preserves the selected histories and verifies all nine selected paths by object identity. Do not replay the full #74 or #81 diffs, replace the whole tree, drop unrelated paths, or force-push. If there are new shared edits, reconcile them explicitly before acceptance.
+4. Capture the resulting commit and tree independently; run full paired native acceptance there, including the map/viewport, quest/dialogue, reward, audio, Studio, paired-receipt and package tests. Keep Windows extraction, isolated slot save/reload/recovery and unchanged developer-save checks distinct. A mergeable PR or isolated probe is not a substitute for those results.
+5. [#80](https://github.com/Adzffs/GameEngine/pull/80) at `5ed9a2afbb2bd08e3f65e5a6366d7da131a43c3e` remains a separate historical Warden funding experiment with matched steel inventory evidence; #82 at `97c76e089dd4efb411d62b1021786cdedc0a5f4f` is a geography diagnostic/candidate. Neither is automatically incorporated by the above queue. Burger's [#51](https://github.com/Adzffs/GameEngine/pull/51) at `a0972bfa236cb1cf664f4149e08208695cc910c1` remains proposed lore, not approved canon.
+
+Coordination and evidence: inspected default master `756d207d2715360289841c0b59c1b92e35f62670`, recent default commits, both default and #74 roadmap/backlog, 35 open PR summaries, two open issues and relevant PR head metadata. Checked seven forward and two reverse parent/child comparisons, the cumulative #74-to-#88 comparison and nine target/leaf path identities. This is a selective path audit, not a complete new recursive tree audit or a line-by-line review of all 35 PRs. Native `git ls-remote https://github.com/Adzffs/GameEngine.git refs/heads/master` again failed with "Could not resolve host: github.com". No native build, full tests, Windows or player acceptance executed. ENG-002 / QA-002 / GAME-005 remain in progress; GAME-006 / REL-002 remain planned. This documentation-only update stays on the existing #88 review leaf to avoid further divergence on an upstream branch. No source assembly, merge, CI, master, spending, deployment, public announcement or canon changes.
