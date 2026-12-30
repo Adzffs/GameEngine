@@ -12,6 +12,47 @@
 
 namespace
 {
+    void CheckMapDimensions(TestContext &test)
+    {
+        const std::array<std::pair<int, int>, 8> invalid{{
+            {0, 0}, {0, 1}, {1, 0}, {-1, -1}, {-1, 1}, {1, -1},
+            {std::numeric_limits<int>::min(), 0}, {0, std::numeric_limits<int>::min()}}};
+        for (const auto &[width, height] : invalid)
+        {
+            bool rejected = false;
+            try { Map map(width, height); }
+            catch (const std::invalid_argument &) { rejected = true; }
+            catch (const std::exception &) {}
+            test.Expect(rejected, "Nonpositive map dimensions are rejected before allocation");
+        }
+
+        // Exercise the capacity guard only when the dimensions exceed the
+        // platform's vector limit; never attempt a giant allocation in a test.
+        const int largest = std::numeric_limits<int>::max();
+        const auto side = static_cast<std::size_t>(largest);
+        if (side > std::vector<Tile>().max_size() / side)
+        {
+            bool rejected = false;
+            try { Map map(largest, largest); }
+            catch (const std::length_error &) { rejected = true; }
+            test.Expect(rejected, "Unrepresentable tile count is rejected before multiplication");
+        }
+
+        for (const auto &[width, height] : std::array<std::pair<int, int>, 5>{{
+                {1, 1}, {10, 11}, {11, 10}, {11, 11}, {100, 100}}})
+        {
+            Map map(width, height);
+            test.Expect(map.GetWidth() == width && map.GetHeight() == height && map.GetRevision() == 0,
+                "Valid dimensions preserve initial map identity");
+            bool matches = true;
+            for (int y = 0; y < height; ++y)
+                for (int x = 0; x < width; ++x)
+                    matches = matches && (map.IsValidPosition(x, y) ==
+                        Map::IsInitialPositionWalkable(width, height, x, y));
+            test.Expect(matches, "Valid map walkability matches initial position contract");
+        }
+    }
+
     void CheckMapTileBounds(TestContext &test)
     {
         Map map(4, 3);
@@ -91,6 +132,7 @@ namespace
 int main()
 {
     TestContext test;
+    CheckMapDimensions(test);
     CheckMapTileBounds(test);
     World world;
     Map &map = world.GetMap();

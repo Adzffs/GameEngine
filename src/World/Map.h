@@ -8,6 +8,7 @@
 class Map
 {
 public:
+    // Dimensions must be positive and their product fit tile storage.
     Map(int width, int height);
 
     bool IsValidPosition(int x, int y);

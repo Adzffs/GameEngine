@@ -29,10 +29,18 @@ void Map::SetBuildings(std::vector<Building> layout)
 
 Map::Map(int width, int height)
 {
+    if (width <= 0 || height <= 0)
+        throw std::invalid_argument("Map dimensions must be positive");
+
+    const auto columns = static_cast<std::size_t>(width);
+    const auto rows = static_cast<std::size_t>(height);
+    if (columns > tiles.max_size() / rows)
+        throw std::length_error("Map tile count exceeds storage capacity");
+
     this->width = width;
     this->height = height;
 
-    tiles.resize(static_cast<size_t>(width) * height);
+    tiles.resize(columns * rows);
 
     if (width > InitialPondCoordinate && height > InitialPondCoordinate)
     {
