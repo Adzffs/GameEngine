@@ -20,7 +20,8 @@ std::vector<ItemReward> RewardTableRoller::Roll(
             entry.minimumQuantity,
             entry.maximumQuantity);
 
-        if (quantity < 1)
+        if (quantity < entry.minimumQuantity ||
+            quantity > entry.maximumQuantity)
         {
             return {};
         }
@@ -52,6 +53,11 @@ std::vector<ItemReward> RewardTableRoller::Roll(
     int selectedWeight = randomSource.NextIntInclusive(
         1,
         totalWeight);
+
+    if (selectedWeight < 1 || selectedWeight > totalWeight)
+    {
+        return {};
+    }
 
     const WeightedRewardEntry *selectedEntry = nullptr;
     int runningWeight = 0;
@@ -87,7 +93,8 @@ std::vector<ItemReward> RewardTableRoller::Roll(
         selectedEntry->minimumQuantity,
         selectedEntry->maximumQuantity);
 
-    if (selectedQuantity < 1)
+    if (selectedQuantity < selectedEntry->minimumQuantity ||
+        selectedQuantity > selectedEntry->maximumQuantity)
     {
         return {};
     }
