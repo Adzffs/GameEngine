@@ -122,6 +122,10 @@ def compare(copper_root, shield_root):
             raise ValueError(f'{route}: {exc}') from exc
         if cb['initial_tonics_inferred'] != sb['initial_tonics_inferred']:
             raise ValueError(f'{route}: inferred pre-funding tonics differ')
+        # Both funding policies only gather/craft/sell timber or copper and buy tonics.
+        # A different steel starting inventory is not a matched experiment.
+        if True in has_steel and c['steel_reward']['before_fight'] != s['steel_reward']['before_fight']:
+            raise ValueError(f'{route}: pre-fight steel inventories differ')
         # The pinned probe checks Mara's 75 coins or Brann's two steel bars.
         # Historical stages contain coins only. New steel inventories are checked separately.
         expected_reward = 75 if route == 'Torren' else 0
@@ -157,6 +161,7 @@ def compare(copper_root, shield_root):
     return dict(log_comparison_passed=True, tonic_target=copper['tonic_target'],
                 world_sha256=world, copper_binary_sha256=copper_binary,
                 shield_binary_sha256=shield_binary, timeout_seconds=timeout, routes=routes,
+                steel_inventory_evidence_present=True in has_steel,
                 build_provenance_verified=False, native_execution_performed_by_comparator=False,
                 human_pacing_measured=False, balance_approved=False)
 
