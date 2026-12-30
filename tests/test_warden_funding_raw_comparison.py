@@ -80,6 +80,7 @@ class RawFundingComparisonTests(unittest.TestCase):
             self.assertEqual(metrics['shields']['fight_coin_delta'], 7)
             self.assertEqual(metrics['shields_minus_copper']['fight_coin_delta'], 4)
             self.assertEqual(metrics['shields_minus_copper']['heart_reward_coins'], 0)
+        self.assertFalse(result['steel_inventory_evidence_present'])
         self.assertFalse(result['native_execution_performed_by_comparator'])
         self.assertFalse(result['balance_approved'])
 
@@ -157,6 +158,34 @@ class RawFundingComparisonTests(unittest.TestCase):
                 steel = result['routes'][route]['steel_reward_evidence'][arm]
                 self.assertEqual(steel['fight_steel_delta'], 3)
                 self.assertEqual(steel['heart_reward_steel'], 2 if route == 'Nessa' else 0)
+
+    def test_pre_fight_steel_must_match_but_fight_loot_can_differ(self):
+        for policy in ('copper', 'shields'):
+            for route in ('Torren', 'Nessa'):
+                before = 2
+                loot = 3 if policy == 'copper' else 4
+                reward = 2 if route == 'Nessa' else 0
+                claim = before + loot
+                end = claim + reward
+                self.add_steel(policy, route, f'continuous_heart_steel=before_fight:{before} '
+                               f'before_claim:{claim} after_claim:{end} after_duplicate:{end}')
+            self.refresh_receipt(policy)
+        result = self.compare()
+        self.assertTrue(result['steel_inventory_evidence_present'])
+        for route in ('Torren', 'Nessa'):
+            evidence = result['routes'][route]['steel_reward_evidence']
+            self.assertEqual(evidence['copper']['fight_steel_delta'], 3)
+            self.assertEqual(evidence['shields']['fight_steel_delta'], 4)
+        # Internally valid rewards do not compensate for an unmatched start.
+        for attempt in (1, 2):
+            path = self.root / 'shields' / f'Nessa-{attempt}.log'
+            log = path.read_text(encoding='utf-8')
+            path.write_text(log.replace('before_fight:2 before_claim:6 after_claim:8 after_duplicate:8',
+                                        'before_fight:3 before_claim:7 after_claim:9 after_duplicate:9'),
+                            encoding='utf-8')
+        self.refresh_receipt('shields')
+        with self.assertRaisesRegex(ValueError, 'Nessa.*pre-fight steel inventories differ'):
+            self.compare()
 
     def test_wrong_steel_reward_in_both_repeats_is_rejected(self):
         self.add_steel('shields', 'Nessa',
