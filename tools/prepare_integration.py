@@ -29,6 +29,28 @@ def reject_git_overrides(repo):
         raise RuntimeError('Unset repository-local Git environment variables: ' + ', '.join(inherited))
 
 
+def reject_registered_worktree_destination(repo, destination):
+    # Use the NUL-delimited byte format: text-mode newline translation can
+    # change legal POSIX path names, and quoted porcelain paths are ambiguous.
+    result = subprocess.run(['git', '--no-replace-objects', '-C', str(repo),
+                             'worktree', 'list', '--porcelain', '-z'],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError('Cannot list registered Git worktrees: ' +
+                           os.fsdecode(result.stderr))
+    for record in result.stdout.split(b'\0\0'):
+        if not record:
+            continue
+        field = record.split(b'\0', 1)[0]
+        if not field.startswith(b'worktree '):
+            raise RuntimeError('Unexpected Git worktree list record')
+        root = Path(os.fsdecode(field[len(b'worktree '):]))
+        if not root.is_absolute():
+            raise RuntimeError('Expected an absolute registered Git worktree path')
+        if destination.is_relative_to(root.resolve()):
+            raise RuntimeError(f'Choose a destination outside every registered worktree: {root}')
+
+
 def prepare(repo, destination, base, children, expected_tree=None):
     """Merge sibling commits without touching the active checkout or remote refs."""
     reject_git_overrides(repo)
@@ -47,6 +69,7 @@ def prepare(repo, destination, base, children, expected_tree=None):
     destination = destination.resolve()
     if destination.is_relative_to(repo):
         raise RuntimeError('Choose a destination outside the source checkout')
+    reject_registered_worktree_destination(repo, destination)
     if expected_tree is not None and not re.fullmatch(r'[0-9a-f]{40}', expected_tree):
         raise RuntimeError(f'Expected a full SHA-1 tree ID: {expected_tree}')
     pins = [base, *children]
