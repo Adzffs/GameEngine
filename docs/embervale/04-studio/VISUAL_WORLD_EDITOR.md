@@ -390,3 +390,37 @@ or frozen acceptance pin. Downstream #86–#88 must reconcile this delta and
 the later #84 audio work during deliberate integration, rather than
 assuming branch ancestry covers moving heads. The #51 lore proposal is
 unchanged. No CI, master, spending, deployment, canon or roadmap-gate change.
+
+## 31 December — reject ambiguous snapshot JSON (review candidate)
+
+STUDIO-011/021/030, QA-002, issue #52: the Python snapshot reader previously
+accepted repeated object keys (last value wins), floating-point tokens,
+non-finite constants and integers outside the C++ reader's signed 32-bit
+range. An identical duplicate could disappear before the semantic parity
+comparison, including on backend responses and saved-draft receipts.
+Use JSON decoder hooks to reject these representations at each of the three
+existing decode call sites, retaining the pre-decode nesting scan, exact
+hash checks and C++ schema authority. This is targeted key/number parity,
+not a complete reimplementation of the C++ parser or a general subprocess
+output bound. No world format, gameplay or file-write authority changes.
+
+Evidence: reconstructed the exact previous decode helper from parent
+`a17b97ddf3818762b6cb7014bf7438bf16bec264` (1,744 characters, FNV-1a 46ee6726). The old helper accepted all
+11 malformed key/number fixtures; the changed helper (2,583 characters,
+FNV-1a 81c19b66) rejected all 11 and accepted four valid controls. Two
+excess-depth cases still reject. Three isolated unittest methods passed
+normally and under Python -O (six method executions; 34 case executions).
+Five permanent tests cover helper boundaries and duplicate-key rejection
+on open, edit and save. Full bridge, C++/Tk and Windows tests remain pending;
+native repository access failed DNS. This is not an observed production
+C++ parser failure. Run the bridge/recovery/publication suites on the
+integrated candidate before acceptance. STUDIO-021/030 and QA-002 stay in
+progress; ENG-002, GAME-006 and REL-002 remain unverified on this candidate.
+
+Reviewed master 756d207, both roadmap/backlog versions, 35 open PR summaries,
+two open issues, and changed-file inventories for #51, #74, #81, #82,
+#84–#89. #74 contains the inherited bridge work; no overlap in the reviewed
+other incremental lanes except #85 itself. #88 does not yet include #85's
+30 December depth delta. Reconcile the current #85 head with the downstream
+stack deliberately; leave the frozen baseline and #51 proposed lore intact.
+No master, CI, deployment, paid credits or canon changes.
