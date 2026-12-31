@@ -41,3 +41,11 @@ by ten percentage points. Controls apply to the current session. Muting/zero
 volume clears queued stream data and discards new cues until sound is enabled.
 Unavailable devices or missing/invalid optional clips leave gameplay usable.
 There are no music or ambient controls in this pilot.
+
+Runtime loading deliberately accepts only the generator's canonical PCM WAV
+layout (44-byte RIFF/WAVE header, 16-byte PCM format chunk, one data chunk,
+mono 48 kHz S16LE, 2–96000 sample bytes, exact end of file, bounded peak).
+Other WAV layouts, including compressed, extensible or metadata-bearing files,
+are not supported by this pilot; regenerate or convert to the canonical format.
+The loader is not a general-purpose sound importer. Invalid optional effects
+are skipped without disabling the device.
