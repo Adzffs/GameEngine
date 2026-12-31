@@ -24,7 +24,7 @@ class FundingArmTests(unittest.TestCase):
         self.world.write_bytes(b'fake world')
         self.evidence = self.root / 'evidence'
 
-    def fake_process(self, policy):
+    def fake_process(self, policy, steel=lambda _: True):
         def run(command, *, cwd, env, stdout, **kwargs):
             route = 'Nessa' if env.get('EMBERVALE_NESSA') == '1' else 'Torren'
             shield = policy(cwd.name) == 'shields'
@@ -40,6 +40,9 @@ class FundingArmTests(unittest.TestCase):
                     lines.extend(f'{k}={v}' for k, v in zip(checker.FIGHT, (10, 30, 100, 12, 2, 1)))
                     lines.append('continuous_warden_supplies=tonics_before:28 meat_before:3 tonics_after:27 meat_after:2')
                 if i == 10:
+                    if steel(cwd.name):
+                        after = 5 if route == 'Nessa' else 3
+                        lines.append(f'continuous_heart_steel=before_fight:0 before_claim:3 after_claim:{after} after_duplicate:{after}')
                     lines.append('continuous_heart_reward_contact=' + ('Mara' if route == 'Torren' else 'Brann'))
                 coins = 9 if shield and i >= 8 else 5
                 lines.append(f'{stage}_ticks={100+i*10} world={97+i*10} hp=50 coins={coins} free=18')
@@ -61,6 +64,8 @@ class FundingArmTests(unittest.TestCase):
                 manifest = json.loads((self.evidence / 'inputs.json').read_text())
                 self.assertEqual(manifest['funding'], policy)
                 self.assertEqual(receipt['funding'], policy)
+                self.assertEqual(receipt['routes']['Torren']['steel_reward']['heart_reward_steel'], 0)
+                self.assertEqual(receipt['routes']['Nessa']['steel_reward']['heart_reward_steel'], 2)
                 batches = receipt['routes']['Torren']['shield_batches']
                 if policy == 'shields':
                     self.assertEqual(batches['coins_earned'], 24)
@@ -78,6 +83,29 @@ class FundingArmTests(unittest.TestCase):
                 with patch.object(runner.subprocess, 'run', side_effect=self.fake_process(actual)):
                     with self.assertRaisesRegex(ValueError, 'funding policy mismatch'):
                         self.run_arm(expected)
+                self.assertEqual(len(list(self.evidence.glob('*.log'))), 4)
+                self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+
+    def test_new_arms_reject_missing_steel_but_keep_historical_logs_readable(self):
+        for policy in ('copper', 'shields'):
+            with self.subTest(policy=policy):
+                self.evidence = self.root / policy
+                with patch.object(runner.subprocess, 'run', side_effect=self.fake_process(lambda _: policy, lambda _: False)):
+                    with self.assertRaisesRegex(ValueError, 'new arms require steel reward inventory'):
+                        self.run_arm(policy)
+                self.assertEqual(len(list(self.evidence.glob('*.log'))), 4)
+                self.assertEqual(len(list(self.evidence.glob('*.exit'))), 4)
+                self.assertFalse((self.evidence / 'warden-receipt.json').exists())
+                historical = checker.check_directory(self.evidence, 28, policy)
+                self.assertTrue(all('steel_reward' not in r for r in historical['routes'].values()))
+
+    def test_new_arms_reject_mixed_steel_evidence(self):
+        for i, steel in enumerate((lambda name: name != 'Nessa-2', lambda name: name.startswith('Torren'))):
+            with self.subTest(i=i):
+                self.evidence = self.root / str(i)
+                with patch.object(runner.subprocess, 'run', side_effect=self.fake_process(lambda _: 'copper', steel)):
+                    with self.assertRaisesRegex(ValueError, 'repeated records differ|mixed steel reward'):
+                        self.run_arm('copper')
                 self.assertEqual(len(list(self.evidence.glob('*.log'))), 4)
                 self.assertFalse((self.evidence / 'warden-receipt.json').exists())
 
