@@ -165,6 +165,29 @@ class SnapshotJsonDepthTests(unittest.TestCase):
                 decode_snapshot_json('{}')
 
 
+    def test_duplicate_object_keys_rejected_at_any_depth(self):
+        for bad in ('{"a":1,"a":1}', '{"a":{"x":1,"x":2}}',
+                    '{"a":[{"x":0,"x":0}]}'):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, 'duplicate object key'):
+                    decode_snapshot_json(bad)
+        valid = '{"a":{"x":1},"b":{"x":2}}'
+        self.assertEqual(decode_snapshot_json(valid), json.loads(valid))
+
+    def test_world_numbers_are_signed_32_bit_integers(self):
+        for token in ('1.0', '1e0', 'NaN', 'Infinity', '-Infinity'):
+            with self.subTest(token=token):
+                with self.assertRaisesRegex(ValueError, 'numbers must be integers'):
+                    decode_snapshot_json('{"a":' + token + '}')
+        for token in ('2147483648', '-2147483649', '12345678901234567890'):
+            with self.subTest(token=token):
+                with self.assertRaisesRegex(ValueError, 'integer overflow'):
+                    decode_snapshot_json('{"a":' + token + '}')
+        for valid in ('{"a":-2147483648,"b":2147483647,"c":-0}',
+                      '{"a":"NaN 1e0 2147483648","b":true,"c":null}'):
+            self.assertEqual(decode_snapshot_json(valid), json.loads(valid))
+
+
 class BridgeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -254,6 +277,41 @@ class BridgeTests(unittest.TestCase):
         altered = '''content = (json.dumps(authored)[:-1] + ',"extra":' + '[' * 40 + '0' + ']' * 40 + '}').encode('utf-8')'''
         self.tool.write_text(FAKE_TOOL.replace(original, altered), encoding='utf-8')
         draft = self.source.with_name('deep draft.json')
+        with self.assertRaisesRegex(StudioError, 'Saved draft has malformed world content'):
+            self.bridge.save(draft)
+        self.assertTrue(draft.is_file())
+        self.assertTrue(self.bridge.dirty)
+        self.assertIsNone(self.bridge.last_saved)
+        self.assertEqual(self.bridge.commands, ['paint 1 0 D'])
+        self.assertEqual(json.loads(self.source.read_text()), self.world)
+
+    def test_open_rejects_duplicate_key_before_backend(self):
+        bad = json.dumps(self.world)[:-1] + ',"size":' + json.dumps(self.world['size']) + '}'
+        self.source.write_text(bad, encoding='utf-8')
+        with patch('embervale_world_editor.subprocess.run') as backend:
+            with self.assertRaisesRegex(StudioError, 'Cannot display snapshot: .*duplicate object key'):
+                StudioBridge(self.tool, self.source)
+            backend.assert_not_called()
+        self.assertEqual(self.source.read_text(encoding='utf-8'), bad)
+
+    def test_edit_rejects_duplicate_backend_key_transactionally(self):
+        original = 'print(json.dumps(observed))'
+        self.assertIn(original, FAKE_TOOL)
+        altered = '''print(json.dumps(observed)[:-1] + ',"size":' + json.dumps(observed['size']) + '}')'''
+        self.tool.write_text(FAKE_TOOL.replace(original, altered), encoding='utf-8')
+        with self.assertRaisesRegex(StudioError, 'malformed or inconsistent world snapshot'):
+            self.bridge.paint(1, 0, 'D')
+        self.assertEqual(self.bridge.commands, [])
+        self.assertEqual(self.bridge.terrain, self.world['terrain']['rows'])
+        self.assertFalse(self.bridge.dirty)
+
+    def test_save_rejects_duplicate_key_even_with_matching_receipt(self):
+        self.bridge.paint(1, 0, 'D')
+        original = "content = json.dumps(authored, sort_keys=True).encode('utf-8')"
+        self.assertIn(original, FAKE_TOOL)
+        altered = '''content = (json.dumps(authored)[:-1] + ',"size":' + json.dumps(authored['size']) + '}').encode('utf-8')'''
+        self.tool.write_text(FAKE_TOOL.replace(original, altered), encoding='utf-8')
+        draft = self.source.with_name('duplicate draft.json')
         with self.assertRaisesRegex(StudioError, 'Saved draft has malformed world content'):
             self.bridge.save(draft)
         self.assertTrue(draft.is_file())
