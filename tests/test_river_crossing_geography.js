@@ -338,3 +338,42 @@ check(partialGuide.approaches.some(a=>a.x===15&&a.y===25&&a.ordinarySteps===10&&
 check(unsafe.targets.every(t=>t.approaches.every(a=>a.safeSteps===null)),
     "unsafe spawn must not produce reachable individual screened approaches");
 console.log("Individual service approach distances: 223 checks passed");
+
+
+// Service-wide minima hide ties at individual legal interaction tiles.
+const expectedApproachRisk = {
+    open:[101,7,0,0], northClosed:[101,7,0,0],
+    southClosed:[108,0,0,0], bothClosed:[64,0,0,44]
+};
+const approachClasses=["all-safe","mixed","none-safe","unreachable"];
+for (const s of safety.scenarios) {
+    const approaches=s.targets.flatMap(t=>t.approaches);
+    check(JSON.stringify(approachClasses.map(c=>approaches.filter(a=>a.shortestRisk===c).length))===
+        JSON.stringify(expectedApproachRisk[s.name]),"individual approach risk counts: "+s.name);
+    for (const t of s.targets) {
+        check(t.approaches.every(a=>a.ordinarySteps===null?a.shortestRisk==="unreachable":
+            a.safeSteps!==a.ordinarySteps?a.shortestRisk==="none-safe":
+            ["all-safe","mixed"].includes(a.shortestRisk)),
+            "individual risk agrees with distance semantics: "+t.id+" "+s.name);
+        const best=t.approaches.filter(a=>a.ordinarySteps===t.ordinarySteps);
+        const aggregate=t.ordinarySteps===null?"unreachable":
+            best.every(a=>a.shortestRisk==="none-safe")?"none-safe":
+            best.every(a=>a.shortestRisk==="all-safe")?"all-safe":"mixed";
+        check(aggregate===t.shortestRisk,"individual risk reproduces service-wide classification: "+t.id+" "+s.name);
+    }
+}
+for (const name of ["open","northClosed"]) {
+    const mixed=scenario(safety,name).targets.flatMap(t=>t.approaches
+        .filter(a=>a.shortestRisk==="mixed").map(a=>t.id+":"+a.x+","+a.y)).sort();
+    check(JSON.stringify(mixed)===JSON.stringify([
+        "resource.coal_rock.001:94,69","resource.coal_rock.001:95,68",
+        "resource.coal_rock.001:95,70","resource.coal_rock.001:96,69",
+        "resource.iron_rock.001:90,68","resource.iron_rock.001:91,69",
+        "resource.iron_rock.001:92,68"
+    ]),"exact mixed quarry approaches: "+name);
+}
+check(partialGuide.approaches.find(a=>a.x===15&&a.y===25).shortestRisk==="none-safe",
+    "threatened guide approach remains none-safe even if the best approach is safe");
+check(unsafe.targets.every(t=>t.approaches.every(a=>a.shortestRisk===
+    (a.ordinarySteps===null?"unreachable":"none-safe"))),"unsafe spawn has no safe shortest approaches");
+console.log("Individual approach shortest-path risk: 224 checks passed");

@@ -233,9 +233,17 @@ function auditRiverCrossing(snapshot) {
                     risky.has(key(...t))) ? "mixed" : "all-safe";
             // Retain each legal interaction tile: a reachable minimum does not
             // establish that the live controller selects a screened approach.
-            const approaches = approach(p).map(([x,y]) => ({x,y,
-                ordinarySteps:ordinary.get(key(x,y)) ?? null,
-                safeSteps:safe.get(key(x,y)) ?? null}));
+            const approaches = approach(p).map(([x,y]) => {
+                const k = key(x,y);
+                const ordinarySteps = ordinary.get(k) ?? null;
+                const safeSteps = safe.get(k) ?? null;
+                // Equal distances establish a safe alternative, not that every
+                // shortest path to this particular approach avoids the leash.
+                const shortestRisk = ordinarySteps===null ? "unreachable" :
+                    safeSteps!==ordinarySteps ? "none-safe" :
+                    risky.has(k) ? "mixed" : "all-safe";
+                return {x,y,ordinarySteps,safeSteps,shortestRisk};
+            });
             return {id:p.id, ordinarySteps,safeSteps,shortestRisk,
                 detourSteps:ordinarySteps===null || safeSteps===null ? null : safeSteps-ordinarySteps,
                 approaches};

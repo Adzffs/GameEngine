@@ -245,3 +245,21 @@ The best safe route to a service does not mean every interaction tile is safe. E
 All three exact snapshot inputs agree (canonical and published blob 7b6bb74b8fed3b92117cd38a50b89ec84d0aa508; landmark draft 8f10150f74bc19f543e64a4483efcf6db0b2aa3a). A synthetic hostile home at (21,25) leaves the guide's best route all-safe (8 steps), but its east approach (15,25) has ordinary distance 10 and no screened route. Three other approaches remain screened reachable. This demonstrates why the added detail matters without asserting the synthetic placement is a valid production map.
 
 Verification: 323 actual check invocations passed executing the complete fetched test module with the changed source and exact JSON inputs in isolated V8 (custom require shim; not native Node CLI). Removing only approaches reproduces the previous complete reports on all three maps. No runtime, world, lore, save, CI or release changes. Static terrain, cardinal approaches, conservative leash and diagonal clearance only; no prediction of controller approach selection, detection, occupancy or timing. GAME-002/003/005/006, STUDIO-051 and QA-002 remain open. Next: native acceptance first, then record actual approach coordinates on both crossings and compare with these per-tile distances; do not add forced detours or adopt #51 canon on this evidence.
+
+
+## 31 December 10:00 — classify shortest-path risk at individual approaches
+
+Scope: #52, GAME-002/003/005/006, STUDIO-051 and QA-002. Inspected master `756d207d2715360289841c0b59c1b92e35f62670`, default and #88 roadmap/backlog, eight recent default commits, 35 open PR summaries, both open issues, and Burger's #51 proposal. Targeted changed-file inventories for #51/#61/#74/#80/#81/#82/#88/#89 confirm that #82 owns this incremental diagnostic; #61 and #74 contain earlier versions and #51 is not approved canon. Continue this existing review-only branch rather than adding a competing PR. Native Git lookup failed DNS; integrated baseline and Windows recovery remain first priority.
+
+Each legal cardinal service approach now has its own `shortestRisk` classification, using the already computed ordinary and screened distances and risky-shortest-path propagation. No additional searches, path selection rules or map edits. Equal distances alone cannot distinguish an entirely screened set of shortest paths from mixed ties. A service-wide classification can also conceal risk at a longer, nonminimal approach.
+
+| Crossing state | All-safe | Mixed | None-safe | Unreachable |
+|---|---:|---:|---:|---:|
+| Open | 101 | 7 | 0 | 0 |
+| North closed | 101 | 7 | 0 | 0 |
+| South closed | 108 | 0 | 0 | 0 |
+| Both closed | 64 | 0 | 0 | 44 |
+
+In both open and north-closed scenarios, mixed approaches belong to coal 001 (94,69; 95,68; 95,70; 96,69) and iron 001 (90,68; 91,69; 92,68). The fourth iron approach is all-safe. This is a conservative leash and diagonal-flank screen, not evidence of a live attack, route selection, or a need to move resources. Record actual interaction tiles and chosen routes during native play; do not force a specific route from the static result.
+
+Verification: 323 baseline check invocations passed on the previous source; augmented test against previous source stopped at the first missing individual classification; 547 check invocations passed on the modified source (224 additional). Used isolated V8 and an explicit require shim for the complete fetched test module and three JSON snapshots (canonical/published blob 7b6bb74b8fed3b92117cd38a50b89ec84d0aa508; landmark blob 8f10150f74bc19f543e64a4483efcf6db0b2aa3a). All three reports match, and removing only the new approach risk fields reproduces each previous complete report exactly. Native Node CLI, runtime importer, actual routing, renderer, Windows and uncoached gameplay not exercised. No runtime/map/lore/save/CI/spending/deployment changes or gate promotion. Next: frozen native acceptance, then record approach/path selections at the quarry and verify observed risk and retreat; GAME-006 remains planned.
