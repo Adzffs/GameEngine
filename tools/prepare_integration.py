@@ -16,6 +16,22 @@ def git(repo, *args):
     return result.stdout.strip()
 
 
+def git_path(repo, *args):
+    # Git emits a single raw path followed by LF. Remove only that delimiter;
+    # text mode and strip() can silently change the repository being selected.
+    result = subprocess.run(['git', '--no-replace-objects', '-C', str(repo),
+                             'rev-parse', *args], stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError('Cannot resolve Git path: ' + os.fsdecode(result.stderr))
+    if not result.stdout.endswith(b'\n'):
+        raise RuntimeError('Missing Git path terminator')
+    path = Path(os.fsdecode(result.stdout[:-1]))
+    if not path.is_absolute():
+        raise RuntimeError('Expected an absolute Git path')
+    return path
+
+
 def reject_git_overrides(repo):
     # Discover Git's repository-local environment keys without inheriting them.
     # In particular, GIT_DIR/GIT_WORK_TREE can redirect the requested checkout.
@@ -54,13 +70,15 @@ def reject_registered_worktree_destination(repo, destination):
 def prepare(repo, destination, base, children, expected_tree=None):
     """Merge sibling commits without touching the active checkout or remote refs."""
     reject_git_overrides(repo)
-    repo = Path(git(repo, 'rev-parse', '--show-toplevel')).resolve()
+    original_git_dir = git_path(repo, '--absolute-git-dir')
+    repo = git_path(repo, '--show-toplevel').resolve()
+    if not original_git_dir.samefile(git_path(repo, '--absolute-git-dir')):
+        raise RuntimeError('Resolved checkout has a different Git directory')
     # Exact pins must also mean the same thing to subsequent ordinary Git commands.
     # Refuse local history/object overrides rather than removing the user's refs.
     if git(repo, 'replace', '--list'):
         raise RuntimeError('Repository has replacement refs; use a clean review clone')
-    graft = Path(git(repo, 'rev-parse', '--path-format=absolute',
-                     '--git-path', 'info/grafts'))
+    graft = git_path(repo, '--path-format=absolute', '--git-path', 'info/grafts')
     if os.path.lexists(graft):
         raise RuntimeError('Repository has a legacy graft file; use a clean review clone')
     destination = Path(os.path.abspath(destination))
