@@ -59,6 +59,8 @@ def run_arm(binary, world, root, target, timeout, funding='copper'):
         raise ValueError('new arms require explicit target markers, including control')
     if any(record['supplies'] is None for record in receipt['routes'].values()):
         raise ValueError('new arms require supply inventory evidence for both routes')
+    if any('steel_reward' not in record for record in receipt['routes'].values()):
+        raise ValueError('new arms require steel reward inventory evidence for both routes')
     (root / 'warden-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
     return receipt
 
