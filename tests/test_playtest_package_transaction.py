@@ -110,6 +110,27 @@ class PlaytestPackageTransactionTests(unittest.TestCase):
         self.assertFalse(target.exists())
         self.assertEqual(self.scanned, [])
 
+    def test_invalid_dependency_names_prevent_publication(self):
+        # A non-DLL import can otherwise overwrite staged package metadata.
+        self.write(self.prefix / 'bin/READ ME.txt', b'unrelated file')
+        for name in ('', 'READ ME.txt', 'GameEngine.exe', 'folder/x.dll',
+                     r'folder\x.dll', 'C:x.dll', 'x:stream.dll', 'NUL.dll',
+                     'COM¹.dll', 'api-ms-win-test.dll ', 'api-ms-win-test?.dll',
+                     '.dll', 'x\x00.dll'):
+            with self.subTest(name=name):
+                self.dependencies['GameEngine.exe'] = [name, 'SDL3.dll']
+                self.scanned.clear()
+                with self.assertRaisesRegex(RuntimeError, 'Invalid (DLL dependency name|Windows package path)'):
+                    self.package()
+                self.assertFalse(self.output.exists())
+                self.assertEqual(self.scanned, ['GameEngine.exe'])
+
+    def test_dependency_names_preserve_case_and_line_boundaries(self):
+        listing = ('header\r\n\tDLL Name: SDL3.dll\r\n'
+                   ' DLL Name: KERNEL32.DLL\n DLL Name: api-ms-win-test.dll\n')
+        self.assertEqual(list(packager.dependency_names(listing)),
+                         ['SDL3.dll', 'KERNEL32.DLL', 'api-ms-win-test.dll'])
+
     def test_missing_transitive_dependency_prevents_publication(self):
         (self.prefix / 'bin/zlib1.dll').unlink()
         with self.assertRaisesRegex(RuntimeError, 'Missing dependency: zlib1.dll'):
