@@ -269,11 +269,27 @@ void Graphics::DrawProgressionFeedback()
     {
         const bool levelUp =
             notice.type == ProgressionEventType::LEVEL_GAINED;
+        constexpr float glyphSize = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
+        constexpr float viewportMargin = 18.0f;
+        constexpr float levelCenter = 630.0f;
+        constexpr float noticeRight = 940.0f;
+        constexpr float lineHeight = glyphSize + 4.0f;
+        const float padding = levelUp ? 22.0f : 12.0f;
+        const float maxWidth = levelUp
+            ? 2.0f * std::min(levelCenter - viewportMargin,
+                WindowWidth - viewportMargin - levelCenter)
+            : noticeRight - viewportMargin;
+        const auto lines = WrapGuideLines({notice.text},
+            static_cast<std::size_t>((maxWidth - 2.0f * padding) / glyphSize));
+        float textWidth = 0.0f;
+        for (const auto &line : lines)
+            textWidth = std::max(textWidth, line.size() * glyphSize);
+        const float width = std::max(levelUp ? 400.0f : 260.0f,
+            textWidth + 2.0f * padding);
         const SDL_FRect panel{
-            levelUp ? 430.0f : 680.0f,
-            y,
-            levelUp ? 400.0f : 260.0f,
-            levelUp ? 42.0f : 32.0f};
+            levelUp ? levelCenter - width / 2.0f : noticeRight - width,
+            y, width, (levelUp ? 42.0f : 32.0f) +
+                (lines.size() > 1 ? (lines.size() - 1) * lineHeight : 0.0f)};
         SDL_SetRenderDrawColor(renderer, 20, 24, 28, 235);
         SDL_RenderFillRect(renderer, &panel);
         if (levelUp)
@@ -289,10 +305,12 @@ void Graphics::DrawProgressionFeedback()
             SDL_SetRenderDrawColor(renderer, 115, 205, 130, 255);
         }
         SDL_RenderRect(renderer, &panel);
-        SDL_RenderDebugText(renderer,
-            panel.x + (levelUp ? 22.0f : 12.0f),
-            panel.y + (levelUp ? 16.0f : 12.0f),
-            notice.text.c_str());
+        float textY = panel.y + (levelUp ? 16.0f : 12.0f);
+        for (const auto &line : lines)
+        {
+            SDL_RenderDebugText(renderer, panel.x + padding, textY, line.c_str());
+            textY += lineHeight;
+        }
         y += panel.h + 7.0f;
     }
 }
@@ -1803,7 +1821,7 @@ void Graphics::ProcessEvents(bool &running, const World *world)
             !dialoguePresentationState.IsOpen() && !gameGuideVisible && !recovering &&
             !craftingDragActive && worldArtEnabled;
     };
-    if (!allowAppearance() && appearancePanel) appearancePanel->Cancel();
+    if (!allowAppearance() && appearancePanel) appearancePanel->Suspend();
 #endif
     while (SDL_PollEvent(&event))
     {
@@ -2852,7 +2870,7 @@ void Graphics::DrawMinimap(
     SDL_RenderRect(renderer, &panel);
     SDL_SetRenderDrawColor(renderer, 235, 225, 202, 255);
     SDL_RenderDebugText(renderer, panel.x + 10.0f, panel.y + 10.0f,
-        "AREA MAP — CLICK TO WALK");
+        "AREA MAP - CLICK TO WALK");
 
     for (int localY = 0; localY < rows; ++localY)
     {
@@ -4905,7 +4923,8 @@ Graphics::SidePanelLayout Graphics::GetSidePanelLayout() const
     {
         layout.tabBounds[index] = SDL_FRect{
             layout.panelBounds.x + static_cast<float>(index) * (tabWidth + tabGap),
-            layout.panelBounds.y - tabHeight - tabOffset,
+            sidePanelOpen ? layout.panelBounds.y - tabHeight - tabOffset
+                          : static_cast<float>(WindowHeight) - panelMargin - tabHeight - tabOffset,
             tabWidth,
             tabHeight};
     }
@@ -5324,7 +5343,11 @@ void Graphics::DrawWorldHud(const Player &player,
 {
     const float healthRatio = CalculateHealthRatio(
         player.GetCurrentHealth(), player.GetMaximumHealth());
-    const SDL_FRect panel{18.0f, 18.0f, 190.0f, 52.0f};
+    const std::string hp = "HP " + std::to_string(player.GetCurrentHealth()) +
+        "/" + std::to_string(player.GetMaximumHealth());
+    // SDL debug text uses eight-pixel cells at the default render scale.
+    const float panelWidth = std::max(190.0f, 125.0f + 8.0f * static_cast<float>(hp.size()) + 12.0f);
+    const SDL_FRect panel{18.0f, 18.0f, panelWidth, 52.0f};
     SDL_SetRenderDrawColor(renderer, 20, 24, 28, 225);
     SDL_RenderFillRect(renderer, &panel);
     SDL_SetRenderDrawColor(renderer, 164, 139, 87, 255);
@@ -5342,8 +5365,6 @@ void Graphics::DrawWorldHud(const Player &player,
         healthRatio < 0.30f ? 45 : 63, 255);
     SDL_RenderFillRect(renderer, &barFill);
     SDL_SetRenderDrawColor(renderer, 235, 225, 202, 255);
-    const std::string hp = "HP " + std::to_string(player.GetCurrentHealth()) +
-        "/" + std::to_string(player.GetMaximumHealth());
     SDL_RenderDebugText(renderer, 143.0f, 30.0f, hp.c_str());
 
     const std::string run = std::string(player.IsRunningEnabled() ? "RUN " : "WALK ") +
@@ -6710,8 +6731,8 @@ std::string Graphics::GetQuestRewardLabel(const QuestPresentation &quest)
 {
     if (const auto *definition = QuestDefinitionDatabase::TryGet(quest.id);
         definition != nullptr && definition->alternateCompletion.npcType != NpcType::NONE)
-        return "Rewards: CHOICE";
-    return "Reward: " + std::to_string(quest.rewardAmount) + " " +
+        return "Reward choice";
+    return std::to_string(quest.rewardAmount) + " " +
         quest.reward;
 }
 
@@ -6781,9 +6802,18 @@ void Graphics::DrawQuestRows(const std::vector<QuestPresentation> &quests)
         SDL_SetRenderDrawColor(renderer, 255, 215, 100, 255);
         SDL_RenderDebugText(renderer, row.titlePosition.x, row.titlePosition.y,
             quest.title.c_str());
-        const std::string state = GetQuestStateLabel(quest.state) + " | " +
-            GetQuestCategoryLabel(quest.category) + " | " +
-            GetQuestRewardLabel(quest);
+        // Keep the reward in the compact row; full detail is still on hover.
+        const std::string status = quest.state == QuestState::READY_TO_COMPLETE
+            ? "READY" : GetQuestStateLabel(quest.state);
+        const std::string reward = GetQuestRewardLabel(quest);
+        std::string state = status + " | " + GetQuestCategoryLabel(quest.category) +
+            " | " + reward;
+        const auto fits = [&](const std::string &text)
+        {
+            return text.size() * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE <= contentBounds.w;
+        };
+        if (!fits(state)) state = status + " | " + reward;
+        if (!fits(state) && fits(reward)) state = reward;
         SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
         SDL_RenderDebugText(renderer, row.statePosition.x, row.statePosition.y,
             state.c_str());
@@ -7029,7 +7059,7 @@ void Graphics::Render(
     if (appearancePanel && appearancePanel->IsOpen())
     {
         if (recovering || stationMenuOpen || shopPresentationState.IsOpen() ||
-            dialoguePresentationState.IsOpen() || gameGuideVisible) appearancePanel->Cancel();
+            dialoguePresentationState.IsOpen() || gameGuideVisible) appearancePanel->Suspend();
         else appearancePanel->Draw(renderer,presentationTick,mouseX,mouseY,displayedWeapon,displayedShield);
     }
 #endif

@@ -102,10 +102,42 @@ int main(int argc,char **argv)
     key(SDL_SCANCODE_F4);
     key(SDL_SCANCODE_HOME); click(920,550);
     test.Expect(Access::Live(g)==original && AppearanceProfile(save).Current()==original,"Mouse applies reset");
+    // Clicking a value, swatch or row padding selects the field only.
+    key(SDL_SCANCODE_F4);
+    click(810,177); // Skin swatch.
+    click(900,230); // Hair value.
+    key(SDL_SCANCODE_RETURN);
+    test.Expect(Access::Live(g)==original && AppearanceProfile(save).Current()==original,
+        "Non-arrow clicks do not change or save a different appearance");
+    key(SDL_SCANCODE_F4);
+    click(1012,212); // Above the right arrow in the Hair row.
+    click(1040,230); // Outside the right edge of the right arrow.
+    key(SDL_SCANCODE_RIGHT);
+    key(SDL_SCANCODE_RETURN);
+    auto focused = original;
+    focused.ids[1] = (focused.ids[1]+1)%CharacterAppearance::Sizes[1];
+    test.Expect(Access::Live(g)==focused && AppearanceProfile(save).Current()==focused,
+        "Row padding focuses Hair without changing it; keyboard Right advances once");
+    key(SDL_SCANCODE_F4);
+    key(SDL_SCANCODE_HOME);
+    key(SDL_SCANCODE_RETURN);
     g.OpenStationMenu(StationType::BANK);
     key(SDL_SCANCODE_F4);
     test.Expect(!Access::Open(g) && g.IsStationMenuOpen(),"Bank retains priority");
     key(SDL_SCANCODE_ESCAPE);
+    key(SDL_SCANCODE_F4);
+    key(SDL_SCANCODE_RIGHT);
+    g.OpenStationMenu(StationType::BANK);
+    key(SDL_SCANCODE_F4);
+    test.Expect(!Access::Open(g) && Access::Live(g)==original, "Bank suspends private draft");
+    key(SDL_SCANCODE_ESCAPE);
+    key(SDL_SCANCODE_F4);
+    test.Expect(Access::Open(g), "Explicit reopen resumes draft");
+    key(SDL_SCANCODE_RETURN);
+    test.Expect(Access::Live(g).ids[0]==1, "Resumed draft applies retained selection");
+    key(SDL_SCANCODE_F4);
+    key(SDL_SCANCODE_HOME);
+    key(SDL_SCANCODE_RETURN);
     g.EnableCharacterPlaytest();
     key(SDL_SCANCODE_F7);
     test.Expect(Access::Live(g).ids[CharacterAppearance::Length]==1,"Legacy F7 preserved");
