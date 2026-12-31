@@ -219,3 +219,44 @@ The [frozen-to-inspected #74 compare](https://github.com/Adzffs/GameEngine/compa
 4. Clean Windows extraction, launchers, slot ownership/relaunch/recovery and unchanged developer saves remain mandatory. Then perform matched earned Warden arms on the recorded #80 experiment, with raw logs retained; #80 now has 13 changed paths, steel reward and contradictory evidence guards, not native economy acceptance. #82 remains a separate route/capture candidate (nine paths); no canonical terrain change. #51 remains Burger's unapproved lore proposal. #79 has an older handoff delta: preserve its historical reproduction instructions when reconciling docs, not a wholesale copy.
 
 Coordination: verified default master `756d207d2715360289841c0b59c1b92e35f62670`, default and candidate roadmap/backlog, recent default and #74 commits, 29 open PR titles and all 29 changed-path inventories, both open issues, and relevant #74/#81 discussion updates. Only #79 among the parallel PRs changes this handoff document; append a new evidence section without replacing its separate branch. Native Git checkout again failed DNS resolution; GitHub connector reads and source identity comparisons succeeded. No native build, full tests, Windows, human, renderer or release acceptance in this run. ENG-002/QA-002 remain in progress; GAME-006/REL-002 remain planned, no gates promoted. No CI, spending, canon, production code, deployment or master changes.
+
+
+## 29 December 2026 — acceptance queue and branch disposition (20:00 UTC)
+
+Part of #52 / ENG-002 / QA-002 / DOC-003 / GAME-005/006/007 / REL-002. Read master `756d207d2715360289841c0b59c1b92e35f62670`, master and #85 roadmap/backlog, all 31 open PR summaries, issues #52/#53, recent default history and #51's proposed worldbuilding. Inspected 14 relevant PR heads and their ancestry to the latest serial runtime/tooling candidate. Do not interpret draft PR mergeability, ancestry, or an exact blob match as native acceptance.
+
+### Exact source queue (not a merge order or a new release pin)
+
+| Lane | Inspected commit | Git tree |
+|---|---|---|
+| Frozen acceptance — execute first | `9177987f3c1e1be57c919de4561ef8d38aa1c5c8` | `73551994909e442d1f81ab9ae9bec0bab2d4f509` |
+| Core #74 | `0fdd9ed1bf73c2479ea2621643157d98cd336eb1` | `06e8294a02489e3dc299d79b855d2985ef2f27e0` |
+| Content #81 | `399f541e05043e596d51023514b9e30330a9fb9e` | `a0fa190eae2154204991f957a3ce2b00bbde8cee` |
+| Audio #84 | `dd4534100e46f152da7caace1f1b9cac510e1b24` | `f7599b15910b326ca48e35810dd21774efd0082e` |
+| Studio #85 (before this documentation change) | `c51ac02cb9d4501875b951e7eb168333aec25f5f` | `d24ea93677fbc7f4dabe492b181a8d2d248b9589` |
+| Earned funding #80 (experiment, separate) | `aaa7780adba3edaf77aad0f1500efbbaf76ac9db` | `f94888240141f589966b122dd42b5616abca77ae` |
+
+GitHub's compare endpoint confirms #85 input contains #74 (14 ahead, 0 behind), #81 (2 ahead, 0 behind) and #84 (1 ahead, 0 behind); #50, #61, #70, #72 and #73 heads are also ancestors. Do not reapply their whole diffs. The current #85 input has 1,255 non-tree entries. The earlier 142/142 SDL and 181/181 Python receipt remains restricted to `64780c14a442e08aa33d1a8cc96eec7b65eb8da9`. No new full native receipt was produced here.
+
+### Remaining independent lanes — exact path/mode/type/object comparison
+
+For each lane, compare its head to its common ancestor with #85 input, then classify each changed path as exact on #85, unchanged from the common ancestor on #85 (lane-only delta), or changed on both with unequal objects. Recursive tree inventories were not truncated. This measures source differences, not automatic merge safety.
+
+| PR | Head | Exact | Lane-only | Unequal both | Disposition |
+|---|---|---:|---:|---:|---|
+| [#78](https://github.com/Adzffs/GameEngine/pull/78) | `40ec5dc50d8f1eee542f039936b097739c3bac6d` | 2 | 0 | 1 | Packaging code and transaction tests already exact; release doc contains every nonblank original line (and later evidence). Do not overwrite it. |
+| [#79](https://github.com/Adzffs/GameEngine/pull/79) | `081dc99d7256959e0b4844e12aee56508c98c8cf` | 0 | 9 | 1 | Historical Warden diagnostic; shared handoff needs semantic reconciliation, not replacement. |
+| [#80](https://github.com/Adzffs/GameEngine/pull/80) | `aaa7780adba3edaf77aad0f1500efbbaf76ac9db` | 0 | 17 | 1 | Includes #79 work; keep matched funding experiments separate until executed. |
+| [#77](https://github.com/Adzffs/GameEngine/pull/77) | `88d7f4b87aa173f5d048808f63b6860498813d81` | 0 | 2 | 0 | Independent Nessa capacity control; no balance change. |
+| [#82](https://github.com/Adzffs/GameEngine/pull/82) | `9dfe6da04bdae71fdfabf64d2750fab72102a114` | 0 | 9 | 0 | Separate geography/capture proposal and draft terrain; native visual/navigation evidence still needed. |
+
+#78–80 and #77 share ancestor `64780c14a442e08aa33d1a8cc96eec7b65eb8da9`; #82 shares `a5f297d0751d503e7dda5f58c3bab3384737661a`. The #78 unequal path is [RELEASE_PROCESS.md](RELEASE_PROCESS.md). The #79/#80 unequal path is this handoff; keep the newer mandatory registrations and frozen-baseline procedure, then link the [historical Warden instructions](https://github.com/Adzffs/GameEngine/blob/aaa7780adba3edaf77aad0f1500efbbaf76ac9db/tools/continuous_story/warden-review.md) when integrating the experiment. #51 remains separate proposed lore; do not make runtime content depend on it. The path counts for #79 and #80 overlap by design and must not be summed as independent implementation.
+
+### Next acceptance work
+
+1. Execute the frozen baseline's exact commands in [Current status](../01-current-state/CURRENT_STATUS.md) with distinct external evidence directories and serial CTest. Retain failed runs as well as passing runs; require paired raw-artifact verification. Do not move the baseline.
+2. Then verify a deliberate successor, using its own exact commit/tree and logs. The #85 source pin above includes #81 content checks, #84 catalogue bounds and #85 bounded Studio reads; check the full quest/dialogue suites, audio PCM, editor bridge, recovery/publication and package transactions. A documentation-only descendant also has its own source identity.
+3. Preserve independent, clean Windows extraction/launch/save recovery evidence. Run both earned Warden arms at their documented matching experimental pin before deciding on costs, rewards or combat balance. Native gameplay, real audio-device and visual acceptance remain pending.
+4. Keep the #82 landmark trial and #51 lore outside the canonical world until their separate acceptance and creative decisions. No new feature branches are needed merely to repeat already represented changes; use existing lanes and exact ancestry (see [GitHub's stacked PR guidance](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs)).
+
+Verification this run: native `git ls-remote https://github.com/Adzffs/GameEngine.git refs/heads/master` failed DNS. GitHub connector source reads, Git commit/tree metadata and recursive inventory comparisons succeeded. No native compilation, CTest, Python suite, actual gameplay or Windows recovery was executed. ENG-002, QA-002, GAME-005/007 remain in progress; GAME-006 and REL-002 acceptance pending. No roadmap task promoted, no CI/master changes, branch deletion, merge, spending, deployment or canon approval. The existing #85 review branch carries this coordination-only addition to avoid another competing PR.
