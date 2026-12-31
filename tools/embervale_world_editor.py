@@ -143,8 +143,30 @@ def decode_snapshot_json(text: str) -> dict:
             depth -= 1
             if depth < 0:
                 raise ValueError("snapshot JSON has an unmatched closing delimiter")
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("snapshot JSON has a duplicate object key")
+            result[key] = value
+        return result
+
+    def reject_non_integer(_token):
+        raise ValueError("snapshot JSON numbers must be integers")
+
+    def bounded_integer(token):
+        if len(token) > 11:
+            raise ValueError("snapshot JSON integer overflow")
+        value = int(token)
+        if not -(2**31) <= value <= 2**31 - 1:
+            raise ValueError("snapshot JSON integer overflow")
+        return value
+
     try:
-        world = json.loads(text)
+        world = json.loads(text, object_pairs_hook=unique_object,
+                           parse_float=reject_non_integer,
+                           parse_constant=reject_non_integer,
+                           parse_int=bounded_integer)
     except RecursionError as error:
         raise ValueError("snapshot JSON nesting too deep") from error
 
