@@ -355,3 +355,28 @@ Scope: ENG-002 / QA-002 / DOC-003 / GAME-006 / REL-002 and #52. Completed the pa
     python -OB -m unittest discover -s tests -p test_prepare_integration_paths.py -v
 
 Coordination: master 756d207d2715360289841c0b59c1b92e35f62670, eight recent default commit IDs, both default and #88 roadmap/backlog, 35 open PR summaries, two open issues and #51 proposed lore reviewed. Changed-path inventories for #74/#81/#84–#89 (excluding #83) and #51 showed no parallel preparer changes outside the existing #74/#88 stack. Updated existing #88 rather than advancing an upstream branch. Native git ls-remote again failed DNS. These local tests use the exact preparer with disposable repositories; they are not complete regression discovery, Windows evidence, frozen baseline execution or live source consolidation. ENG-002 / QA-002 / DOC-003 remain in progress; GAME-006 / REL-002 remain planned. Next: execute frozen native baseline, reconcile identified late branch changes and verify the unified candidate and clean Windows install/save recovery. No master, CI, canon, credits, spending, deployment or announcement changes.
+
+
+## 31 December 2026 — combined integration-preparer regression gate (06:00 UTC)
+
+Scope: ENG-002 / QA-002 / DOC-003 / GAME-006 / REL-002 and #52. Ran all five existing integration-preparer regression modules together against the exact #88 head `98f9fb220a200de639efb776fa10236ad84bdff2`, rather than testing only the most recent individual change. This checks compatibility across the environment, pin, replacement-ref, graft, stack, registered-worktree and raw-path fixes. No production source changes were required.
+
+Local Git 2.47.3 / Python 3.13.5 (Linux). Reconstructed six UTF-8 source files via the GitHub connector; local `git hash-object` matched every published blob before the final runs:
+
+| Path | Verified blob | Methods |
+|---|---|---:|
+| `tools/prepare_integration.py` | `65e7ac92b78dd6f07e03bdbff798f8a01ae3d2c9` | — |
+| `tests/test_prepare_integration.py` | `3c7bf8845f63b9ed055e40ed8e9077662a15332e` | 10 |
+| `tests/test_prepare_integration_environment.py` | `4e29a5599ecc583502c24170f1a5f805a9430c97` | 3 |
+| `tests/test_prepare_integration_paths.py` | `a882b113b28fa60caa472246c33870f8579106ee` | 4 |
+| `tests/test_prepare_integration_stack.py` | `6b06025285ebad720fccc8af4fb880ff72938dce` | 3 |
+| `tests/test_prepare_integration_worktrees.py` | `7b16eaaf3c3e4fd8b0985336dea6bd601f8ca0ea` | 5 |
+
+Reproduce from a checkout of the inspected head:
+
+    python -B -m unittest discover -s tests -p 'test_prepare_integration*.py' -v
+    python -OB -m unittest discover -s tests -p 'test_prepare_integration*.py' -v
+
+Results: 25/25 normal (3.696 s), 25/25 optimized (4.408 s), both exit 0, no failures, errors or skips. The first reconstruction of the worktree test contained an extra unused assignment and its hash differed; corrected it to match the original and reran both suites in full. Only the exact-match final runs count. This is a complete discovery of the integration-preparer subset at this head, not the complete Embervale regression suite.
+
+Coordination: master `756d207d2715360289841c0b59c1b92e35f62670`, recent default history, default and #88 roadmap/backlog entries, 35 open PR summaries, both open issues and #51 proposed lore reviewed; changed path inventories checked for #51/#74/#81/#84/#85/#86/#87/#88/#89. The selected review leaf already contains the preparer changes, so record cumulative QA here without another branch or redundant code change. Native remote lookup again failed DNS (Could not resolve host: github.com). The original frozen baseline, actual branch consolidation, full game build/tests, Windows clean install and save/recovery and gameplay remain unverified. ENG-002 / QA-002 remain in progress and GAME-006 / REL-002 remain planned. Do not substitute these synthetic histories for frozen baseline evidence. Next: obtain native repository access, execute original pinned baseline, reconcile late changes in the documented order and verify the unified candidate. No master, CI, gameplay, canon, paid credits, spending, deployment or announcement changes.
