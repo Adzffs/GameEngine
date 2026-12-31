@@ -380,3 +380,47 @@ Reproduce from a checkout of the inspected head:
 Results: 25/25 normal (3.696 s), 25/25 optimized (4.408 s), both exit 0, no failures, errors or skips. The first reconstruction of the worktree test contained an extra unused assignment and its hash differed; corrected it to match the original and reran both suites in full. Only the exact-match final runs count. This is a complete discovery of the integration-preparer subset at this head, not the complete Embervale regression suite.
 
 Coordination: master `756d207d2715360289841c0b59c1b92e35f62670`, recent default history, default and #88 roadmap/backlog entries, 35 open PR summaries, both open issues and #51 proposed lore reviewed; changed path inventories checked for #51/#74/#81/#84/#85/#86/#87/#88/#89. The selected review leaf already contains the preparer changes, so record cumulative QA here without another branch or redundant code change. Native remote lookup again failed DNS (Could not resolve host: github.com). The original frozen baseline, actual branch consolidation, full game build/tests, Windows clean install and save/recovery and gameplay remain unverified. ENG-002 / QA-002 remain in progress and GAME-006 / REL-002 remain planned. Do not substitute these synthetic histories for frozen baseline evidence. Next: obtain native repository access, execute original pinned baseline, reconcile late changes in the documented order and verify the unified candidate. No master, CI, gameplay, canon, paid credits, spending, deployment or announcement changes.
+
+
+## 31 December 2026 — late-parent reconciliation queue (20:00 UTC)
+
+Scope: ENG-002 / QA-002 / DOC-003 / GAME-006 / REL-002, issues #52/#53. Default master `756d207d2715360289841c0b59c1b92e35f62670`; keep the already frozen native baseline `9177987f3c1e1be57c919de4561ef8d38aa1c5c8` / tree `73551994909e442d1f81ab9ae9bec0bab2d4f509` unchanged. This is a source-integration queue, not a new build or release pin.
+
+### Inspected review stack
+
+| PR | Exact inspected head | Comparison against preceding listed parent |
+|---|---|---|
+| #74 | `0fdd9ed1bf73c2479ea2621643157d98cd336eb1` | Consolidated core |
+| #81 | `399f541e05043e596d51023514b9e30330a9fb9e` | #74: 12 ahead, 0 behind |
+| #84 | `fa624a1af356484eaca18c11321da8f5af7d2963` | #81: 3 ahead, 0 behind |
+| #85 | `4ba9345477be66116cdf44f6b36783d274b54f36` | #84: 6 ahead, 2 behind |
+| #86 | `1a50e6db6666c15dc40d1cb27ed8325ed9c98284` | #85: 1 ahead, 4 behind |
+| #87 | `d3057c9c7beb2b43a8bb520b8b68f472bbc43b74` | #86: 2 ahead, 0 behind |
+| #88 | `6d8f0eee77c746b24407b8d08568d71a0c5ee895` | #87: 11 ahead, 0 behind |
+| #89 | `b72069062fccc7df9af6e1c543f50ed611bb639d` | Independent child of #74: 1 ahead, 0 behind |
+
+The live #88 leaf does not automatically contain the latest #84 and #85 work merely because they appear earlier in the PR stack. Compare both directions against the exact leaf (not a moving branch name). The following are GitHub merge-base-relative changed paths; no same-path intersection was returned by the reverse comparison in any of the three pairs. This is not a full tree or semantic merge verification.
+
+| Late delta | Compare | Ahead / behind relative to #88 | Forward / reverse changed paths | Same-path intersection |
+|---|---|---:|---:|---:|
+| #84 audio | [exact compare](https://github.com/Adzffs/GameEngine/compare/6d8f0eee77c746b24407b8d08568d71a0c5ee895...fa624a1af356484eaca18c11321da8f5af7d2963) | 2 / 16 | 7 / 24 | 0 |
+| #85 Studio | [exact compare](https://github.com/Adzffs/GameEngine/compare/6d8f0eee77c746b24407b8d08568d71a0c5ee895...4ba9345477be66116cdf44f6b36783d274b54f36) | 4 / 14 | 3 / 21 | 0 |
+| #89 reward | [exact compare](https://github.com/Adzffs/GameEngine/compare/6d8f0eee77c746b24407b8d08568d71a0c5ee895...b72069062fccc7df9af6e1c543f50ed611bb639d) | 1 / 29 | 3 / 34 | 0 |
+
+The 13 distinct forward paths to reconcile (not an instruction to overwrite entire directories):
+
+- #84: `assets/embervale/audio-pilot/README.md`, `docs/embervale/06-development/AUDIO_PILOT_BOUNDED_CHECK_2026-12-30.md`, `src/Audio/AudioPilotWav.h`, `src/Audio/SdlAudioPlayer.cpp`, `tests/AudioPcmPeakTests.cpp`, `tests/test_audio_pilot.py`, `tools/audio/build_audio_pilot.py`.
+- #85: `docs/embervale/04-studio/VISUAL_WORLD_EDITOR.md`, `tests/test_world_editor_bridge.py`, `tools/embervale_world_editor.py`.
+- #89: `docs/embervale/06-development/REWARD_DRAW_RANGE_VALIDATION_2026-12-30.md`, `src/Reward/RewardTableRoller.cpp`, `tests/RewardTableTests.cpp`.
+
+The inspected comparison merge bases were respectively `dd4534100e46f152da7caace1f1b9cac510e1b24`, `228588e397e9c6061de60dbae4d9d58b2b6a65fc` and `0fdd9ed1bf73c2479ea2621643157d98cd336eb1`. The forward lists are disjoint from one another. Compare results did not report too-large responses; the connector does not supply a complete tree inventory in this lookup. Preserve the full #88 tree and the later #84/#85/#89 deltas with their source histories. Do not replay all ancestor PRs.
+
+### Next execution
+
+1. Run the existing frozen pin's full serial native client and SDL-free acceptance first, preserving receipts and failure logs. Do not substitute an isolated check or newer leaf for this pin.
+2. Re-read all live heads and compare both directions again. Inspect full tree identities, modes and hashes for the selected deltas and independently exercise the audio, Studio and reward regression suites. The #88 documentation-only successor also has a different commit identity.
+3. In a disposable real checkout, use the existing integration preparer with #74 as common base and the reviewed #88, #84, #85 and #89 heads as children in that order. Each is descended from #74 at the inspected pins. Independently review and supply the expected resulting tree; if conflicts or an unexpected tree appear, stop and preserve the evidence. Do not create a worktree in an existing registered checkout or advance master. This is a proposed command order, not a successfully produced merge.
+4. On the resulting verified candidate, run the full paired acceptance, including `AudioPcmPeakTests`, `AudioPlaybackTests`, `RewardTableTests`, the Studio bridge/recovery and integration-preparer Python modules and the registered content/quest suites. Then verify clean Windows extraction, launchers, save ownership/relaunch/recovery and developer save preservation. Complete both earned Warden routes before economy signoff.
+5. Keep #54 UI, #82 geography and #79/#80 funding experiments distinct until their focused review; the older #79 handoff delta requires preservation. #51 remains Burger's separate, unapproved lore proposal. No automatic canon adoption or runtime dependency.
+
+Coordination: refreshed default and #74/#88 roadmap/backlog, eight recent default commit IDs, 35 open PR summaries and both open issue bodies; inspected #51 and ten relevant PR/stack comparisons. Native git ls-remote again failed DNS (Could not resolve host: github.com); no native game build, actual merge tree, Windows, player acceptance or full docs checker executed. ENG-002, QA-002 and DOC-003 remain in progress; GAME-006 and REL-002 planned. No master, CI, canon, spending, deployment, public announcement or release gate changes. This documentation-only update stays on the existing #88 leaf to avoid another competing PR.
