@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 
 def git(repo, *args):
@@ -133,7 +134,11 @@ def prepare(repo, destination, base, children, expected_tree=None):
     if expected_tree is not None and actual_tree != expected_tree:
         raise RuntimeError(f'Combined tree mismatch: expected {expected_tree}, got {actual_tree}')
     # Only create a worktree after every merge succeeds. Never push or merge refs.
-    git(repo, 'worktree', 'add', '--detach', str(destination), current)
+    # worktree add runs post-checkout by default. Isolate this command from
+    # local hooks without changing repository configuration or hook files.
+    with tempfile.TemporaryDirectory(prefix='embervale-no-hooks-') as hooks:
+        git(repo, '-c', f'core.hooksPath={Path(hooks).resolve()}',
+            'worktree', 'add', '--detach', str(destination), current)
     return {'base': base, 'children': children, 'commit': current,
             'tree': actual_tree,
             'worktree': str(destination)}
