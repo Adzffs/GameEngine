@@ -66,6 +66,8 @@ class PlaytestPackageTransactionTests(unittest.TestCase):
                     self.asset.as_posix(): b'asset', packager.WORLD.as_posix(): b'world',
                     'Embervale.playtest': b'River Crossing\r\n',
                     'Play Embervale.cmd': packager.launcher('--launcher'),
+                    'Fresh playtest.cmd': packager.launcher(
+                        f'--world "{packager.WORLD.as_posix()}" --profile fresh --custom-character --no-save'),
                     'Try without saving.cmd': packager.launcher(
                         f'--world "{packager.WORLD.as_posix()}" --character-playtest'),
                     'Recover Embervale.cmd': packager.launcher('--launcher-recovery'),
@@ -76,6 +78,11 @@ class PlaytestPackageTransactionTests(unittest.TestCase):
             self.assertCountEqual(archive.namelist(), expected.keys())
             for name, data in expected.items():
                 self.assertEqual(archive.read(name), data, name)
+            # Independent literal contract: ordinary profile, appearance enabled,
+            # explicitly no save, and no sample equipment mode.
+            self.assertEqual(archive.read('Fresh playtest.cmd').split(b'\r\n')[3],
+                             b'"%~dp0GameEngine.exe" --world "content/worlds/river-crossing.blockout.json" '
+                             b'--profile fresh --custom-character --no-save')
         self.assertEqual((self.build / 'saves/private.save').read_bytes(), b'private')
 
     def test_existing_candidate_is_preserved(self):

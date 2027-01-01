@@ -11,7 +11,7 @@ Close any saved session before opening the same character elsewhere. Back up the
 | Goal | New launcher | Configured Windows checkout |
 |---|---|---|
 | Create or continue | Open `GameEngine.exe` or `Play Embervale.cmd` in the new package layout | `Play-RiverCrossing.cmd` |
-| Play a fresh character temporarily | Choose **Try without saving** | Choose the same option |
+| Play a fresh character temporarily | Choose **Try without saving**, or use `Fresh playtest.cmd` in newly packaged consolidated candidates | `Play-RiverCrossing.cmd --fresh-playtest` (consolidated review branch), or choose the menu option |
 | Try the equipment test with a shield | `Try without saving.cmd` | `Play-RiverCrossing.cmd --character-playtest` |
 
 Select **Slot 01** for `saves/river-crossing.save`. Slots 02 and 03 use separate files. Check the outfit, position and tutorial step before choosing **Continue**. **New character** saves immediately. Press **F4** to change your look later. Saves belong to the folder you opened.

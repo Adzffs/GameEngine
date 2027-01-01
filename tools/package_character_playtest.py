@@ -32,7 +32,8 @@ GameEngine.exe or Play Embervale.cmd
     choose. R opens recovery. F5 refreshes the list. Esc goes back or exits.
 
 Temporary play
-    Try without saving in the menu starts a fresh temporary character.
+    Fresh playtest.cmd or Try without saving in the menu starts a fresh
+    temporary character with normal progression and appearance controls.
     Try without saving.cmd is the separate equipment test with a shield.
     F7 switches trouser length in that test. Neither mode saves progress.
 
@@ -207,6 +208,8 @@ def package(build, prefix, output):
         shutil.copy2(ROOT / WORLD, stage / WORLD)
         (stage / 'Embervale.playtest').write_bytes(b'River Crossing\r\n')
         (stage / 'Play Embervale.cmd').write_bytes(launcher('--launcher'))
+        (stage / 'Fresh playtest.cmd').write_bytes(launcher(
+            f'--world "{WORLD.as_posix()}" --profile fresh --custom-character --no-save'))
         (stage / 'Try without saving.cmd').write_bytes(launcher(f'--world "{WORLD.as_posix()}" --character-playtest'))
         (stage / 'Recover Embervale.cmd').write_bytes(launcher('--launcher-recovery'))
         (stage / 'READ ME.txt').write_bytes(GUIDE.replace('\n', '\r\n').encode('ascii'))
