@@ -2,7 +2,7 @@
 setlocal
 
 if not "%~2"=="" goto usage
-if not "%~1"=="" if /i not "%~1"=="--build-only" if /i not "%~1"=="--character-playtest" if /i not "%~1"=="--custom-character" goto usage
+if not "%~1"=="" if /i not "%~1"=="--build-only" if /i not "%~1"=="--character-playtest" if /i not "%~1"=="--custom-character" if /i not "%~1"=="--fresh-playtest" goto usage
 
 set "repoRoot=%~dp0."
 set "buildRoot=%~dp0build-river-crossing"
@@ -27,6 +27,9 @@ if errorlevel 1 goto failed
 if /i "%~1"=="--character-playtest" (
     echo Starting the temporary equipment test.
     "%buildRoot%\GameEngine.exe" --world "%worldFile%" --character-playtest
+) else if /i "%~1"=="--fresh-playtest" (
+    echo Starting a fresh River Crossing journey without saving or sample equipment.
+    "%buildRoot%\GameEngine.exe" --world "%worldFile%" --profile fresh --custom-character --no-save
 ) else (
     echo Opening River Crossing character selection.
     "%buildRoot%\GameEngine.exe" --launcher
@@ -38,7 +41,7 @@ exit /b 0
 
 :missing_source
 echo This checkout does not contain the current River Crossing game source.
-echo Update this checkout from master, including the content directory, then run this launcher again.
+echo Use the intended review revision including the content directory; see docs\embervale\06-development\GETTING_STARTED.md.
 goto failed
 
 :missing_toolchain
@@ -48,7 +51,7 @@ echo For another installation, set GAMEENGINE_UCRT64_BIN to its ucrt64\bin direc
 goto failed
 
 :usage
-echo Usage: Play-RiverCrossing.cmd [--build-only ^| --character-playtest ^| --custom-character]
+echo Usage: Play-RiverCrossing.cmd [--build-only ^| --character-playtest ^| --custom-character ^| --fresh-playtest]
 exit /b 2
 
 :failed

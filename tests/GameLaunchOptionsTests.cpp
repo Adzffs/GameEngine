@@ -46,6 +46,20 @@ int main()
     const auto custom = Parse({"--custom-character"});
     test.Expect(custom.customCharacter && !custom.playerSavePath && !custom.characterPlaytest &&
         custom.newPlayerMode == PlayerInitializationMode::FRESH_START, "Custom mode starts fresh without a development save");
+    // Source launcher's --fresh-playtest uses this exact argv. The snapshot
+    // may be under a checkout path containing spaces.
+    for (const std::string_view snapshot : {"content/worlds/river-crossing.blockout.json",
+             "C:/Embervale Review/content/worlds/river-crossing.blockout.json"})
+    {
+        const auto journey = Parse({"--world", snapshot, "--profile", "fresh", "--custom-character", "--no-save"});
+        test.Expect(journey.worldSnapshotPath == std::filesystem::path{snapshot},
+            "Fresh journey preserves the selected snapshot path");
+        test.Expect(journey.newPlayerMode == PlayerInitializationMode::FRESH_START &&
+            journey.customCharacter && !journey.characterPlaytest,
+            "Fresh journey uses fitted character with normal starting progression");
+        test.Expect(!journey.playerSavePath && !journey.launcher && !journey.recoverySource,
+            "Fresh journey bypasses saved slots and recovery");
+    }
     test.Expect(Parse({"--custom-character", "--save", "keep.save"}).playerSavePath == "keep.save",
         "Explicit custom save is honoured");
     Reject(test, {"--custom-character", "--character-playtest"}, "No temporary bonus equipment in saved mode");
