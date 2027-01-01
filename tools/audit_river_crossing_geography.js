@@ -300,8 +300,27 @@ function auditRiverCrossing(snapshot) {
                 extraSteps:directSteps===null || viaSteps===null ? null : viaSteps-directSteps,
                 withoutViewSteps,shortestVisit};
         });
+        // The bank is the recovery/storage destination, not the player spawn.
+        // Reverse multi-source BFS is valid because every legal movement edge
+        // is symmetric, including diagonal clearance. Keep all originating
+        // service approaches, including longer and unsafe ones.
+        const bank = byID("station.bank.001");
+        const bankOrdinary = distancesFrom(approach(bank), crossingClosure);
+        const bankSafe = distancesFrom(approach(bank), closed);
+        const bankRisky = riskyShortestPaths(bankOrdinary, crossingClosure);
+        const bankReturn = servicePoints.filter(p => p.id !== bank.id).map(p => ({
+            id:p.id,
+            approaches:approach(p).map(([x,y]) => {
+                const k=key(x,y);
+                const ordinarySteps=bankOrdinary.get(k) ?? null;
+                const safeSteps=bankSafe.get(k) ?? null;
+                const shortestRisk=ordinarySteps===null ? "unreachable" :
+                    safeSteps!==ordinarySteps ? "none-safe" : bankRisky.has(k) ? "mixed" : "all-safe";
+                return {x,y,ordinarySteps,safeSteps,shortestRisk};
+            })
+        }));
         return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets,
-            clueViews:views,workshopLegs,clueLegs};
+            clueViews:views,workshopLegs,clueLegs,bankReturn};
     }
     const safeRoutes = {
         excludedTiles:danger.size,

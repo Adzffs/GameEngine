@@ -377,3 +377,53 @@ check(partialGuide.approaches.find(a=>a.x===15&&a.y===25).shortestRisk==="none-s
 check(unsafe.targets.every(t=>t.approaches.every(a=>a.shortestRisk===
     (a.ordinarySteps===null?"unreachable":"none-safe"))),"unsafe spawn has no safe shortest approaches");
 console.log("Individual approach shortest-path risk: 224 checks passed");
+
+
+// Recovery/storage trips must be measured from each legal service approach,
+// not inferred from the spawn or independent service-wide minima.
+const bankRiskCounts = {
+    open:[104,0,0,0], northClosed:[97,7,0,0],
+    southClosed:[104,0,0,0], bothClosed:[60,0,0,44]
+};
+for (const name of ["open","northClosed","southClosed","bothClosed"]) {
+    const s=scenario(safety,name);
+    const bank=s.bankReturn;
+    check(bank.length===26 && !bank.some(p=>p.id==="station.bank.001"),
+        "exact bank return service inventory: "+name);
+    const approaches=bank.flatMap(p=>p.approaches);
+    check(approaches.length===104 &&
+        approaches.filter(a=>a.ordinarySteps!==null).length===(name==="bothClosed"?60:104) &&
+        approaches.filter(a=>a.safeSteps!==null).length===(name==="bothClosed"?60:104),
+        "bank return crossing connectivity: "+name);
+    check(JSON.stringify(approachClasses.map(c=>approaches.filter(a=>a.shortestRisk===c).length))===
+        JSON.stringify(bankRiskCounts[name]),"bank return risk counts: "+name);
+    for(const p of bank) {
+        check(JSON.stringify(p.approaches.map(a=>[a.x,a.y]))===
+            JSON.stringify(target(s,p.id).approaches.map(a=>[a.x,a.y])),
+            "bank return preserves each legal interaction tile: "+p.id+" "+name);
+        check(p.approaches.every(a=>a.ordinarySteps===null?
+            a.safeSteps===null && a.shortestRisk==="unreachable":
+            (a.safeSteps===null || a.safeSteps>=a.ordinarySteps) &&
+            (a.safeSteps!==a.ordinarySteps?a.shortestRisk==="none-safe":
+                ["all-safe","mixed"].includes(a.shortestRisk))),
+            "bank return distance/risk consistency: "+p.id+" "+name);
+    }
+}
+check(unsafe.bankReturn.length===26 &&
+    unsafe.bankReturn.some(p=>p.approaches.some(a=>a.safeSteps!==null)),
+    "unsafe spawn cannot invalidate unrelated safe bank routes");
+const bankBlocked=clone();
+for(const [x,y] of [[32,27],[34,27],[33,26],[33,28]])
+    bankBlocked.terrain.rows[y]=bankBlocked.terrain.rows[y].slice(0,x)+"W"+bankBlocked.terrain.rows[y].slice(x+1);
+const unavailableBank=scenario(auditRiverCrossing(bankBlocked).safeRoutes,"open");
+check(unavailableBank.bankReturn.every(p=>p.approaches.every(a=>
+    a.ordinarySteps===null && a.safeSteps===null && a.shortestRisk==="unreachable")),
+    "no legal bank approach cannot yield a return route");
+const bankThreatened=clone();
+bankThreatened.placements.find(p=>p.id==="monster.aggressive_development.001").position=
+    {x:33,y:27,surface_id:"ground"};
+const dangerousBank=scenario(auditRiverCrossing(bankThreatened).safeRoutes,"open");
+check(dangerousBank.bankReturn.every(p=>p.approaches.every(a=>
+    a.safeSteps===null && (a.ordinarySteps===null?a.shortestRisk==="unreachable":a.shortestRisk==="none-safe"))),
+    "all bank approaches inside leash make every return unscreened");
+console.log("Bank return geography: 223 checks passed");

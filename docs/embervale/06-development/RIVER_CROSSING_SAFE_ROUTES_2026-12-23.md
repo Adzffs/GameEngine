@@ -263,3 +263,23 @@ Each legal cardinal service approach now has its own `shortestRisk` classificati
 In both open and north-closed scenarios, mixed approaches belong to coal 001 (94,69; 95,68; 95,70; 96,69) and iron 001 (90,68; 91,69; 92,68). The fourth iron approach is all-safe. This is a conservative leash and diagonal-flank screen, not evidence of a live attack, route selection, or a need to move resources. Record actual interaction tiles and chosen routes during native play; do not force a specific route from the static result.
 
 Verification: 323 baseline check invocations passed on the previous source; augmented test against previous source stopped at the first missing individual classification; 547 check invocations passed on the modified source (224 additional). Used isolated V8 and an explicit require shim for the complete fetched test module and three JSON snapshots (canonical/published blob 7b6bb74b8fed3b92117cd38a50b89ec84d0aa508; landmark blob 8f10150f74bc19f543e64a4483efcf6db0b2aa3a). All three reports match, and removing only the new approach risk fields reproduces each previous complete report exactly. Native Node CLI, runtime importer, actual routing, renderer, Windows and uncoached gameplay not exercised. No runtime/map/lore/save/CI/spending/deployment changes or gate promotion. Next: frozen native acceptance, then record approach/path selections at the quarry and verify observed risk and retreat; GAME-006 remains planned.
+
+
+## 1 January 2027 10:00 — screen individual return routes to the bank
+
+GAME-002/003/005/006, STUDIO-051, QA-002; issue #52. Master 756d207d2715360289841c0b59c1b92e35f62670, eight recent default commits, both default and #88 roadmap/backlog versions, 35 open PR summaries and two open issues inspected. #88 now reports mergeable but remains draft; its native acceptance is still unverified. Reviewed #51 (unapproved Burger worldbuilding), #61/#74/#80/#81/#82/#88/#89 path inventories. #82 owns this diagnostic; do not overwrite #88's older shared ancestor or introduce another competing PR. Direct Burger dot conversation lookup unavailable.
+
+The existing spawn-based safety screen cannot establish a safe return to storage from the actual tile chosen at a service. Add a reverse multi-source search from all bank approaches to the static undirected movement graph, with the same diagonal and hostile-leash rules. Report each originating legal interaction tile, its ordinary and screened minimum and whether all/some/no shortest routes are screened. Exclude the bank itself. No change to the authored maps, movement, combat, bank behavior or lore.
+
+| Crossing state | All-safe | Mixed | None-safe | Unreachable |
+|---|---:|---:|---:|---:|
+| Open | 104 | 0 | 0 | 0 |
+| North closed | 97 | 7 | 0 | 0 |
+| South closed | 104 | 0 | 0 | 0 |
+| Both closed | 60 | 0 | 0 | 44 |
+
+Across 26 non-bank services, all 104 legal approaches have a screened return with either crossing open. North closure leaves seven mixed shortest return approaches; both closures disconnect 44. From the four furnace approaches, open return minima are 42–45 steps versus 55–57 with north closed. From the four coal 001 approaches, open minima are 65–68 versus 81–84 with north closed, all four mixed in the latter case. Do not equate graph steps with elapsed time or conclude that a controller will choose the screened path. A synthetic blocked bank produces no return routes; a synthetic hostile enveloping every bank approach eliminates screened returns without erasing ordinary connectivity. Independent bank routes remain possible even when the spawn itself is threatened.
+
+Verification: complete original module 547 checks; augmented test against the old tool fails on the absent bankReturn field; complete modified module 770 checks (223 additional), exact fetched canonical/published/landmark JSON and source executed in isolated V8 with a require shim. Removing only bankReturn reproduces the entire previous report on all three snapshots. Native Git and archive HTTP DNS failed in this run; native Node CLI, runtime importer, renderer, actual retreat or bank interaction, Windows and uncoached play remain unverified. No claim of native acceptance, live monster avoidance or a release gate pass.
+
+Next: frozen native acceptance remains P0; during both progression routes capture actual bank departure and return approach coordinates and selected crossing, record combat/occupancy interruptions separately, and compare against these static bounds. GAME-006 remains planned, ENG-002 and QA-002 in progress. Keep #51 proposed lore and #82's experimental terrain separate from runtime; no spending, CI, deployment, master merge or public announcements.
