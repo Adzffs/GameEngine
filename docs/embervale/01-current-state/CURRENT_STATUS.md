@@ -1,6 +1,6 @@
 # Current project status
 
-**24 December 2026 — consolidated review navigation** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)
+**1 January 2027 — consolidated review navigation (20:00 UTC)** · [Handbook](../README.md) · [Work order](../02-roadmap/MASTER_ROADMAP.md#16-current-executable-work-order) · [Issue reproductions](../06-development/playtest-research-2026-12-10/README.md)
 
 Embervale is a playable local C++20 and SDL3 RPG with a map editor. River Crossing is the starter candidate. A complete uncoached visit, hardware review and wider release still need evidence.
 
@@ -9,8 +9,20 @@ Embervale is a playable local C++20 and SDL3 RPG with a map editor. River Crossi
 | [Default branch · 756d207](https://github.com/Adzffs/GameEngine/commit/756d207d2715360289841c0b59c1b92e35f62670) | Unchanged master, separate from the consolidated review. |
 | [Earlier character candidate · aad4cfa](https://github.com/Adzffs/GameEngine/commit/aad4cfaa9417199308292e3c44545c8e47769544) | [PR #50](https://github.com/Adzffs/GameEngine/pull/50) remains open; unified launcher and save protections originated here. |
 | [Last full passing Linux pin · 64780c1](https://github.com/Adzffs/GameEngine/commit/64780c14a442e08aa33d1a8cc96eec7b65eb8da9) | [21 December receipt](https://github.com/Adzffs/GameEngine/pull/74#issuecomment-7916836162): 142/142 CTest, 181/181 Python, documentation passed (163 pages, 2,502 links, 102 backlog tasks). Dummy SDL; not Windows or human acceptance. |
-| [Inspected consolidated source · eaf8278](https://github.com/Adzffs/GameEngine/commit/eaf8278fe87859b3dde052d4e603b97b72465d3c) | [PR #74](https://github.com/Adzffs/GameEngine/pull/74) is the primary review lane. Acceptance, audio authoring, Studio recovery and story replay tooling changed after the passing pin. Fresh native acceptance is still required; use the live PR head/tree and [receipt checklist](../06-development/RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md#evidence-checklist), not this dated inspection. |
+| [Earlier consolidated source · 0fdd9ed](https://github.com/Adzffs/GameEngine/commit/0fdd9ed1bf73c2479ea2621643157d98cd336eb1) | [PR #74](https://github.com/Adzffs/GameEngine/pull/74) is an earlier integration layer; do not use its tip as the latest review candidate. |
+| [Latest inspected runtime candidate · 3d8d83e](https://github.com/Adzffs/GameEngine/commit/3d8d83ea82996876487ca7399693f06903b66ed4) | [Draft PR #88](https://github.com/Adzffs/GameEngine/pull/88), branch `fix/map-tile-coordinate-bounds`, contains later integrated safety, audio, Studio and launch changes. Full native acceptance is not established. Tree `37efb7d310478f102579a0c6a19878c307344c6b`. This is the inspected input, before this documentation update. |
 | Windows packages | The [historical save safety ZIP](../06-development/PLAYER_SAVE_SAFETY_2026-12-11.md#packaged-replay) predates the unified menu. No consolidated Windows archive verified. |
+
+### Which source should I use now?
+
+| Purpose | Source / action |
+|---|---|
+| Try the latest inspected runtime candidate on Windows without saving | Use the separate checkout and `Play-RiverCrossing.cmd --fresh-playtest` instructions in [Getting started](../06-development/GETTING_STARTED.md#consolidated-river-crossing-review-pr-88). Record the actual revision. This builds source locally; no current executable is supplied. |
+| Reproduce the first outstanding native acceptance run | Use the unchanged frozen commit/tree below. Do not chase an advancing branch or reuse a live developer tree. |
+| Verify the newer integration after the frozen attempt | Select and record an exact #88 commit/tree, compare against the frozen input, and run both client and SDL-free configurations in separate clean evidence directories. At this inspection the candidate was 50 commits ahead of the freeze with 63 changed paths. [Compare inspected sources](https://github.com/Adzffs/GameEngine/compare/9177987f3c1e1be57c919de4561ef8d38aa1c5c8...3d8d83ea82996876487ca7399693f06903b66ed4). |
+| Obtain a release or installer | Not available for this candidate: the repository's Releases and Actions artifact listings were empty at inspection. Follow [release verification](../06-development/RELEASE_PROCESS.md) only after native acceptance. |
+
+The 1 January additions include the bank restore identity check, shipped WAV parser coverage, canonical generator validation, Studio snapshot descriptor safety, appearance hit-region correction and normal fresh no-save source launcher. See the dated entries in the [acceptance handoff](../06-development/RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md) for exact scoped evidence. None of the isolated checks establishes a complete integrated pass or Windows launch. The previous Linux receipt is historical; do not aggregate focused test counts into a new full-suite total.
 
 ### Selected native acceptance input — 27 December, 20:00 UTC
 
@@ -49,6 +61,8 @@ Review evidence: master `756d207d2715360289841c0b59c1b92e35f62670`, both roadmap
 | GAME-004/005/007, order 2 | Open. [Content validation #81](https://github.com/Adzffs/GameEngine/pull/81) needs native checks; [shield funding #80](https://github.com/Adzffs/GameEngine/pull/80) is an experiment stacked on #79, not production balancing. |
 | GAME-002 / ART-002/004 / QA-005, orders 3–4 | Open. [Landmark draft #82](https://github.com/Adzffs/GameEngine/pull/82) needs runtime import, matched screenshots and human/device acceptance. Canonical map remains selected. |
 | Expansion, website and public release | [Burger's proposal #51](https://github.com/Adzffs/GameEngine/pull/51) is not approved canon. Defer expansion, multiplayer, public announcements and hosting until starter foundations are accepted and any required authorisation is obtained. |
+
+The 1 January 20:00 documentation review inspected the unchanged master, eight recent commits, both roadmap/backlog versions, 35 open PRs, issues #52/#53, the most recent eight candidate commits, and 12 targeted PR file inventories. #51 remains unapproved and untouched; direct Burger conversation was not accessed. The #74/#88 status navigation was stale. Both recorded commit/tree identities and the comparison were confirmed through GitHub, and the newer runner/checker CLI was inspected. A native Git retry failed DNS; SDL3 was not discoverable locally. No new native suite or playtest was executed. ENG-002, QA-002 and DOC-003 remain in progress; GAME-006 and REL-002 remain planned. No changes to the frozen pin, runtime, CI or master.
 
 Use the [evidence ledger](EVIDENCE_LEDGER.md) for precise review dispositions and the [release gates](../02-roadmap/RELEASE_GATES.md) for criteria. The implementation and test descriptions below retain their earlier scope. No gate is closed by this update.
 
