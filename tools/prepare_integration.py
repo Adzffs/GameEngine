@@ -54,16 +54,34 @@ def reject_registered_worktree_destination(repo, destination):
     if result.returncode:
         raise RuntimeError('Cannot list registered Git worktrees: ' +
                            os.fsdecode(result.stderr))
-    for record in result.stdout.split(b'\0\0'):
+    common_dir = git_path(repo, '--path-format=absolute', '--git-common-dir').resolve()
+    source_git_dir = git_path(repo, '--absolute-git-dir').resolve()
+    if destination.is_relative_to(common_dir):
+        raise RuntimeError('Choose a destination outside Git metadata')
+    for index, record in enumerate(result.stdout.split(b'\0\0')):
         if not record:
             continue
-        field = record.split(b'\0', 1)[0]
+        fields = record.split(b'\0')
+        field = fields[0]
         if not field.startswith(b'worktree '):
             raise RuntimeError('Unexpected Git worktree list record')
         root = Path(os.fsdecode(field[len(b'worktree '):]))
         if not root.is_absolute():
             raise RuntimeError('Expected an absolute registered Git worktree path')
-        if destination.is_relative_to(root.resolve()):
+        root = root.resolve()
+        # With --separate-git-dir, Git can report the metadata directory instead
+        # of the main checkout. From a linked checkout, refuse an unidentified
+        # main root rather than risk writing into someone else's working tree.
+        if index == 0 and b'bare' not in fields and source_git_dir != common_dir:
+            message = 'Cannot identify main Git worktree; use the main checkout or a clean review clone'
+            try:
+                main_root = git_path(root, '--show-toplevel').resolve()
+                main_git_dir = git_path(root, '--absolute-git-dir').resolve()
+            except (OSError, RuntimeError) as error:
+                raise RuntimeError(message) from error
+            if main_root != root or main_git_dir != common_dir:
+                raise RuntimeError(message)
+        if destination.is_relative_to(root):
             raise RuntimeError(f'Choose a destination outside every registered worktree: {root}')
 
 
