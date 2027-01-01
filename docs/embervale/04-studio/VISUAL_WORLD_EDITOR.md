@@ -352,3 +352,75 @@ been executed on this pin. Run the bridge, recovery and publication tests
 before accepting STUDIO-021/030 or REL-002. #51 proposed lore and the frozen
 #74 acceptance baseline are unchanged. This is a narrow review-only child of
 #84, not a new integration baseline.
+
+## 30 December — world JSON depth parity (review candidate)
+
+STUDIO-011/021/030 and QA-002, issue #52: Python's display, backend
+response and saved-draft parity readers now apply the existing C++
+[bounded JSON reader](../../../src/Content/Json/BoundedJson.cpp) value-depth
+limit (root depth zero, maximum depth 12). A quote/escape-aware container
+scan rejects excessive nesting before decoding, then a bounded tree walk
+checks scalar children and empty containers at the precise value-depth
+boundary. Non-object roots and decoder recursion errors also become ordinary
+validation failures. The C++ session remains authoritative for the full
+schema, keys, values, references and edits; this is not a replacement
+validator or a general subprocess memory bound.
+
+Opening an invalid world does not invoke the editor backend; a malformed
+backend snapshot cannot enter edit history; an invalid saved draft remains
+unaccepted and is not deleted. Draft playtest shares the saved-world parity
+reader. The existing 2 MiB file read bound, save hashes, format, runtime
+content and gameplay remain unchanged.
+
+Evidence: six isolated native Python 3.13.5 helper test methods passed in
+normal and optimized mode (12 executions). Covered value depth 12/13,
+empty containers, arrays/objects, 5,000 nested arrays rejected before decoder
+invocation, quote/escape handling, non-object/malformed JSON and simulated
+decoder recursion. Python 3.13.5 accepted the deeply nested input in the
+unrestricted decoder; a subsequent deepcopy of that value raised
+RecursionError. Do not interpret this as a reproduced C++ validator failure.
+Six permanent test methods cover the helper and open/edit/save paths; the
+full bridge suite and actual C++/Tk integration remain unexecuted in this
+environment (native Git DNS resolution failed). Run bridge, recovery and
+publication suites, then exact native acceptance and Windows recovery.
+ENG-002/QA-002 remain in progress; GAME-006 and REL-002 remain pending.
+
+This is an update to the existing #85 Studio review lane, not a new release
+or frozen acceptance pin. Downstream #86–#88 must reconcile this delta and
+the later #84 audio work during deliberate integration, rather than
+assuming branch ancestry covers moving heads. The #51 lore proposal is
+unchanged. No CI, master, spending, deployment, canon or roadmap-gate change.
+
+## 31 December — reject ambiguous snapshot JSON (review candidate)
+
+STUDIO-011/021/030, QA-002, issue #52: the Python snapshot reader previously
+accepted repeated object keys (last value wins), floating-point tokens,
+non-finite constants and integers outside the C++ reader's signed 32-bit
+range. An identical duplicate could disappear before the semantic parity
+comparison, including on backend responses and saved-draft receipts.
+Use JSON decoder hooks to reject these representations at each of the three
+existing decode call sites, retaining the pre-decode nesting scan, exact
+hash checks and C++ schema authority. This is targeted key/number parity,
+not a complete reimplementation of the C++ parser or a general subprocess
+output bound. No world format, gameplay or file-write authority changes.
+
+Evidence: reconstructed the exact previous decode helper from parent
+`a17b97ddf3818762b6cb7014bf7438bf16bec264` (1,744 characters, FNV-1a 46ee6726). The old helper accepted all
+11 malformed key/number fixtures; the changed helper (2,583 characters,
+FNV-1a 81c19b66) rejected all 11 and accepted four valid controls. Two
+excess-depth cases still reject. Three isolated unittest methods passed
+normally and under Python -O (six method executions; 34 case executions).
+Five permanent tests cover helper boundaries and duplicate-key rejection
+on open, edit and save. Full bridge, C++/Tk and Windows tests remain pending;
+native repository access failed DNS. This is not an observed production
+C++ parser failure. Run the bridge/recovery/publication suites on the
+integrated candidate before acceptance. STUDIO-021/030 and QA-002 stay in
+progress; ENG-002, GAME-006 and REL-002 remain unverified on this candidate.
+
+Reviewed master 756d207, both roadmap/backlog versions, 35 open PR summaries,
+two open issues, and changed-file inventories for #51, #74, #81, #82,
+#84–#89. #74 contains the inherited bridge work; no overlap in the reviewed
+other incremental lanes except #85 itself. #88 does not yet include #85's
+30 December depth delta. Reconcile the current #85 head with the downstream
+stack deliberately; leave the frozen baseline and #51 proposed lore intact.
+No master, CI, deployment, paid credits or canon changes.

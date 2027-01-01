@@ -25,6 +25,7 @@ PLACEMENT = re.compile(r"^([RSMN])  ([A-Za-z0-9._-]+)  \((\d+), (\d+)\)", re.MUL
 KINDS = {"R": "Resource", "S": "Station", "N": "NPC spawn", "M": "Monster spawn"}
 MAX_COMMANDS = 256
 MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024
+MAX_SNAPSHOT_JSON_DEPTH = 12  # BoundedJson::Reader::Value starts at depth zero.
 PLAYTEST_PROFILES = {"Fresh player": "fresh", "Development": "development"}
 EditorResponse = tuple[str, dict[str, tuple[str, int, int]], str, list[str], str, dict]
 REPLAYABLE_EDIT = re.compile(r"(?:move [A-Za-z0-9._-]+ [0-9]+ [0-9]+|place [a-z0-9._-]+ [0-9]+ [0-9]+|remove [A-Za-z0-9._-]+|spawn [A-Za-z0-9._-]+ [0-9]+ [0-9]+ [0-9]+ [01] [0-9]+|paint [0-9]+ [0-9]+ [GDSW]|undo|redo)\Z")
@@ -116,6 +117,75 @@ def read_bounded_snapshot(path: Path, label: str) -> bytes:
     if len(content) > MAX_SNAPSHOT_BYTES:
         raise StudioError(f"{label} exceeds the 2 MiB editor input limit")
     return content
+
+
+def decode_snapshot_json(text: str) -> dict:
+    """Apply the C++ world depth limit before recursive Python processing."""
+    # Count containers outside strings before invoking the JSON decoder. An
+    # empty container at value depth 12 is legal, hence the extra level.
+    depth = 0
+    in_string = escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch in "[{":
+            depth += 1
+            if depth > MAX_SNAPSHOT_JSON_DEPTH + 1:
+                raise ValueError("snapshot JSON nesting too deep")
+        elif ch in "]}":
+            depth -= 1
+            if depth < 0:
+                raise ValueError("snapshot JSON has an unmatched closing delimiter")
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("snapshot JSON has a duplicate object key")
+            result[key] = value
+        return result
+
+    def reject_non_integer(_token):
+        raise ValueError("snapshot JSON numbers must be integers")
+
+    def bounded_integer(token):
+        if len(token) > 11:
+            raise ValueError("snapshot JSON integer overflow")
+        value = int(token)
+        if not -(2**31) <= value <= 2**31 - 1:
+            raise ValueError("snapshot JSON integer overflow")
+        return value
+
+    try:
+        world = json.loads(text, object_pairs_hook=unique_object,
+                           parse_float=reject_non_integer,
+                           parse_constant=reject_non_integer,
+                           parse_int=bounded_integer)
+    except RecursionError as error:
+        raise ValueError("snapshot JSON nesting too deep") from error
+
+    # A scalar child at depth 13 is also illegal, although it did not add
+    # another container. Match the C++ value-depth rule on the decoded tree.
+    def check_depth(value, level):
+        if level > MAX_SNAPSHOT_JSON_DEPTH:
+            raise ValueError("snapshot JSON nesting too deep")
+        if isinstance(value, dict):
+            for child in value.values():
+                check_depth(child, level + 1)
+        elif isinstance(value, list):
+            for child in value:
+                check_depth(child, level + 1)
+
+    if not isinstance(world, dict):
+        raise ValueError("snapshot JSON root must be an object")
+    check_depth(world, 0)
+    return world
 
 
 def validate_replayable_editor_command(command: str) -> None:
@@ -305,7 +375,7 @@ def verify_saved_world_parity(original: dict, saved_bytes: bytes,
                               placements: dict, terrain: list[str]) -> None:
     """Ensure the published draft is precisely the edited world, not just hashed bytes."""
     try:
-        saved = json.loads(saved_bytes.decode("utf-8"))
+        saved = decode_snapshot_json(saved_bytes.decode("utf-8"))
         expected = copy.deepcopy(original)
         expected["terrain"]["rows"] = list(terrain)
         kinds = {"resource": "R", "station": "S", "npc_spawn": "N",
@@ -343,7 +413,7 @@ class StudioBridge:
         try:
             source_bytes = read_bounded_snapshot(self.source, "Snapshot")
             display_hash = hashlib.sha256(source_bytes).hexdigest()
-            self.snapshot = json.loads(source_bytes.decode("utf-8"))
+            self.snapshot = decode_snapshot_json(source_bytes.decode("utf-8"))
             terrain = self.snapshot["terrain"]["rows"]
             width, height = (self.snapshot["size"][k] for k in ("width", "height"))
             if not isinstance(width, int) or not isinstance(height, int) or not (0 < width <= 256 and 0 < height <= 256):
@@ -457,7 +527,7 @@ class StudioBridge:
             encoded, delimiter, _ = blocks[1].partition("End world snapshot\n")
             if not delimiter:
                 raise ValueError("incomplete snapshot")
-            world = json.loads(encoded)
+            world = decode_snapshot_json(encoded)
             kinds = {"resource": "R", "station": "S", "npc_spawn": "N", "monster_spawn": "M"}
             full_placements = {p["id"]: (kinds[p["kind"]], p["position"]["x"], p["position"]["y"])
                                for p in world["placements"]}

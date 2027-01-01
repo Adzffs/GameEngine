@@ -83,6 +83,21 @@ def describe_clip(filename, data, pcm):
             "peak": peak, "rms": rms}
 
 
+def matches_expected_file(path, expected):
+    """Compare the expected payload plus one sentinel, never read a stale file whole."""
+    if not path.is_file():
+        return False
+    try:
+        if isinstance(expected, bytes):
+            with path.open("rb") as stream:
+                return stream.read(len(expected) + 1) == expected
+        # Universal newlines preserve the previous Windows manifest comparison.
+        with path.open("r", encoding="utf-8") as stream:
+            return stream.read(len(expected) + 1) == expected
+    except (OSError, UnicodeError):
+        return False
+
+
 def build(check=False):
     manifest = {
         "version": 1, "generator": "tools/audio/build_audio_pilot.py",
@@ -99,14 +114,14 @@ def build(check=False):
             manifest["clips"].append(describe_clip(filename, data, pcm))
             path = DIRECTORY / filename
             if check:
-                if not path.is_file() or path.read_bytes() != data:
+                if not matches_expected_file(path, data):
                     raise ValueError(f"Missing/stale sound: {path.relative_to(ROOT)}")
             else:
                 pending.append((path, data))
     encoded = json.dumps(manifest, indent=2) + "\n"
     path = DIRECTORY / "manifest.json"
     if check:
-        if not path.is_file() or path.read_text() != encoded:
+        if not matches_expected_file(path, encoded):
             raise ValueError("Missing/stale audio manifest")
     else:
         DIRECTORY.mkdir(parents=True, exist_ok=True)
