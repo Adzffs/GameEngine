@@ -4,6 +4,9 @@
 #include <sstream>
 #include <array>
 #include <iostream>
+#include <filesystem>
+#include <fstream>
+#include <string>
 
 static_assert(HasValidAudioCueBounds({"test", 1, 1}));
 static_assert(HasValidAudioCueBounds({"test", MaximumAudioCueVariants, 250}));
@@ -71,8 +74,42 @@ static int TestPilotWav()
     return 0;
 }
 
-int main()
+// Use the runtime reader on every authored cue variant, even in SDL-free builds.
+static int TestShippedPilotWavs(const std::filesystem::path &directory)
 {
+    std::size_t checked = 0;
+    for (const auto &cue : AudioCues)
+    {
+        for (int variant = 1; variant <= cue.variants; ++variant)
+        {
+            const auto file = directory /
+                (std::string(cue.file) + "-" + std::to_string(variant) + ".wav");
+            std::error_code error;
+            if (!std::filesystem::is_regular_file(file, error) || error)
+            {
+                std::cerr << "Missing or nonregular audio pilot file: " << file << '\n';
+                return 1;
+            }
+            std::ifstream stream(file, std::ios::binary);
+            if (ReadAudioPilotWav(stream).empty())
+            {
+                std::cerr << "Invalid audio pilot file: " << file << '\n';
+                return 1;
+            }
+            ++checked;
+        }
+    }
+    std::cout << checked << " shipped audio pilot files passed runtime PCM validation\n";
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 2)
+    {
+        std::cerr << "Usage: AudioPcmPeakTests [audio-pilot-directory]\n";
+        return 1;
+    }
     // Exhaust every possible signed 16-bit encoding, including -32768.
     for (int sample = -32768; sample <= 32767; ++sample)
     {
@@ -95,5 +132,6 @@ int main()
         !HasBoundedEffectPcmPeak(mixed.data(), 2))
         return 1;
     std::cout << "65536 sample encodings and 6 buffer checks passed\n";
-    return TestPilotWav();
+    if (TestPilotWav() != 0) return 1;
+    return argc == 2 ? TestShippedPilotWavs(argv[1]) : 0;
 }
