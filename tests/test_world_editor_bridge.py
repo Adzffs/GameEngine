@@ -188,6 +188,108 @@ class SnapshotJsonDepthTests(unittest.TestCase):
             self.assertEqual(decode_snapshot_json(valid), json.loads(valid))
 
 
+class SnapshotReadBoundaryTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "snapshot.json"
+        self.path.write_bytes(b"original")
+
+    def test_regular_exact_limit_and_oversize(self):
+        self.assertEqual(read_bounded_snapshot(self.path, "Snapshot"), b"original")
+        self.path.write_bytes(b"x" * MAX_SNAPSHOT_BYTES)
+        self.assertEqual(len(read_bounded_snapshot(self.path, "Snapshot")), MAX_SNAPSHOT_BYTES)
+        with self.path.open("ab") as stream:
+            stream.write(b"x")
+        with patch("embervale_world_editor.os.open") as opened:
+            with self.assertRaisesRegex(StudioError, "2 MiB"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            opened.assert_not_called()
+
+    def test_directory_and_symlink_rejected_before_open(self):
+        directory = self.path.parent / "directory"
+        directory.mkdir()
+        with patch("embervale_world_editor.os.open") as opened:
+            with self.assertRaisesRegex(StudioError, "regular non-symlink"):
+                read_bounded_snapshot(directory, "Snapshot")
+            opened.assert_not_called()
+        link = self.path.parent / "link"
+        try:
+            link.symlink_to(self.path)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"Symbolic links unavailable: {error}")
+        with patch("embervale_world_editor.os.open") as opened:
+            with self.assertRaisesRegex(StudioError, "regular non-symlink"):
+                read_bounded_snapshot(link, "Snapshot")
+            opened.assert_not_called()
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "named pipes unavailable")
+    def test_fifo_rejected_before_open(self):
+        self.path.unlink()
+        os.mkfifo(self.path)
+        with patch("embervale_world_editor.os.open") as opened, \
+                patch.object(Path, "open", side_effect=AssertionError("unexpected open")):
+            with self.assertRaisesRegex(StudioError, "regular non-symlink"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            opened.assert_not_called()
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "O_NONBLOCK"),
+                         "nonblocking named pipes unavailable")
+    def test_fifo_substitution_during_open(self):
+        real_open = os.open
+        descriptors = []
+
+        def substitute(path, flags):
+            self.assertTrue(flags & os.O_NONBLOCK)
+            self.path.unlink()
+            os.mkfifo(self.path)
+            fd = real_open(path, flags)
+            descriptors.append(fd)
+            return fd
+
+        with patch("embervale_world_editor.os.open", side_effect=substitute), \
+                patch("embervale_world_editor.os.fdopen") as read:
+            with self.assertRaisesRegex(StudioError, "regular non-symlink"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            read.assert_not_called()
+        self.assertEqual(len(descriptors), 1)
+        with self.assertRaises(OSError):
+            os.fstat(descriptors[0])
+
+    def test_regular_substitution_during_open(self):
+        other = self.path.with_name("replacement.json")
+        other.write_bytes(b"replacement")
+        if not self.path.stat().st_ino or not other.stat().st_ino:
+            self.skipTest("file identity unavailable")
+        real_open = os.open
+        descriptors = []
+
+        def substitute(path, flags):
+            other.replace(self.path)
+            fd = real_open(path, flags)
+            descriptors.append(fd)
+            return fd
+
+        with patch("embervale_world_editor.os.open", side_effect=substitute), \
+                patch("embervale_world_editor.os.fdopen") as read:
+            with self.assertRaisesRegex(StudioError, "replaced while opening"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            read.assert_not_called()
+        self.assertEqual(len(descriptors), 1)
+        with self.assertRaises(OSError):
+            os.fstat(descriptors[0])
+
+    def test_bounded_read_after_size_check(self):
+        stream = Mock()
+        stream.__enter__ = Mock(return_value=stream)
+        stream.__exit__ = Mock(return_value=False)
+        stream.read.return_value = b"x" * (MAX_SNAPSHOT_BYTES + 1)
+        with patch("embervale_world_editor.os.fdopen", return_value=stream):
+            with self.assertRaisesRegex(StudioError, "2 MiB"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            stream.read.assert_called_once_with(MAX_SNAPSHOT_BYTES + 1)
+
+
 class BridgeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -215,7 +317,7 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(read_bounded_snapshot(self.source, "Snapshot"), data)
         with self.source.open("ab") as stream:
             stream.write(b"x")
-        with patch.object(Path, "open", side_effect=AssertionError("unexpected open")) as read:
+        with patch("embervale_world_editor.os.open", side_effect=AssertionError("unexpected open")) as read:
             with self.assertRaisesRegex(StudioError, "2 MiB"):
                 read_bounded_snapshot(self.source, "Snapshot")
             read.assert_not_called()
@@ -225,7 +327,7 @@ class BridgeTests(unittest.TestCase):
         stream.__enter__ = Mock(return_value=stream)
         stream.__exit__ = Mock(return_value=False)
         stream.read.return_value = b"x" * (MAX_SNAPSHOT_BYTES + 1)
-        with patch.object(Path, "open", return_value=stream), \
+        with patch("embervale_world_editor.os.fdopen", return_value=stream), \
                 patch("embervale_world_editor.subprocess.run") as backend:
             with self.assertRaisesRegex(StudioError, "Snapshot exceeds the 2 MiB"):
                 StudioBridge(self.tool, self.source)
@@ -240,7 +342,7 @@ class BridgeTests(unittest.TestCase):
         stream.__enter__ = Mock(return_value=stream)
         stream.__exit__ = Mock(return_value=False)
         stream.read.return_value = b"x" * (MAX_SNAPSHOT_BYTES + 1)
-        with patch.object(Path, "open", return_value=stream):
+        with patch("embervale_world_editor.os.fdopen", return_value=stream):
             with self.assertRaisesRegex(StudioError, "Saved draft exceeds the 2 MiB"):
                 self.bridge.save(draft)
             stream.read.assert_called_once_with(MAX_SNAPSHOT_BYTES + 1)
@@ -782,7 +884,7 @@ class DraftPlaytestInputTests(unittest.TestCase):
         self.player = DraftPlaytest()
 
     def reject_without_open(self):
-        with patch.object(Path, "open", side_effect=AssertionError("unexpected open")) as read, \
+        with patch("embervale_world_editor.os.open", side_effect=AssertionError("unexpected open")) as read, \
                 patch("embervale_world_editor.subprocess.Popen") as spawn:
             with self.assertRaisesRegex(StudioError, "regular saved world draft"):
                 self.player.start(self.bridge, self.game)
@@ -818,7 +920,7 @@ class DraftPlaytestInputTests(unittest.TestCase):
     def test_oversized(self):
         with self.target.open("wb") as stream:
             stream.truncate(2 * 1024 * 1024 + 1)
-        with patch.object(Path, "open", side_effect=AssertionError("unexpected open")) as read, \
+        with patch("embervale_world_editor.os.open", side_effect=AssertionError("unexpected open")) as read, \
                 patch("embervale_world_editor.subprocess.Popen") as spawn:
             with self.assertRaisesRegex(StudioError, "2 MiB"):
                 self.player.start(self.bridge, self.game)
@@ -830,7 +932,7 @@ class DraftPlaytestInputTests(unittest.TestCase):
         stream.__enter__ = Mock(return_value=stream)
         stream.__exit__ = Mock(return_value=False)
         stream.read.return_value = b"x" * (2 * 1024 * 1024 + 1)
-        with patch.object(Path, "open", return_value=stream), \
+        with patch("embervale_world_editor.os.fdopen", return_value=stream), \
                 patch("embervale_world_editor.subprocess.Popen") as spawn:
             with self.assertRaisesRegex(StudioError, "2 MiB"):
                 self.player.start(self.bridge, self.game)

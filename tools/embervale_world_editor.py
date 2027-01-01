@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -109,14 +110,34 @@ class StudioError(RuntimeError):
 
 
 def read_bounded_snapshot(path: Path, label: str) -> bytes:
-    """Check the input size before opening and cap the actual read."""
-    if path.stat().st_size > MAX_SNAPSHOT_BYTES:
+    """Bound reads of regular files, including a replacement during open."""
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode):
+        raise StudioError(f"{label} must be a regular non-symlink file")
+    if before.st_size > MAX_SNAPSHOT_BYTES:
         raise StudioError(f"{label} exceeds the 2 MiB editor input limit")
-    with path.open("rb") as stream:
-        content = stream.read(MAX_SNAPSHOT_BYTES + 1)
-    if len(content) > MAX_SNAPSHOT_BYTES:
-        raise StudioError(f"{label} exceeds the 2 MiB editor input limit")
-    return content
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    # On POSIX, a FIFO substituted after lstat must not block on open.
+    flags |= getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags)
+    try:
+        opened = os.fstat(fd)
+        current = path.lstat()
+        if not stat.S_ISREG(opened.st_mode) or not stat.S_ISREG(current.st_mode):
+            raise StudioError(f"{label} must be a regular non-symlink file")
+        # Some filesystems/platforms do not expose useful inode identity.
+        for first, second in ((before, opened), (before, current)):
+            if first.st_ino and second.st_ino and not os.path.samestat(first, second):
+                raise StudioError(f"{label} was replaced while opening")
+        if opened.st_size > MAX_SNAPSHOT_BYTES:
+            raise StudioError(f"{label} exceeds the 2 MiB editor input limit")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            content = stream.read(MAX_SNAPSHOT_BYTES + 1)
+        if len(content) > MAX_SNAPSHOT_BYTES:
+            raise StudioError(f"{label} exceeds the 2 MiB editor input limit")
+        return content
+    finally:
+        os.close(fd)
 
 
 def decode_snapshot_json(text: str) -> dict:
