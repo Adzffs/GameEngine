@@ -78,6 +78,14 @@ def describe_clip(filename, data, pcm):
                 raise ValueError(f"WAV samples do not match synthesis: {filename}")
     except (wave.Error, EOFError) as exc:
         raise ValueError(f"Invalid WAV container: {filename}") from exc
+    # The runtime accepts only this generated 44-byte PCM layout, not all
+    # WAV containers the general-purpose wave reader can decode.
+    payload_bytes = len(pcm) * 2
+    header = struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", payload_bytes + 36,
+                         b"WAVE", b"fmt ", 16, 1, 1, RATE, RATE * 2,
+                         2, 16, b"data", payload_bytes)
+    if len(data) != len(header) + payload_bytes or data[:len(header)] != header:
+        raise ValueError(f"Invalid canonical WAV layout: {filename}")
     return {"file": filename, "sha256": hashlib.sha256(data).hexdigest(),
             "frames": len(pcm), "seconds": len(pcm) / RATE,
             "peak": peak, "rms": rms}

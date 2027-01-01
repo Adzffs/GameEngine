@@ -56,6 +56,40 @@ class AudioPilotTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, reason):
                     audio.describe_clip("test.wav", data, self.pcm)
 
+    def test_noncanonical_wav_rejected(self):
+        valid = wav_bytes(self.pcm)
+        junk = b"JUNK" + struct.pack("<I", 2) + b"xx"
+        cases = {
+            "trailing bytes": valid + b"x",
+            "extra chunk": valid[:4] + struct.pack("<I", len(valid) - 8 + len(junk))
+                + valid[8:36] + junk + valid[36:],
+            "RIFF length": valid[:4] + struct.pack("<I", len(valid)) + valid[8:],
+            "byte rate": valid[:28] + struct.pack("<I", 1) + valid[32:],
+            "block alignment": valid[:32] + struct.pack("<H", 1) + valid[34:],
+        }
+        for name, data in cases.items():
+            with self.subTest(name=name):
+                with self.assertRaisesRegex(ValueError, "canonical WAV"):
+                    audio.describe_clip("test.wav", data, self.pcm)
+
+    def test_noncanonical_synthesis_preserves_batch(self):
+        valid = wav_bytes(self.pcm)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "assets"
+            directory.mkdir()
+            old = {"wood-1.wav": b"old wood", "stone-1.wav": b"old stone",
+                   "manifest.json": b"old manifest"}
+            for name, data in old.items():
+                (directory / name).write_bytes(data)
+            with patch.object(audio, "ROOT", root), patch.object(audio, "DIRECTORY", directory), \
+                    patch.object(audio, "CUES", [("wood", 1), ("stone", 1)]), \
+                    patch.object(audio, "synthesize", side_effect=[
+                        (valid, self.pcm), (valid + b"x", self.pcm)]):
+                with self.assertRaisesRegex(ValueError, "canonical WAV"):
+                    audio.build()
+            self.assertEqual({p.name: p.read_bytes() for p in directory.iterdir()}, old)
+
     def test_build_and_check_reject_invalid_synthesis(self):
         pcm = [1] + self.pcm[1:]
         with tempfile.TemporaryDirectory() as tmp:
