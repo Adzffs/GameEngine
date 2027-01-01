@@ -93,6 +93,7 @@ public:
         for (const BankEntry &entry : entries)
         {
             if (entry.itemType == ItemType::NONE || entry.quantity <= 0 ||
+                ItemDatabase::Get(entry.itemType).GetItemType() != entry.itemType ||
                 restored.items.contains(entry.itemType) ||
                 restored.items.size() >= DistinctItemCapacity)
                 return false;
