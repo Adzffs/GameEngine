@@ -25,6 +25,9 @@ REQUIRED_TESTS = {
     'ContentValidationTests', 'QuestDefinitionTests', 'AudioPcmPeakTests',
     # The content-safety candidate also requires the dialogue/quest journey gates.
     'DialogueDefinitionTests', 'QuestWorldIntegrationTests', 'QuestDialogueIntegrationTests',
+    # Require the regressions for the latest runtime fixes and shipped asset checks.
+    'GameLaunchOptionsTests', 'StarterRegionTests', 'InventoryTransactionTests',
+    'RewardTableTests', 'AudioAssetChecks', 'WorldArtAssetChecks',
 }
 
 

@@ -70,6 +70,21 @@ class ReviewPairTests(unittest.TestCase):
                 headless['python_tests'].update(changes)
                 self.assertFalse(check.check_pair(receipt(True), headless, COMMIT, TREE)['summary_checks_passed'])
 
+    def test_latest_candidate_registrations_are_mandatory_in_both_scopes(self):
+        for name in ('GameLaunchOptionsTests', 'StarterRegionTests',
+                     'InventoryTransactionTests', 'RewardTableTests',
+                     'AudioAssetChecks', 'WorldArtAssetChecks'):
+            for client in (True, False):
+                with self.subTest(name=name, client=client):
+                    data = receipt(client)
+                    self.assertIn(name, data['required_tests'])
+                    data['required_tests'].remove(name)
+                    count = len(data['required_tests'])
+                    data.update(ctest_reported=count, ctest_passed=count)
+                    data['registered_all' if client else 'registered_headless'] = count
+                    self.assertIn('Missing or invalid mandatory test names',
+                                  check.check_receipt(data, COMMIT, TREE, client=client))
+
     def test_paired_python_discovery_counts(self):
         for client_count, headless_count in ((4, 4), (4, 5), (5, 4)):
             with self.subTest(client=client_count, headless=headless_count):
