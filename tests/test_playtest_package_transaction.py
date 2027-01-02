@@ -171,6 +171,72 @@ class PlaytestPackageTransactionTests(unittest.TestCase):
         with ZipFile(self.output) as archive:
             self.assertEqual(archive.read('licenses/zlib/nested/LICENSE'), b'notice')
 
+    def link_notice(self, path, target, directory=False):
+        try:
+            path.symlink_to(target, target_is_directory=directory)
+        except (OSError, NotImplementedError):
+            self.skipTest('Creating symlinks is unavailable on this platform')
+
+    def test_linked_notice_file_prevents_publication(self):
+        outside = self.root / 'private.txt'
+        self.write(outside, b'outside fixture')
+        alias = self.prefix / 'share/licenses/zlib/alias'
+        self.link_notice(alias, outside)
+        with self.assertRaisesRegex(RuntimeError, 'Linked licence notice path'):
+            self.package()
+        self.assertFalse(self.output.exists())
+        self.assertEqual(outside.read_bytes(), b'outside fixture')
+
+    def test_linked_notice_subdirectory_prevents_publication(self):
+        outside = self.root / 'unrelated'
+        self.write(outside / 'private.txt', b'outside fixture')
+        self.link_notice(self.prefix / 'share/licenses/zlib/alias', outside, True)
+        with self.assertRaisesRegex(RuntimeError, 'Linked licence notice path'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
+    def test_linked_notice_root_prevents_publication(self):
+        notice = self.prefix / 'share/licenses/zlib'
+        outside = self.root / 'relocated-zlib'
+        notice.rename(outside)
+        self.link_notice(notice, outside, True)
+        with self.assertRaisesRegex(RuntimeError, 'Linked licence notice path'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
+    def test_linked_notice_parent_prevents_publication(self):
+        licenses = self.prefix / 'share/licenses'
+        outside = self.root / 'relocated-licenses'
+        licenses.rename(outside)
+        self.link_notice(licenses, outside, True)
+        with self.assertRaisesRegex(RuntimeError, 'Linked licence notice path'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
+    def test_dangling_notice_link_prevents_publication(self):
+        self.link_notice(self.prefix / 'share/licenses/zlib/alias',
+                         self.root / 'does-not-exist')
+        with self.assertRaisesRegex(RuntimeError, 'Linked licence notice path'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
+    def test_nonregular_notice_prevents_publication(self):
+        if not hasattr(packager.os, 'mkfifo'):
+            self.skipTest('Named pipes are unavailable on this platform')
+        packager.os.mkfifo(self.prefix / 'share/licenses/zlib/pipe')
+        with self.assertRaisesRegex(RuntimeError, 'Nonregular licence notice path'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
+    def test_regular_file_is_not_a_notice_directory(self):
+        notice = self.prefix / 'share/licenses/zlib'
+        (notice / 'NOTICE').unlink()
+        notice.rmdir()
+        self.write(notice, b'not a directory')
+        with self.assertRaisesRegex(RuntimeError, 'Licence notice directory expected'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
     def test_bad_build_asset_prevents_publication(self):
         (self.build / self.asset).write_bytes(b'wrong')
         with self.assertRaisesRegex(RuntimeError, 'Output differs from source'):
