@@ -100,6 +100,10 @@ def prepare(repo, destination, base, children, expected_tree=None):
     graft = git_path(repo, '--path-format=absolute', '--git-path', 'info/grafts')
     if os.path.lexists(graft):
         raise RuntimeError('Repository has a legacy graft file; use a clean review clone')
+    # Git copies sparse-checkout settings into newly linked worktrees.
+    # An exact tree ID alone does not prove every tracked file is materialized.
+    if git(repo, 'config', '--bool', '--default', 'false', '--get', 'core.sparseCheckout') == 'true':
+        raise RuntimeError('Repository uses sparse checkout; use a full review clone')
     destination = Path(os.path.abspath(destination))
     if os.path.lexists(destination):
         raise RuntimeError(f'Destination already exists: {destination}')
