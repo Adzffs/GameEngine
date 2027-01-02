@@ -224,6 +224,15 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(result['missing_required'], [name])
                 self.assertNotIn('ctest', [step['name'] for step in result['steps']])
 
+    def test_client_only_registration_cannot_pass_headless_gate(self):
+        name = 'AudioPlaybackTests'
+        self.assertIn(name, runner.CLIENT_REQUIRED_TESTS)
+        result = self.run_review(extra_tests=(name,))
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], [])
+        self.assertIn('Client-only tests in headless inventory: ' + name, result['error'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
     def test_full_gate(self):
         result = self.run_review()
         self.assertEqual(result['status'], 'commands_passed')

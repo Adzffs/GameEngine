@@ -263,6 +263,10 @@ def review(source, output, commit, tree, jobs, additional_required=(), sdl_dir=N
         save()
         if missing:
             raise ValueError('Required tests not registered: ' + ', '.join(missing))
+        if not client:
+            unexpected = sorted(CLIENT_REQUIRED_TESTS & names)
+            if unexpected:
+                raise ValueError('Client-only tests in headless inventory: ' + ', '.join(unexpected))
         junit = output / 'ctest.junit.xml'
         python_report = output / 'python-tests.json'
         results = [run('ctest', ['ctest', '--test-dir', build, '-C', 'Debug', *label_args,

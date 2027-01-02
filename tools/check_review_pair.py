@@ -62,6 +62,9 @@ def check_receipt(receipt, commit, tree, *, client):
     names = receipt.get('required_tests')
     require(isinstance(names, list) and all(isinstance(n, str) for n in names)
             and len(names) == len(set(names)) and required <= set(names), 'Missing or invalid mandatory test names')
+    if not client and isinstance(names, list):
+        require(not any(isinstance(name, str) and name in CLIENT_REQUIRED_TESTS for name in names),
+                'Client-only mandatory tests in headless receipt')
     require(receipt.get('missing_required') == [], 'Missing required registrations')
     count = receipt.get('registered_all' if client else 'registered_headless')
     reported, passed = receipt.get('ctest_reported'), receipt.get('ctest_passed')
@@ -192,6 +195,9 @@ def check_inventory_pair(client_path, headless_path):
     try:
         client = headless_inventory_names(client_path, headless_only=False)
         headless = headless_inventory_names(headless_path, headless_only=True)
+        unexpected = sorted(CLIENT_REQUIRED_TESTS & (client | headless))
+        if unexpected:
+            return ['Client-only tests in headless inventory: ' + ', '.join(unexpected)]
         if client != headless:
             return [f'Headless registrations differ: client-only={sorted(client - headless)}, '
                     f'headless-only={sorted(headless - client)}']
