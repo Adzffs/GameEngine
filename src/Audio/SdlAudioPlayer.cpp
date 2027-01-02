@@ -27,6 +27,7 @@ void SdlAudioPlayer::Shutdown()
 bool SdlAudioPlayer::Initialize(const std::filesystem::path &assetDirectory)
 {
     Shutdown();
+    effectsGain = AudioSettings{}.GetGain();
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
     {
         Logger::Warn(std::string("Sound unavailable: ") + SDL_GetError());
@@ -50,7 +51,12 @@ bool SdlAudioPlayer::Initialize(const std::filesystem::path &assetDirectory)
             Shutdown();
             return false;
         }
-        SDL_SetAudioStreamGain(voice.stream, effectsGain * 0.45f);
+        if (!SDL_SetAudioStreamGain(voice.stream, effectsGain * 0.45f))
+        {
+            Logger::Warn(std::string("Sound gain unavailable: ") + SDL_GetError());
+            Shutdown();
+            return false;
+        }
     }
     std::filesystem::path directory = assetDirectory;
     if (directory.empty())
@@ -84,7 +90,6 @@ bool SdlAudioPlayer::Initialize(const std::filesystem::path &assetDirectory)
         Shutdown();
         return false;
     }
-    ApplySettings(AudioSettings{});
     return true;
 }
 
@@ -96,10 +101,20 @@ void SdlAudioPlayer::ApplySettings(const AudioSettings &settings)
     for (auto &voice : voices)
     {
         if (!voice.stream) continue;
-        SDL_SetAudioStreamGain(voice.stream, gain * 0.45f);
+        if (!SDL_SetAudioStreamGain(voice.stream, gain * 0.45f))
+        {
+            Logger::Warn(std::string("Sound gain update failed: ") + SDL_GetError());
+            Shutdown();
+            return;
+        }
         if (gain == 0.0f)
         {
-            SDL_ClearAudioStream(voice.stream);
+            if (!SDL_ClearAudioStream(voice.stream))
+            {
+                Logger::Warn(std::string("Sound mute cleanup failed: ") + SDL_GetError());
+                Shutdown();
+                return;
+            }
             voice.busyUntil = 0;
         }
     }
@@ -127,7 +142,11 @@ bool SdlAudioPlayer::Play(AudioCue cue)
     if (!SDL_PutAudioStreamData(available->stream, data.data(), static_cast<int>(data.size())) ||
         !SDL_FlushAudioStream(available->stream))
     {
-        SDL_ClearAudioStream(available->stream);
+        if (!SDL_ClearAudioStream(available->stream))
+        {
+            Logger::Warn(std::string("Sound queue cleanup failed: ") + SDL_GetError());
+            Shutdown();
+        }
         return false;
     }
     available->busyUntil = now + data.size() * 1000 / 96000 + 50;
