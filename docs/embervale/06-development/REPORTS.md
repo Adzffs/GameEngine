@@ -8,6 +8,7 @@ Each report describes a particular build or experiment. Follow its source pin fo
 
 | Record | What to look for |
 |---|---|
+| [River Crossing safe routes and landmark draft](RIVER_CROSSING_SAFE_ROUTES_2026-12-23.md) | Static hostile-envelope audit, reversible terrain draft and paired capture workflow; runtime/visual acceptance pending |
 | [River Crossing acceptance handoff](RIVER_CROSSING_ACCEPTANCE_HANDOFF_2026-12-21.md) | Exact consolidated pin and serial Linux reproduction |
 | [River Crossing consolidated review](RIVER_CROSSING_CONSOLIDATED_2026-12-21.md) | Combined review inputs and remaining checks |
 | [River Crossing integration review](RIVER_CROSSING_INTEGRATION_REVIEW_2026-12-20.md) | Review branches and integration boundaries |
