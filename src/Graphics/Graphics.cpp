@@ -427,8 +427,14 @@ void Graphics::OpenStationMenu(
         : StationType::NONE;
     stationMenuOpen = supportedStation;
     stationFeedback.clear();
-    if (stationType == StationType::BANK && window != nullptr)
-        SDL_StartTextInput(window);
+    if (stationType == StationType::BANK)
+    {
+        // Each bank visit starts unfiltered and with a safe single-item transfer.
+        bankSearch.clear();
+        bankQuantityMode = 1;
+        if (window != nullptr)
+            SDL_StartTextInput(window);
+    }
 }
 
 bool Graphics::IsStationMenuOpen() const
