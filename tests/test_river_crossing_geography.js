@@ -427,3 +427,47 @@ check(dangerousBank.bankReturn.every(p=>p.approaches.every(a=>
     a.safeSteps===null && (a.ordinarySteps===null?a.shortestRisk==="unreachable":a.shortestRisk==="none-safe"))),
     "all bank approaches inside leash make every return unscreened");
 console.log("Bank return geography: 223 checks passed");
+
+
+// A service visit joins the outbound and return leg at the SAME tile.
+for (const s of safety.scenarios) {
+    const visits=s.serviceBankVisits;
+    check(visits.length===26 && visits.filter(v=>v.safeSteps!==null).length===
+        (s.name==="bothClosed"?15:26), "connected service visits: "+s.name);
+    check(visits.filter(v=>v.safeGap>0).length===(s.name==="open"?8:1),
+        "independent screened minima undercount some visits: "+s.name);
+    for (const v of visits) {
+        const there=target(s,v.id);
+        const back=s.bankReturn.find(p=>p.id===v.id);
+        check(JSON.stringify(v.approaches.map(a=>[a.x,a.y]))===
+            JSON.stringify(there.approaches.map(a=>[a.x,a.y])), "visit approach inventory: "+v.id);
+        for (const [field,independent,gap] of [
+            ["ordinarySteps","ordinaryIndependent","ordinaryGap"],
+            ["safeSteps","safeIndependent","safeGap"]]) {
+            const min=values=>{
+                const finite=values.filter(n=>n!==null);
+                return finite.length?Math.min(...finite):null;
+            };
+            const add=(a,b)=>a===null||b===null?null:a+b;
+            check(v.approaches.every((a,i)=>a[field]===
+                add(there.approaches[i][field],back.approaches[i][field])),
+                "joined approach arithmetic: "+v.id+" "+field);
+            check(v[field]===min(v.approaches.map(a=>a[field])) &&
+                v[independent]===add(there[field],min(back.approaches.map(a=>a[field]))),
+                "joined and independent minima: "+v.id+" "+field);
+            check(v[gap]===(v[field]===null||v[independent]===null?null:v[field]-v[independent]) &&
+                (v[gap]===null||v[gap]>=0),"joining cannot beat independent minima: "+v.id+" "+field);
+        }
+    }
+}
+const openVisits=scenario(safety,"open").serviceBankVisits;
+const guideVisit=openVisits.find(v=>v.id==="npc.development_guide.001");
+check(guideVisit.safeIndependent===25 && guideVisit.safeSteps===27 && guideVisit.safeGap===2,
+    "guide's independent shortest legs do not meet on one tile");
+check(unsafe.serviceBankVisits.every(v=>v.safeSteps===null),
+    "unsafe spawn cannot yield a screened complete visit");
+check(unavailableBank.serviceBankVisits.every(v=>v.ordinarySteps===null&&v.safeSteps===null),
+    "blocked bank cannot yield a complete visit");
+check(dangerousBank.serviceBankVisits.every(v=>v.safeSteps===null&&v.safeGap===null),
+    "threatened bank cannot yield a screened visit");
+console.log("Same-approach service visits passed");

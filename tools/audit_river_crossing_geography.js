@@ -319,8 +319,36 @@ function auditRiverCrossing(snapshot) {
                 return {x,y,ordinarySteps,safeSteps,shortestRisk};
             })
         }));
+        // A visit must arrive and depart from the same interaction tile.
+        // Independent minima can select incompatible approach coordinates.
+        const serviceBankVisits = bankReturn.map(p => {
+            const outbound = targets.find(t => t.id === p.id);
+            const approaches = p.approaches.map(back => {
+                const there = outbound.approaches.find(a => a.x === back.x && a.y === back.y);
+                const total = field => there[field] === null || back[field] === null ?
+                    null : there[field] + back[field];
+                return {x:back.x,y:back.y,ordinarySteps:total("ordinarySteps"),
+                    safeSteps:total("safeSteps")};
+            });
+            const minimum = (items, field) => {
+                const values = items.map(a => a[field]).filter(n => n !== null);
+                return values.length ? Math.min(...values) : null;
+            };
+            const independent = field => {
+                const a = outbound[field], b = minimum(p.approaches,field);
+                return a === null || b === null ? null : a + b;
+            };
+            const ordinarySteps = minimum(approaches,"ordinarySteps");
+            const safeSteps = minimum(approaches,"safeSteps");
+            const ordinaryIndependent = independent("ordinarySteps");
+            const safeIndependent = independent("safeSteps");
+            return {id:p.id,ordinarySteps,safeSteps,ordinaryIndependent,safeIndependent,
+                ordinaryGap:ordinarySteps===null || ordinaryIndependent===null ? null : ordinarySteps-ordinaryIndependent,
+                safeGap:safeSteps===null || safeIndependent===null ? null : safeSteps-safeIndependent,
+                approaches};
+        });
         return {name,spawnSafe,reachable:targets.filter(p=>p.safeSteps!==null).length,targets,
-            clueViews:views,workshopLegs,clueLegs,bankReturn};
+            clueViews:views,workshopLegs,clueLegs,bankReturn,serviceBankVisits};
     }
     const safeRoutes = {
         excludedTiles:danger.size,

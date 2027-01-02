@@ -283,3 +283,21 @@ Across 26 non-bank services, all 104 legal approaches have a screened return wit
 Verification: complete original module 547 checks; augmented test against the old tool fails on the absent bankReturn field; complete modified module 770 checks (223 additional), exact fetched canonical/published/landmark JSON and source executed in isolated V8 with a require shim. Removing only bankReturn reproduces the entire previous report on all three snapshots. Native Git and archive HTTP DNS failed in this run; native Node CLI, runtime importer, renderer, actual retreat or bank interaction, Windows and uncoached play remain unverified. No claim of native acceptance, live monster avoidance or a release gate pass.
 
 Next: frozen native acceptance remains P0; during both progression routes capture actual bank departure and return approach coordinates and selected crossing, record combat/occupancy interruptions separately, and compare against these static bounds. GAME-006 remains planned, ENG-002 and QA-002 in progress. Keep #51 proposed lore and #82's experimental terrain separate from runtime; no spending, CI, deployment, master merge or public announcements.
+
+
+## 2 January 2027 10:00 — join a service visit at the actual interaction tile
+
+GAME-002/003/005/006, STUDIO-051, QA-002; issue #52. Reviewed master 756d207d2715360289841c0b59c1b92e35f62670, both default and #88 roadmap/backlog, eight recent default commits, 35 open PR summaries, two open issues, #51 proposed lore and #74/#81/#82/#88 changed-file inventories. #88 head fafa8c6930b0a00ba895ec9529d9ef01523b534e remains draft; #82 owns the geography diagnostic. Native Git lookup still fails DNS and SDL3 is absent. Integrated acceptance remains P0.
+
+The independently optimal spawn-to-service and service-to-bank legs may end/start on different cardinal interaction tiles. Their sum is an optimistic lower bound, not necessarily a realizable visit without extra movement. Join both existing distance maps on the same service approach, then minimize over those joined totals; retain the independent bound, gap and per-tile totals for ordinary and screened graphs. No additional searches or changes to the authored world. The visit assumes no repositioning during the interaction, excludes the bank itself and does not include action time, route selection, dynamic occupancy, combat, or detours to other objectives.
+
+| Crossings | Screened complete service visits | Positive screened gap |
+|---|---:|---:|
+| Open | 26 | 8 |
+| North closed | 26 | 1 |
+| South closed | 26 | 1 |
+| Both closed | 15 | 1 |
+
+The guide (Mara) has a 25-step independent screened bound but needs at least 27 movement steps through one actual approach, in every crossing state. With both crossings open, seven other services have a one-step gap, including copper 001 (134 independent / 135 joined) and coal 001 (154 / 155). These are static movement steps, not elapsed ticks or measured player journeys. Do not change geography based on these small gaps alone.
+
+Verification: original test module 770 actual check invocations; augmented module against original source fails at missing serviceBankVisits; modified module 1510 checks (740 additional), exact fetched JS and canonical/published/landmark JSON in isolated V8 with a require shim. Removing only serviceBankVisits reproduces each previous complete report; all three updated safeRoutes reports agree. Map blobs 7b6bb74b8fed3b92117cd38a50b89ec84d0aa508, 7b6bb74b8fed3b92117cd38a50b89ec84d0aa508, 8f10150f74bc19f543e64a4483efcf6db0b2aa3a. Negative checks cover unsafe spawn, blocked bank and threatened bank. Native Node CLI, importer, actual movement and bank interaction, renderer, Windows and uncoached play remain unverified. No roadmap gate advances. Next: native acceptance, then record actual approach coordinates on both earned routes and measure full journey elapsed time independently of these bounds. No changes to map, runtime, lore, save, CI, spending or deployment.
