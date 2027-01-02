@@ -739,5 +739,58 @@ int main()
         }
     }
 
+    {
+        // Unlike SequenceRandomSource, this deliberately returns scripted
+        // values even when the requested interval contains just one value.
+        class FixedDrawRandomSource final : public RandomSource
+        {
+        public:
+            explicit FixedDrawRandomSource(std::vector<int> values)
+                : values(std::move(values)) {}
+
+            int NextIntInclusive(int, int) override
+            {
+                return values.at(nextIndex++);
+            }
+
+            int GetCallCount() const { return nextIndex; }
+
+        private:
+            std::vector<int> values;
+            int nextIndex = 0;
+        };
+
+        RewardTable table;
+        test.Expect(table.AddGuaranteed(ItemType::COAL, 2, 2).valid,
+            "Fixed guaranteed entry is valid");
+        test.Expect(table.AddWeighted(ItemType::LOG, 4, 4, 1).valid,
+            "Single fixed weighted entry is valid");
+
+        const std::vector<int> validDraws{2, 1, 4};
+        for (int index = 0; index < 3; ++index)
+        {
+            const int fixedValue = validDraws[index];
+            for (int invalid : {fixedValue - 1, fixedValue + 1, INT_MIN, INT_MAX})
+            {
+                auto draws = validDraws;
+                draws[index] = invalid;
+                FixedDrawRandomSource random(std::move(draws));
+                RewardTableRoller roller(random);
+                test.Expect(roller.Roll(table).empty(),
+                    "Invalid singleton draw discards the entire bundle");
+                test.ExpectEqual(random.GetCallCount(), index + 1,
+                    "Invalid singleton draw stops immediately");
+            }
+        }
+
+        FixedDrawRandomSource random(validDraws);
+        RewardTableRoller roller(random);
+        test.Expect(SameRewards(roller.Roll(table),
+            {{ItemType::COAL, 2}, {ItemType::LOG, 4}}),
+            "Valid singleton draws preserve the entire reward bundle");
+        test.ExpectEqual(random.GetCallCount(), 3,
+            "Valid singleton draws preserve call count");
+    }
+
     return test.Finish();
 }
