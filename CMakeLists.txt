@@ -577,7 +577,8 @@ if(BUILD_TESTING)
     add_gameengine_headless_test(AudioFeedbackTests tests/AudioFeedbackTests.cpp)
     # The PCM peak validator is header-only and requires neither SDL nor the core library.
     add_executable(AudioPcmPeakTests tests/AudioPcmPeakTests.cpp)
-    add_test(NAME AudioPcmPeakTests COMMAND AudioPcmPeakTests)
+    add_test(NAME AudioPcmPeakTests COMMAND AudioPcmPeakTests
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/embervale/audio-pilot")
     set_tests_properties(AudioPcmPeakTests PROPERTIES LABELS "headless;audio")
     if(GAMEENGINE_BUILD_CLIENT OR GAMEENGINE_BUILD_GRAPHICS_TESTS)
         add_executable(AudioPlaybackTests tests/AudioPlaybackTests.cpp)

@@ -3,6 +3,8 @@
 #include "../src/Quest/QuestDefinitionDatabase.h"
 #include "../src/Quest/QuestJournal.h"
 
+#include <limits>
+
 struct QuestJournalTestAccess
 {
     static QuestJournal FromDefinitions(
@@ -226,5 +228,16 @@ int main()
     investigation.objectiveNpc = NpcType::SERA_FLINT;
     test.Expect(ContentValidator::ValidateQuestDefinition(investigation).IsValid(),
                 "A registered talkable character remains a valid objective");
+    for (int amount : {0, 2, 3, std::numeric_limits<int>::max()})
+    {
+        investigation.requiredAmount = amount;
+        test.Expect(!QuestDefinitionDatabase::IsValidDefinition(investigation) &&
+                        !ContentValidator::ValidateQuestDefinition(investigation).IsValid(),
+                    "A single-conversation objective cannot declare a different count");
+    }
+    investigation.requiredAmount = 1;
+    test.Expect(QuestDefinitionDatabase::IsValidDefinition(investigation) &&
+                    ContentValidator::ValidateQuestDefinition(investigation).IsValid(),
+                "One conversation remains valid");
     return test.Finish();
 }

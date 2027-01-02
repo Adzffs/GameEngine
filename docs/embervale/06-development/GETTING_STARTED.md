@@ -11,6 +11,7 @@ The character features in this guide are on `feature/character-workshop`. A defa
 | Work on simulation and headless tests | Client OFF, graphics tests OFF | No |
 | Play the River Crossing character with saved progress and appearance | Windows checkout with UCRT64 dependencies, `Play-RiverCrossing.cmd` | Yes |
 | Try the fitted character and sample gear temporarily | `Play-RiverCrossing.cmd --character-playtest` | Yes |
+| Review the normal fresh starter journey without opening any save slot | `Play-RiverCrossing.cmd --fresh-playtest` (consolidated review branch) | Yes |
 | Play the development game and run all test groups | Client ON, graphics tests ON | Yes |
 | Validate a starter snapshot | `EmbervaleWorldValidate`, content tools ON | No in headless configuration |
 | Play a selected starter snapshot | Client ON; `GameEngine --world <file>` | Yes |
@@ -34,6 +35,20 @@ cd GameEngine
 git rev-parse HEAD
 git status --short
 ```
+
+### Consolidated River Crossing review (PR #88)
+
+The [consolidated review branch](https://github.com/Adzffs/GameEngine/pull/88) contains the later integration work. This is a draft source candidate, not a Windows release or proof of a complete build. The default branch and earlier character ZIPs do not represent this review head. To keep existing developer files and saves untouched, use a **new** folder from PowerShell with Git installed and the UCRT64 dependencies in section 4 already available:
+
+```powershell
+git clone --single-branch --branch fix/map-tile-coordinate-bounds https://github.com/Adzffs/GameEngine.git Embervale-review
+if ($LASTEXITCODE -ne 0) { throw "Clone failed; do not continue" }
+Set-Location Embervale-review
+git rev-parse HEAD
+.\Play-RiverCrossing.cmd --fresh-playtest
+```
+
+The clone command fails rather than replacing a nonempty existing directory. Use another unused folder name for subsequent reviews. Record the printed full SHA with any feedback; the branch can advance. The fresh shortcut starts the fitted character on the normal starter snapshot with the fresh profile and explicit no-save policy. It does not grant the equipment-test shield, open a character slot or restore previous progress. Progress and temporary appearance changes are not retained. To select a saved slot in the new checkout, run the launcher without arguments; do not copy existing saves into an unverified candidate without a closed-game backup. No CI or package publication is needed to build this source on a correctly configured PC.
 
 If you already have a checkout, inspect its status before switching branches or updating it. Preserve your work; do not reset a working tree simply to make setup instructions match. Record the commit you actually build, since this document's evidence applies to its pinned baseline.
 
@@ -100,6 +115,7 @@ The [Windows launcher](../../../Play-RiverCrossing.cmd) uses the UCRT64 toolchai
 | `.\Play-RiverCrossing.cmd --build-only` | Build the launcher’s client without starting play |
 | `.\Play-RiverCrossing.cmd` | Character menu with three local slots and temporary play |
 | `.\Play-RiverCrossing.cmd --character-playtest` | Temporary fitted equipment test with shield and F7 |
+| `.\Play-RiverCrossing.cmd --fresh-playtest` | Normal fresh fitted character on River Crossing, no save slot or sample shield (review branch) |
 | `.\Play-RiverCrossing.cmd --custom-character` | Compatibility alias for the same menu. Slot 01 uses `saves/river-crossing.save`. |
 
 The raw engine flag `--custom-character` starts fresh by default and requires `--save` for persistence. To select a slot interactively, use `GameEngine --launcher` from the checkout root. Use `GameEngine --launcher-recovery` for the recovery page. Both flags stand alone. See [engine options](../../../src/Core/GameLaunchOptions.cpp) and [recover a character](../05-game/CONTROLS_AND_RECOVERY.md#recover-a-character).

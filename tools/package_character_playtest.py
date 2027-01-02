@@ -32,7 +32,8 @@ GameEngine.exe or Play Embervale.cmd
     choose. R opens recovery. F5 refreshes the list. Esc goes back or exits.
 
 Temporary play
-    Try without saving in the menu starts a fresh temporary character.
+    Fresh playtest.cmd or Try without saving in the menu starts a fresh
+    temporary character with normal progression and appearance controls.
     Try without saving.cmd is the separate equipment test with a shield.
     F7 switches trouser length in that test. Neither mode saves progress.
 
@@ -177,9 +178,39 @@ def dependency_names(listing):
 
 
 def stage_notice(prefix, stage, name):
+    source = prefix / 'share/licenses' / name
     target = stage / 'licenses' / name
-    shutil.copytree(prefix / 'share/licenses' / name, target)
-    if not any(path.is_file() and path.stat().st_size > 0 for path in target.rglob('*')):
+
+    def inspect(path):
+        info = path.lstat()
+        if (stat.S_ISLNK(info.st_mode) or
+                getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            raise RuntimeError(f'Linked licence notice path: {path}')
+        if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
+            raise RuntimeError(f'Nonregular licence notice path: {path}')
+        return info
+
+    # A stable, locally installed dependency tree is expected. Check each
+    # component before descending, so a link cannot redirect notice collection.
+    for directory in (prefix / 'share', prefix / 'share/licenses', source):
+        if not stat.S_ISDIR(inspect(directory).st_mode):
+            raise RuntimeError(f'Licence notice directory expected: {directory}')
+
+    def scan(root):
+        nonempty = False
+        pending = [root]
+        while pending:
+            for path in pending.pop().iterdir():
+                info = inspect(path)
+                if stat.S_ISDIR(info.st_mode):
+                    pending.append(path)
+                elif info.st_size > 0:
+                    nonempty = True
+        return nonempty
+
+    scan(source)
+    shutil.copytree(source, target, symlinks=True)
+    if not scan(target):
         raise RuntimeError(f'Missing nonempty licence notice: {name}')
 
 
@@ -207,6 +238,8 @@ def package(build, prefix, output):
         shutil.copy2(ROOT / WORLD, stage / WORLD)
         (stage / 'Embervale.playtest').write_bytes(b'River Crossing\r\n')
         (stage / 'Play Embervale.cmd').write_bytes(launcher('--launcher'))
+        (stage / 'Fresh playtest.cmd').write_bytes(launcher(
+            f'--world "{WORLD.as_posix()}" --profile fresh --custom-character --no-save'))
         (stage / 'Try without saving.cmd').write_bytes(launcher(f'--world "{WORLD.as_posix()}" --character-playtest'))
         (stage / 'Recover Embervale.cmd').write_bytes(launcher('--launcher-recovery'))
         (stage / 'READ ME.txt').write_bytes(GUIDE.replace('\n', '\r\n').encode('ascii'))

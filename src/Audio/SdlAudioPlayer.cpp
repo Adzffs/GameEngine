@@ -1,7 +1,8 @@
 #include "SdlAudioPlayer.h"
-#include "AudioPcmPeak.h"
+#include "AudioPilotWav.h"
 #include "../Core/Logger.h"
 #include <algorithm>
+#include <fstream>
 #include <string>
 
 SdlAudioPlayer::~SdlAudioPlayer() { Shutdown(); }
@@ -26,6 +27,7 @@ void SdlAudioPlayer::Shutdown()
 bool SdlAudioPlayer::Initialize(const std::filesystem::path &assetDirectory)
 {
     Shutdown();
+    effectsGain = AudioSettings{}.GetGain();
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
     {
         Logger::Warn(std::string("Sound unavailable: ") + SDL_GetError());
@@ -49,7 +51,12 @@ bool SdlAudioPlayer::Initialize(const std::filesystem::path &assetDirectory)
             Shutdown();
             return false;
         }
-        SDL_SetAudioStreamGain(voice.stream, effectsGain * 0.45f);
+        if (!SDL_SetAudioStreamGain(voice.stream, effectsGain * 0.45f))
+        {
+            Logger::Warn(std::string("Sound gain unavailable: ") + SDL_GetError());
+            Shutdown();
+            return false;
+        }
     }
     std::filesystem::path directory = assetDirectory;
     if (directory.empty())
@@ -66,19 +73,13 @@ bool SdlAudioPlayer::Initialize(const std::filesystem::path &assetDirectory)
             const auto file = directory /
                 (std::string(AudioCues[cue].file) + "-" + std::to_string(variant + 1) + ".wav");
             std::error_code error;
-            const auto size = std::filesystem::file_size(file, error);
-            // Reject oversized optional input before asking SDL to allocate it.
-            if (error || size > 128 * 1024) { ++unavailable; continue; }
-            SDL_AudioSpec format{};
-            Uint8 *data = nullptr;
-            Uint32 bytes = 0;
-            const bool loaded = SDL_LoadWAV(file.string().c_str(), &format, &data, &bytes);
-            if (loaded && format.format == input.format && format.channels == 1 &&
-                format.freq == 48000 && bytes >= 2 && bytes <= 96000 && bytes % 2 == 0 &&
-                HasBoundedEffectPcmPeak(data, bytes))
-                clips[cue][variant].samples.assign(data, data + bytes);
-            else ++unavailable;
-            SDL_free(data);
+            if (!std::filesystem::is_regular_file(file, error) || error)
+            { ++unavailable; continue; }
+            // Read the generated PCM directly. Validate its declared size before
+            // allocating; never send an untrusted WAV header to a general decoder.
+            std::ifstream stream(file, std::ios::binary);
+            clips[cue][variant].samples = ReadAudioPilotWav(stream);
+            if (clips[cue][variant].samples.empty()) ++unavailable;
         }
     }
     if (unavailable)
@@ -89,7 +90,6 @@ bool SdlAudioPlayer::Initialize(const std::filesystem::path &assetDirectory)
         Shutdown();
         return false;
     }
-    ApplySettings(AudioSettings{});
     return true;
 }
 
@@ -101,10 +101,20 @@ void SdlAudioPlayer::ApplySettings(const AudioSettings &settings)
     for (auto &voice : voices)
     {
         if (!voice.stream) continue;
-        SDL_SetAudioStreamGain(voice.stream, gain * 0.45f);
+        if (!SDL_SetAudioStreamGain(voice.stream, gain * 0.45f))
+        {
+            Logger::Warn(std::string("Sound gain update failed: ") + SDL_GetError());
+            Shutdown();
+            return;
+        }
         if (gain == 0.0f)
         {
-            SDL_ClearAudioStream(voice.stream);
+            if (!SDL_ClearAudioStream(voice.stream))
+            {
+                Logger::Warn(std::string("Sound mute cleanup failed: ") + SDL_GetError());
+                Shutdown();
+                return;
+            }
             voice.busyUntil = 0;
         }
     }
@@ -132,7 +142,11 @@ bool SdlAudioPlayer::Play(AudioCue cue)
     if (!SDL_PutAudioStreamData(available->stream, data.data(), static_cast<int>(data.size())) ||
         !SDL_FlushAudioStream(available->stream))
     {
-        SDL_ClearAudioStream(available->stream);
+        if (!SDL_ClearAudioStream(available->stream))
+        {
+            Logger::Warn(std::string("Sound queue cleanup failed: ") + SDL_GetError());
+            Shutdown();
+        }
         return false;
     }
     available->busyUntil = now + data.size() * 1000 / 96000 + 50;

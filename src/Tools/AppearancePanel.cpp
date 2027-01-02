@@ -150,7 +150,7 @@ void AppearancePanel::Input(const SDL_Event &event, CharacterFitPreview &actor)
                 {
                     field = i;
                     if (Inside(Arrow(i,false),x,y)) Change(-1);
-                    else if (x >= Arrow(i,false).x+39) Change(1);
+                    else if (Inside(Arrow(i,true),x,y)) Change(1);
                     break;
                 }
         }

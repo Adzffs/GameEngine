@@ -210,6 +210,29 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['ctest_passed'], len(runner.REQUIRED_TESTS))
         self.assertTrue(result['python_tests']['all_discovered_passed'])
 
+    def test_latest_candidate_registrations_are_mandatory(self):
+        for name in ('GameLaunchOptionsTests', 'StarterRegionTests',
+                     'InventoryTransactionTests', 'RewardTableTests',
+                     'AudioAssetChecks', 'WorldArtAssetChecks'):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                self.assertIn(name, runner.REQUIRED_TESTS)
+                # Reuse the disposable repository, but keep independent evidence.
+                commit, tree = self.fixture(missing=name)
+                output = Path(directory) / 'evidence'
+                result = runner.review(self.source, output, commit, tree, 1)
+                self.assertEqual(result['status'], 'failed')
+                self.assertEqual(result['missing_required'], [name])
+                self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
+    def test_client_only_registration_cannot_pass_headless_gate(self):
+        name = 'AudioPlaybackTests'
+        self.assertIn(name, runner.CLIENT_REQUIRED_TESTS)
+        result = self.run_review(extra_tests=(name,))
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['missing_required'], [])
+        self.assertIn('Client-only tests in headless inventory: ' + name, result['error'])
+        self.assertNotIn('ctest', [step['name'] for step in result['steps']])
+
     def test_full_gate(self):
         result = self.run_review()
         self.assertEqual(result['status'], 'commands_passed')

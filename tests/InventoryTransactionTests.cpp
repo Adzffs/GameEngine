@@ -708,5 +708,62 @@ int main()
             "Over-withdrawal is rejected without changing bank state");
     }
 
+    {
+        for (const auto invalid : {static_cast<ItemType>(-1),
+                                   static_cast<ItemType>(99999),
+                                   static_cast<ItemType>(INT_MIN),
+                                   static_cast<ItemType>(INT_MAX),
+                                   ItemType::NONE})
+        {
+            for (bool late : {false, true})
+            {
+                Bank bank;
+                test.Expect(bank.TryRestore({{ItemType::COINS, 7}, {ItemType::LOG, 3}}),
+                    "Bank restore rejection fixture starts with valid items");
+                Inventory inventory;
+                test.Expect(inventory.AddItem(ItemType::COINS, 2) &&
+                                bank.TryDeposit(inventory, 0, 2),
+                    "Bank restore rejection fixture has a nonzero revision");
+                const auto revision = bank.GetRevision();
+                std::vector<BankEntry> proposed{{invalid, 1}};
+                if (late)
+                    proposed.insert(proposed.begin(), {ItemType::COPPER_ORE, 4});
+                test.Expect(!bank.TryRestore(proposed),
+                    "Bank rejects unknown or empty item types at any entry");
+                test.Expect(bank.GetEntries().size() == 2 &&
+                                bank.GetItemAmount(ItemType::COINS) == 9 &&
+                                bank.GetItemAmount(ItemType::LOG) == 3 &&
+                                bank.GetItemAmount(ItemType::COPPER_ORE) == 0 &&
+                                bank.GetRevision() == revision,
+                    "Rejected restore preserves prior bank contents and revision");
+            }
+        }
+
+        for (const ItemType type : ItemDatabase::GetAllItemTypes())
+        {
+            if (type == ItemType::NONE) continue;
+            Bank bank;
+            test.Expect(bank.TryRestore({{type, INT_MAX}}) &&
+                            bank.GetItemAmount(type) == INT_MAX &&
+                            bank.GetRevision() == 0,
+                "Every defined bank item accepts the maximum valid quantity");
+        }
+
+        Bank bank;
+        test.Expect(bank.TryRestore({{ItemType::LOG, 1}}), "Valid bank restore succeeds");
+        test.Expect(!bank.TryRestore({{ItemType::COINS, 0}}) &&
+                        bank.GetItemAmount(ItemType::LOG) == 1,
+            "Zero quantity restore preserves bank");
+        test.Expect(!bank.TryRestore({{ItemType::COINS, -1}}) &&
+                        bank.GetItemAmount(ItemType::LOG) == 1,
+            "Negative quantity restore preserves bank");
+        test.Expect(!bank.TryRestore({{ItemType::COINS, 1}, {ItemType::COINS, 2}}) &&
+                        bank.GetItemAmount(ItemType::LOG) == 1,
+            "Duplicate item restore preserves bank");
+        test.Expect(bank.TryRestore({}) && bank.GetEntries().empty() &&
+                        bank.GetRevision() == 0,
+            "Empty bank restore remains valid");
+    }
+
     return test.Finish();
 }

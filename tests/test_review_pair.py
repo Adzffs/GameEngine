@@ -70,6 +70,54 @@ class ReviewPairTests(unittest.TestCase):
                 headless['python_tests'].update(changes)
                 self.assertFalse(check.check_pair(receipt(True), headless, COMMIT, TREE)['summary_checks_passed'])
 
+    def test_latest_candidate_registrations_are_mandatory_in_both_scopes(self):
+        for name in ('GameLaunchOptionsTests', 'StarterRegionTests',
+                     'InventoryTransactionTests', 'RewardTableTests',
+                     'AudioAssetChecks', 'WorldArtAssetChecks'):
+            for client in (True, False):
+                with self.subTest(name=name, client=client):
+                    data = receipt(client)
+                    self.assertIn(name, data['required_tests'])
+                    data['required_tests'].remove(name)
+                    count = len(data['required_tests'])
+                    data.update(ctest_reported=count, ctest_passed=count)
+                    data['registered_all' if client else 'registered_headless'] = count
+                    self.assertIn('Missing or invalid mandatory test names',
+                                  check.check_receipt(data, COMMIT, TREE, client=client))
+
+    def test_client_only_mandatory_name_rejected_in_headless_summary(self):
+        data = receipt(False)
+        data['required_tests'].append('AudioPlaybackTests')
+        count = len(data['required_tests'])
+        data.update(registered_headless=count, ctest_reported=count, ctest_passed=count)
+        self.assertIn('Client-only mandatory tests in headless receipt',
+                      check.check_receipt(data, COMMIT, TREE, client=False))
+
+    def test_matching_headless_inventories_cannot_include_client_only_test(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = []
+            for scope in ('client', 'headless'):
+                folder = root / scope
+                folder.mkdir()
+                paths.append(folder / 'receipt.json')
+                entries = [{'name': name, 'properties': [{'name': 'LABELS', 'value': ['headless']}]}
+                           for name in sorted(check.REQUIRED_TESTS | check.STORY_TESTS)]
+                if scope == 'client':
+                    entries.append({'name': 'AudioPlaybackTests', 'properties': [
+                        {'name': 'LABELS', 'value': ['client']}]})
+                (folder / 'inventory.log').write_text(json.dumps({'tests': entries}), encoding='utf-8')
+            self.assertEqual(check.check_inventory_pair(*paths), [])
+            for path in paths:
+                inventory = path.parent / 'inventory.log'
+                data = json.loads(inventory.read_text(encoding='utf-8'))
+                data['tests'] = [entry for entry in data['tests'] if entry['name'] != 'AudioPlaybackTests']
+                data['tests'].append({'name': 'AudioPlaybackTests', 'properties': [
+                    {'name': 'LABELS', 'value': ['headless']}]})
+                inventory.write_text(json.dumps(data), encoding='utf-8')
+            self.assertEqual(check.check_inventory_pair(*paths),
+                             ['Client-only tests in headless inventory: AudioPlaybackTests'])
+
     def test_paired_python_discovery_counts(self):
         for client_count, headless_count in ((4, 4), (4, 5), (5, 4)):
             with self.subTest(client=client_count, headless=headless_count):

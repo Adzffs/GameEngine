@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from embervale_world_editor import (DraftPlaytest, StudioBridge, StudioError,
     fitted_tile, scroll_fraction, tile_at, inspect_reachability,
-    MAX_SNAPSHOT_BYTES, read_bounded_snapshot)
+    MAX_SNAPSHOT_BYTES, read_bounded_snapshot, decode_snapshot_json)
 
 FAKE_TOOL = r'''#!/usr/bin/env python3
 import hashlib
@@ -134,6 +134,162 @@ for line in sys.stdin:
 '''
 
 
+class SnapshotJsonDepthTests(unittest.TestCase):
+    def test_value_depth_boundary_matches_cpp(self):
+        allowed = '{"a":' + '[' * 11 + '0' + ']' * 11 + '}'
+        self.assertEqual(decode_snapshot_json(allowed), json.loads(allowed))
+        empty_at_limit = '{"a":' + '{"b":' * 11 + '[]' + '}' * 11 + '}'
+        self.assertEqual(decode_snapshot_json(empty_at_limit), json.loads(empty_at_limit))
+        for bad in ('{"a":' + '[' * 12 + '0' + ']' * 12 + '}',
+                    '{"a":' + '{"b":' * 12 + '[]' + '}' * 12 + '}'):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, 'nesting too deep'):
+                    decode_snapshot_json(bad)
+
+    def test_deep_json_is_rejected_before_decoder(self):
+        bad = '{"a":' + '[' * 5000 + '0' + ']' * 5000 + '}'
+        with patch('embervale_world_editor.json.loads',
+                   side_effect=AssertionError('decoder must not run')):
+            with self.assertRaisesRegex(ValueError, 'nesting too deep'):
+                decode_snapshot_json(bad)
+
+    def test_depth_scan_ignores_quoted_delimiters_and_handles_decoder_recursion(self):
+        for prefix in ('', '\\', '\\\\', '"', '\\"', '\n', '\\n'):
+            world = {'a': prefix + '[' * 40 + '}\\"', 'b': [1]}
+            self.assertEqual(decode_snapshot_json(json.dumps(world)), world)
+        for non_object in ('[]', 'null', '3', '"text"'):
+            with self.assertRaisesRegex(ValueError, 'root must be an object'):
+                decode_snapshot_json(non_object)
+        with patch('embervale_world_editor.json.loads', side_effect=RecursionError):
+            with self.assertRaisesRegex(ValueError, 'nesting too deep'):
+                decode_snapshot_json('{}')
+
+
+    def test_duplicate_object_keys_rejected_at_any_depth(self):
+        for bad in ('{"a":1,"a":1}', '{"a":{"x":1,"x":2}}',
+                    '{"a":[{"x":0,"x":0}]}'):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, 'duplicate object key'):
+                    decode_snapshot_json(bad)
+        valid = '{"a":{"x":1},"b":{"x":2}}'
+        self.assertEqual(decode_snapshot_json(valid), json.loads(valid))
+
+    def test_world_numbers_are_signed_32_bit_integers(self):
+        for token in ('1.0', '1e0', 'NaN', 'Infinity', '-Infinity'):
+            with self.subTest(token=token):
+                with self.assertRaisesRegex(ValueError, 'numbers must be integers'):
+                    decode_snapshot_json('{"a":' + token + '}')
+        for token in ('2147483648', '-2147483649', '12345678901234567890'):
+            with self.subTest(token=token):
+                with self.assertRaisesRegex(ValueError, 'integer overflow'):
+                    decode_snapshot_json('{"a":' + token + '}')
+        for valid in ('{"a":-2147483648,"b":2147483647,"c":-0}',
+                      '{"a":"NaN 1e0 2147483648","b":true,"c":null}'):
+            self.assertEqual(decode_snapshot_json(valid), json.loads(valid))
+
+
+class SnapshotReadBoundaryTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "snapshot.json"
+        self.path.write_bytes(b"original")
+
+    def test_regular_exact_limit_and_oversize(self):
+        self.assertEqual(read_bounded_snapshot(self.path, "Snapshot"), b"original")
+        self.path.write_bytes(b"x" * MAX_SNAPSHOT_BYTES)
+        self.assertEqual(len(read_bounded_snapshot(self.path, "Snapshot")), MAX_SNAPSHOT_BYTES)
+        with self.path.open("ab") as stream:
+            stream.write(b"x")
+        with patch("embervale_world_editor.os.open") as opened:
+            with self.assertRaisesRegex(StudioError, "2 MiB"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            opened.assert_not_called()
+
+    def test_directory_and_symlink_rejected_before_open(self):
+        directory = self.path.parent / "directory"
+        directory.mkdir()
+        with patch("embervale_world_editor.os.open") as opened:
+            with self.assertRaisesRegex(StudioError, "regular non-symlink"):
+                read_bounded_snapshot(directory, "Snapshot")
+            opened.assert_not_called()
+        link = self.path.parent / "link"
+        try:
+            link.symlink_to(self.path)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"Symbolic links unavailable: {error}")
+        with patch("embervale_world_editor.os.open") as opened:
+            with self.assertRaisesRegex(StudioError, "regular non-symlink"):
+                read_bounded_snapshot(link, "Snapshot")
+            opened.assert_not_called()
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "named pipes unavailable")
+    def test_fifo_rejected_before_open(self):
+        self.path.unlink()
+        os.mkfifo(self.path)
+        with patch("embervale_world_editor.os.open") as opened, \
+                patch.object(Path, "open", side_effect=AssertionError("unexpected open")):
+            with self.assertRaisesRegex(StudioError, "regular non-symlink"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            opened.assert_not_called()
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "O_NONBLOCK"),
+                         "nonblocking named pipes unavailable")
+    def test_fifo_substitution_during_open(self):
+        real_open = os.open
+        descriptors = []
+
+        def substitute(path, flags):
+            self.assertTrue(flags & os.O_NONBLOCK)
+            self.path.unlink()
+            os.mkfifo(self.path)
+            fd = real_open(path, flags)
+            descriptors.append(fd)
+            return fd
+
+        with patch("embervale_world_editor.os.open", side_effect=substitute), \
+                patch("embervale_world_editor.os.fdopen") as read:
+            with self.assertRaisesRegex(StudioError, "regular non-symlink"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            read.assert_not_called()
+        self.assertEqual(len(descriptors), 1)
+        with self.assertRaises(OSError):
+            os.fstat(descriptors[0])
+
+    def test_regular_substitution_during_open(self):
+        other = self.path.with_name("replacement.json")
+        other.write_bytes(b"replacement")
+        if not self.path.stat().st_ino or not other.stat().st_ino:
+            self.skipTest("file identity unavailable")
+        real_open = os.open
+        descriptors = []
+
+        def substitute(path, flags):
+            other.replace(self.path)
+            fd = real_open(path, flags)
+            descriptors.append(fd)
+            return fd
+
+        with patch("embervale_world_editor.os.open", side_effect=substitute), \
+                patch("embervale_world_editor.os.fdopen") as read:
+            with self.assertRaisesRegex(StudioError, "replaced while opening"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            read.assert_not_called()
+        self.assertEqual(len(descriptors), 1)
+        with self.assertRaises(OSError):
+            os.fstat(descriptors[0])
+
+    def test_bounded_read_after_size_check(self):
+        stream = Mock()
+        stream.__enter__ = Mock(return_value=stream)
+        stream.__exit__ = Mock(return_value=False)
+        stream.read.return_value = b"x" * (MAX_SNAPSHOT_BYTES + 1)
+        with patch("embervale_world_editor.os.fdopen", return_value=stream):
+            with self.assertRaisesRegex(StudioError, "2 MiB"):
+                read_bounded_snapshot(self.path, "Snapshot")
+            stream.read.assert_called_once_with(MAX_SNAPSHOT_BYTES + 1)
+
+
 class BridgeTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -161,7 +317,7 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(read_bounded_snapshot(self.source, "Snapshot"), data)
         with self.source.open("ab") as stream:
             stream.write(b"x")
-        with patch.object(Path, "open", side_effect=AssertionError("unexpected open")) as read:
+        with patch("embervale_world_editor.os.open", side_effect=AssertionError("unexpected open")) as read:
             with self.assertRaisesRegex(StudioError, "2 MiB"):
                 read_bounded_snapshot(self.source, "Snapshot")
             read.assert_not_called()
@@ -171,7 +327,7 @@ class BridgeTests(unittest.TestCase):
         stream.__enter__ = Mock(return_value=stream)
         stream.__exit__ = Mock(return_value=False)
         stream.read.return_value = b"x" * (MAX_SNAPSHOT_BYTES + 1)
-        with patch.object(Path, "open", return_value=stream), \
+        with patch("embervale_world_editor.os.fdopen", return_value=stream), \
                 patch("embervale_world_editor.subprocess.run") as backend:
             with self.assertRaisesRegex(StudioError, "Snapshot exceeds the 2 MiB"):
                 StudioBridge(self.tool, self.source)
@@ -186,7 +342,7 @@ class BridgeTests(unittest.TestCase):
         stream.__enter__ = Mock(return_value=stream)
         stream.__exit__ = Mock(return_value=False)
         stream.read.return_value = b"x" * (MAX_SNAPSHOT_BYTES + 1)
-        with patch.object(Path, "open", return_value=stream):
+        with patch("embervale_world_editor.os.fdopen", return_value=stream):
             with self.assertRaisesRegex(StudioError, "Saved draft exceeds the 2 MiB"):
                 self.bridge.save(draft)
             stream.read.assert_called_once_with(MAX_SNAPSHOT_BYTES + 1)
@@ -194,6 +350,76 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(self.bridge.dirty)
         self.assertIsNone(self.bridge.last_saved)
         self.assertEqual(self.bridge.commands, ["paint 1 0 D"])
+        self.assertEqual(json.loads(self.source.read_text()), self.world)
+
+    def test_open_rejects_excessive_json_depth_before_backend(self):
+        bad = json.dumps(self.world)[:-1] + ',"extra":' + '[' * 40 + '0' + ']' * 40 + '}'
+        self.source.write_text(bad, encoding='utf-8')
+        with patch('embervale_world_editor.subprocess.run') as backend:
+            with self.assertRaisesRegex(StudioError, 'Cannot display snapshot: .*nesting too deep'):
+                StudioBridge(self.tool, self.source)
+            backend.assert_not_called()
+        self.assertEqual(self.source.read_text(encoding='utf-8'), bad)
+
+    def test_edit_rejects_excessive_backend_snapshot_depth_transactionally(self):
+        original = 'print(json.dumps(observed))'
+        self.assertIn(original, FAKE_TOOL)
+        altered = '''print(json.dumps(observed)[:-1] + ',"extra":' + '[' * 40 + '0' + ']' * 40 + '}')'''
+        self.tool.write_text(FAKE_TOOL.replace(original, altered), encoding='utf-8')
+        with self.assertRaisesRegex(StudioError, 'malformed or inconsistent world snapshot'):
+            self.bridge.paint(1, 0, 'D')
+        self.assertEqual(self.bridge.commands, [])
+        self.assertEqual(self.bridge.terrain, self.world['terrain']['rows'])
+        self.assertFalse(self.bridge.dirty)
+
+    def test_save_rejects_excessive_depth_even_with_matching_receipt(self):
+        self.bridge.paint(1, 0, 'D')
+        original = "content = json.dumps(authored, sort_keys=True).encode('utf-8')"
+        self.assertIn(original, FAKE_TOOL)
+        altered = '''content = (json.dumps(authored)[:-1] + ',"extra":' + '[' * 40 + '0' + ']' * 40 + '}').encode('utf-8')'''
+        self.tool.write_text(FAKE_TOOL.replace(original, altered), encoding='utf-8')
+        draft = self.source.with_name('deep draft.json')
+        with self.assertRaisesRegex(StudioError, 'Saved draft has malformed world content'):
+            self.bridge.save(draft)
+        self.assertTrue(draft.is_file())
+        self.assertTrue(self.bridge.dirty)
+        self.assertIsNone(self.bridge.last_saved)
+        self.assertEqual(self.bridge.commands, ['paint 1 0 D'])
+        self.assertEqual(json.loads(self.source.read_text()), self.world)
+
+    def test_open_rejects_duplicate_key_before_backend(self):
+        bad = json.dumps(self.world)[:-1] + ',"size":' + json.dumps(self.world['size']) + '}'
+        self.source.write_text(bad, encoding='utf-8')
+        with patch('embervale_world_editor.subprocess.run') as backend:
+            with self.assertRaisesRegex(StudioError, 'Cannot display snapshot: .*duplicate object key'):
+                StudioBridge(self.tool, self.source)
+            backend.assert_not_called()
+        self.assertEqual(self.source.read_text(encoding='utf-8'), bad)
+
+    def test_edit_rejects_duplicate_backend_key_transactionally(self):
+        original = 'print(json.dumps(observed))'
+        self.assertIn(original, FAKE_TOOL)
+        altered = '''print(json.dumps(observed)[:-1] + ',"size":' + json.dumps(observed['size']) + '}')'''
+        self.tool.write_text(FAKE_TOOL.replace(original, altered), encoding='utf-8')
+        with self.assertRaisesRegex(StudioError, 'malformed or inconsistent world snapshot'):
+            self.bridge.paint(1, 0, 'D')
+        self.assertEqual(self.bridge.commands, [])
+        self.assertEqual(self.bridge.terrain, self.world['terrain']['rows'])
+        self.assertFalse(self.bridge.dirty)
+
+    def test_save_rejects_duplicate_key_even_with_matching_receipt(self):
+        self.bridge.paint(1, 0, 'D')
+        original = "content = json.dumps(authored, sort_keys=True).encode('utf-8')"
+        self.assertIn(original, FAKE_TOOL)
+        altered = '''content = (json.dumps(authored)[:-1] + ',"size":' + json.dumps(authored['size']) + '}').encode('utf-8')'''
+        self.tool.write_text(FAKE_TOOL.replace(original, altered), encoding='utf-8')
+        draft = self.source.with_name('duplicate draft.json')
+        with self.assertRaisesRegex(StudioError, 'Saved draft has malformed world content'):
+            self.bridge.save(draft)
+        self.assertTrue(draft.is_file())
+        self.assertTrue(self.bridge.dirty)
+        self.assertIsNone(self.bridge.last_saved)
+        self.assertEqual(self.bridge.commands, ['paint 1 0 D'])
         self.assertEqual(json.loads(self.source.read_text()), self.world)
 
     def test_unsaved_state_tracks_verified_world_and_saved_checkpoint(self):
@@ -658,7 +884,7 @@ class DraftPlaytestInputTests(unittest.TestCase):
         self.player = DraftPlaytest()
 
     def reject_without_open(self):
-        with patch.object(Path, "open", side_effect=AssertionError("unexpected open")) as read, \
+        with patch("embervale_world_editor.os.open", side_effect=AssertionError("unexpected open")) as read, \
                 patch("embervale_world_editor.subprocess.Popen") as spawn:
             with self.assertRaisesRegex(StudioError, "regular saved world draft"):
                 self.player.start(self.bridge, self.game)
@@ -694,7 +920,7 @@ class DraftPlaytestInputTests(unittest.TestCase):
     def test_oversized(self):
         with self.target.open("wb") as stream:
             stream.truncate(2 * 1024 * 1024 + 1)
-        with patch.object(Path, "open", side_effect=AssertionError("unexpected open")) as read, \
+        with patch("embervale_world_editor.os.open", side_effect=AssertionError("unexpected open")) as read, \
                 patch("embervale_world_editor.subprocess.Popen") as spawn:
             with self.assertRaisesRegex(StudioError, "2 MiB"):
                 self.player.start(self.bridge, self.game)
@@ -706,7 +932,7 @@ class DraftPlaytestInputTests(unittest.TestCase):
         stream.__enter__ = Mock(return_value=stream)
         stream.__exit__ = Mock(return_value=False)
         stream.read.return_value = b"x" * (2 * 1024 * 1024 + 1)
-        with patch.object(Path, "open", return_value=stream), \
+        with patch("embervale_world_editor.os.fdopen", return_value=stream), \
                 patch("embervale_world_editor.subprocess.Popen") as spawn:
             with self.assertRaisesRegex(StudioError, "2 MiB"):
                 self.player.start(self.bridge, self.game)

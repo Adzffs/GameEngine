@@ -12,6 +12,7 @@ struct GraphicsTestAccess
     static bool PendingWithdraw(const Graphics &g)
     { return g.pendingBankCommand && std::holds_alternative<BankWithdrawCommand>(*g.pendingBankCommand); }
     static const std::string &Search(const Graphics &g) { return g.bankSearch; }
+    static int Quantity(const Graphics &g) { return g.bankQuantityMode; }
     static bool Guide(const Graphics &g) { return g.gameGuideVisible; }
 };
 
@@ -112,10 +113,34 @@ int main()
         player.GetBank().GetItemAmount(ItemType::BRONZE_AXE) == 0 &&
         world.GetCommandProcessingResults().back().resultCode == CommandResultCode::ACCEPTED,
         "The committed withdrawal restores exactly one axe to the fresh player's bag");
+    // Retain the user's explicit filter and bulk quantity while this visit is open.
+    SDL_Event newFilter{}; newFilter.type = SDL_EVENT_TEXT_INPUT;
+    newFilter.text.text = "coins"; Push(graphics, newFilter);
+    Click(graphics, 439.0f, 132.0f); // ALL
+    EngineTestAccess::Refresh(engine);
+    test.Expect(GraphicsTestAccess::Search(graphics) == "coins" &&
+        GraphicsTestAccess::Quantity(graphics) == -1,
+        "Authoritative refresh does not reset the current visit's filter or quantity");
+
     Key(graphics, SDL_SCANCODE_ESCAPE);
     test.Expect(!graphics.IsStationMenuOpen() && world.GetBankSession(player.GetID()) &&
         EngineTestAccess::Enqueue(engine), "After transfers, Escape queues an authoritative bank close");
     EngineTestAccess::Tick(engine);
     test.Expect(!world.GetBankSession(player.GetID()), "The server closes the bank session on its next tick");
+
+    world.QueueStationInteraction(player.GetID(), bank->GetID());
+    world.Update();
+    opened = StationType::NONE;
+    const bool reopened = world.ConsumeOpenedStation(player.GetID(), opened) &&
+        opened == StationType::BANK && world.GetBankSession(player.GetID());
+    test.Expect(reopened, "Production station interaction opens another bank visit");
+    if (reopened)
+    {
+        graphics.OpenStationMenu(opened);
+        EngineTestAccess::Refresh(engine);
+        test.Expect(GraphicsTestAccess::Search(graphics).empty() &&
+            GraphicsTestAccess::Quantity(graphics) == 1,
+            "Reopening a bank clears the old filter and restores single-item transfers");
+    }
     return test.Finish();
 }

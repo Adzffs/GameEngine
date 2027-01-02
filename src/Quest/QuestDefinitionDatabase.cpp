@@ -162,6 +162,8 @@ bool QuestDefinitionDatabase::IsValidDefinition(
           definition.initialState == QuestState::UNAVAILABLE)) &&
         IsValidQuestObjectiveType(definition.objectiveType) && validObjective &&
         definition.requiredAmount > 0 &&
+        (definition.objectiveType != QuestObjectiveType::TALK_TO_CHARACTER ||
+         definition.requiredAmount == 1) &&
         IsKnownItem(definition.rewardItem) && definition.rewardAmount > 0 &&
         definition.giver.npcType != NpcType::NONE &&
         definition.giver.dialogueId != DialogueId::NONE &&

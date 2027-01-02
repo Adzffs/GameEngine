@@ -1,9 +1,12 @@
 #include "Skills/Skill.h"
+#include "Skills/SkillSet.h"
 #include "Stats/HealthPool.h"
 
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <stdexcept>
+#include <initializer_list>
 
 namespace
 {
@@ -24,6 +27,32 @@ int main()
 {
     constexpr int limit = std::numeric_limits<int>::max();
     constexpr int minimum = std::numeric_limits<int>::min();
+
+    SkillSet skillSet;
+    for (const SkillType type : {SkillType::NONE, static_cast<SkillType>(-1),
+                                 static_cast<SkillType>(limit)})
+    {
+        for (const int amount : {0, minimum, 83, limit})
+        {
+            skillSet.AddXP(type, amount);
+            bool absent = false;
+            try { (void)skillSet.GetSkill(type); }
+            catch (const std::out_of_range &) { absent = true; }
+            Check(absent, "Invalid skill award must not create a skill");
+        }
+    }
+    for (const SkillType type : {SkillType::ATTACK, SkillType::DEFENCE,
+                                 SkillType::WOODCUTTING, SkillType::MINING,
+                                 SkillType::SMITHING})
+    {
+        Check(skillSet.GetSkill(type).GetXP() == 0, "Invalid awards preserve known skills");
+        skillSet.AddXP(type, 83);
+        Check(skillSet.GetSkill(type).GetXP() == 83 && skillSet.GetSkill(type).GetLevel() == 2,
+              "Valid skill award still applies");
+        skillSet.AddXP(type, limit);
+        Check(skillSet.GetSkill(type).GetXP() == limit && skillSet.GetSkill(type).GetLevel() == 99,
+              "Valid skill XP still saturates");
+    }
 
     Skill ordinary;
     Check(ordinary.GetXP() == 0 && ordinary.GetLevel() == 1, "Initial skill");
